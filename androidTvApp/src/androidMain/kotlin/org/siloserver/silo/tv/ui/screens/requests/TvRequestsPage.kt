@@ -457,7 +457,7 @@ private fun TvRequestsFeed(
             TvFocusMarquee(
                 content = preview?.content,
                 startPadding = TvSkyline.safeAreaX,
-                topPadding = TvSkyline.barTopInset + TvSkyline.barHeight,
+                topPadding = org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset,
                 bottomPadding = bandHeight + TvSkylineMarqueeBottomGap,
                 modifier = Modifier.fillMaxSize(),
                 footer = { content ->

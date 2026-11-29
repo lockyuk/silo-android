@@ -48,6 +48,7 @@ import org.siloserver.silo.tv.ui.screens.personal.TvFavoritesInline
 import org.siloserver.silo.tv.ui.screens.personal.TvWatchlistInline
 import org.siloserver.silo.tv.ui.shell.TvTopMenuLayout
 import org.siloserver.silo.tv.ui.theme.Spacing
+import org.siloserver.silo.tv.ui.theme.TvSkyline
 import org.siloserver.silo.tv.ui.util.visibleOnTv
 import org.siloserver.silo.viewmodel.RecommendationsViewModel
 import androidx.compose.ui.res.stringResource
@@ -286,6 +287,7 @@ fun TvRecommendationsScreen(
                 // progress bars, and the VM exposes no watched/favorite toggles.
                 styleForSection = { TvRowStyle.Poster },
                 showProgressForSection = { false },
+                showBackdropImage = false,
             )
         }
 
@@ -298,7 +300,7 @@ fun TvRecommendationsScreen(
                 ),
                 color = Color.White.copy(alpha = 0.75f),
                 modifier = Modifier.padding(
-                    start = Spacing.safeArea,
+                    start = TvSkyline.safeAreaX,
                     top = TvTopMenuLayout.contentTopInset,
                 ),
             )

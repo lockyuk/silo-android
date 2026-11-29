@@ -18,7 +18,9 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import org.siloserver.silo.tv.ui.theme.SiloBlue
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.DarkOnPrimary
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
@@ -43,24 +45,24 @@ fun TvFilterChip(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) SiloBlue else Color.Transparent,
-            contentColor = if (selected) DarkOnPrimary else Color.White.copy(alpha = 0.82f),
+            containerColor = if (selected) SiloPeach.copy(alpha = 0.22f) else DarkSurfaceElevated.copy(alpha = 0.72f),
+            contentColor = if (selected) SiloPeach else SiloOnSurface.copy(alpha = 0.86f),
             focusedContainerColor = FocusedContainer,
             focusedContentColor = FocusedContent,
             pressedContainerColor = FocusedContainer,
             pressedContentColor = FocusedContent,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
                 border = BorderStroke(
-                    width = if (selected) 0.dp else 1.dp,
-                    color = if (selected) Color.Transparent else Color.White.copy(alpha = 0.12f),
+                    width = 1.dp,
+                    color = if (selected) SiloPeach.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f),
                 ),
                 shape = shape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(0.dp, Color.Transparent),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                 shape = shape,
             ),
         ),

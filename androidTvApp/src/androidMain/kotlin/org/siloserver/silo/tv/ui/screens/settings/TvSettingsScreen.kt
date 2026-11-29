@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.filled.ChevronRight
@@ -148,8 +149,13 @@ import org.siloserver.silo.tv.ui.screens.player.TvSubtitleAppearanceOptions
 import org.siloserver.silo.tv.ui.screens.player.tvLabelResources
 import org.siloserver.silo.tv.ui.screens.settings.diagnostics.TvDiagnosticsSettingsPane
 import org.siloserver.silo.tv.ui.screens.settings.diagnostics.TvDiagnosticsViewModel
+import org.siloserver.silo.tv.ui.theme.DarkBackground
+import org.siloserver.silo.tv.ui.theme.DarkSurface
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
+import org.siloserver.silo.tv.ui.theme.GlassBorderTop
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.Spacing
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -395,6 +401,12 @@ internal enum class TvSettingsCategory(
         blurb = CommonR.string.settings_blurb_subtitles,
         icon = Icons.Outlined.ClosedCaption,
     ),
+    Notifications(
+        title = CommonR.string.notifications_inbox_title,
+        railDescription = CommonR.string.notifications_inbox_title,
+        blurb = CommonR.string.notifications_inbox_title,
+        icon = Icons.Outlined.Notifications,
+    ),
     Diagnostics(
         title = CommonR.string.settings_diagnostics,
         railDescription = CommonR.string.settings_rail_diagnostics,
@@ -507,22 +519,26 @@ private fun SettingsSplitLayout(
     onSubtitleDeviceOverrideEnabledChanged: (Boolean) -> Unit,
     onSubtitleMatchesDeviceChanged: (Boolean) -> Unit,
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(SettingsBackground)
-            // tvOS TVSettingsView: safeAreaX 88pt + HStack spacing 52pt, with a
-            // 490pt rail — halved to Android dp. Full-screen surface (the shell
-            // hides the top bar on this route), so only the safe-area inset.
             .padding(
-                start = 44.dp,
-                top = Spacing.safeArea,
-                end = 44.dp,
-                bottom = Spacing.xxxl,
+                start = 40.dp,
+                top = org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset,
+                end = 40.dp,
+                bottom = 20.dp,
             ),
-        horizontalArrangement = Arrangement.spacedBy(26.dp),
-        verticalAlignment = Alignment.Top,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(
+            text = "PREFERENCES  ·  SETTINGS  ·  ${selectedCategory.name.uppercase()}",
+        )
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
         SettingsRail(
             state = state,
             visibleCategories = tvSettingsVisibleCategories(diagnosticsState.profileEligible),
@@ -611,6 +627,7 @@ private fun SettingsSplitLayout(
                     }
                 },
         )
+        }
     }
 }
 
@@ -706,7 +723,7 @@ private fun SettingsRailCategoryRow(
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape = RowShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent,
+            containerColor = if (selected) SiloPeach.copy(alpha = 0.14f) else Color.Transparent,
             contentColor = Color.White,
             focusedContainerColor = FocusedContainer,
             focusedContentColor = FocusedContent,
@@ -715,7 +732,7 @@ private fun SettingsRailCategoryRow(
         ),
         border = ClickableSurfaceDefaults.border(
             border = if (selected) {
-                Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)), shape = RowShape)
+                Border(BorderStroke(1.dp, SiloPeach.copy(alpha = 0.36f)), shape = RowShape)
             } else {
                 Border.None
             },
@@ -741,7 +758,11 @@ private fun SettingsRailCategoryRow(
             Icon(
                 imageVector = category.icon,
                 contentDescription = null,
-                tint = foreground,
+                tint = when {
+                    isFocused -> FocusedContent
+                    selected -> SiloPeach
+                    else -> Color.White.copy(alpha = 0.78f)
+                },
                 modifier = Modifier.size(17.dp),
             )
             Column(modifier = Modifier.weight(1f)) {
@@ -950,6 +971,10 @@ private fun SettingsDetailPane(
                 onSubtitleDeviceOverrideEnabledChanged = onSubtitleDeviceOverrideEnabledChanged,
             onSubtitleMatchesDeviceChanged = onSubtitleMatchesDeviceChanged,
             )
+            TvSettingsCategory.Notifications -> TvNotificationSettingsPane(
+                state = state,
+                firstFocusRequester = detailFocusRequester,
+            )
             TvSettingsCategory.Diagnostics -> TvDiagnosticsSettingsPane(
                 state = diagnosticsState,
                 serverName = state.serverName,
@@ -991,37 +1016,53 @@ private fun SettingsPaneHeader(category: TvSettingsCategory) {
 /** The pane header for a settings page outside the rail (Settings › Accounts). */
 @Composable
 internal fun SettingsPaneHeader(icon: ImageVector, title: String, blurb: String) {
-    Row(
-        modifier = Modifier.padding(bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    val tileShape = RoundedCornerShape(10.dp)
+    Column(
+        modifier = Modifier.padding(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(PaneHeaderTile),
-            contentAlignment = Alignment.Center,
+        Text(
+            text = "SETTINGS › ${title.uppercase()}",
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            letterSpacing = 1.6.sp,
+            color = SiloPeach.copy(alpha = 0.90f),
+            maxLines = 1,
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.displaySmall.copy(fontSize = 21.sp, lineHeight = 25.sp),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = blurb,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 18.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(tileShape)
+                    .background(PaneHeaderTile)
+                    .border(1.dp, SiloPeach.copy(alpha = 0.28f), tileShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = SiloPeach,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = blurb,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 18.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -2220,12 +2261,13 @@ private fun TvSettingsSubtitlePreview(appearance: SubtitleAppearance) {
             .fillMaxWidth()
             .height(76.dp)
             .padding(bottom = 7.dp)
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFF55575A), Color(0xFF101113)),
+                    colors = listOf(DarkSurfaceElevated, DarkBackground),
                 ),
             )
+            .border(1.dp, GlassBorderTop, RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = alignment,
     ) {
@@ -2637,7 +2679,7 @@ internal fun SettingsGroup(
         Text(
             text = title.displayUppercase(),
             style = SettingsGroupHeaderStyle(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = SiloPeach.copy(alpha = 0.80f),
             modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 2.dp),
         )
         content()
@@ -2668,9 +2710,10 @@ private fun SettingsNestedGroup(
 @Composable
 internal fun SettingsGroupHeaderStyle() =
     MaterialTheme.typography.labelMedium.copy(
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 1.sp,
+        fontFamily = FontFamily.Monospace,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 1.6.sp,
         fontWeight = FontWeight.SemiBold,
     )
 
@@ -2679,9 +2722,8 @@ internal fun SettingsGroupHeaderStyle() =
 private fun SettingsRowTextStyle() =
     MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 19.sp)
 
-// tvOS pane rows: 14pt corners, content capped at 1080pt — halved to dp.
-private val RowShape = RoundedCornerShape(7.dp)
-private val RowMaxWidth = 540.dp
+private val RowShape = RoundedCornerShape(10.dp)
+private val RowMaxWidth = 560.dp
 
 /**
  * Gap between the rows (and the trailing footer) inside one [SettingsGroup].
@@ -2691,22 +2733,21 @@ private val RowMaxWidth = 540.dp
  * height — see `TvDiagnosticsSettingsPane`. Two copies of the number would
  * silently drift.
  */
-internal val SettingsGroupRowSpacing = 4.dp
+internal val SettingsGroupRowSpacing = 5.dp
 // tvOS rows are 66pt tall around 26pt text; 38dp keeps that proportion for
 // the 15sp row text.
-private val RowHeight = 38.dp
+private val RowHeight = 40.dp
 
 /** Rail category rows carry a title over a description (tvOS rail rows). */
-private val RailRowHeight = 50.dp
+private val RailRowHeight = 52.dp
 
 /**
- * The one settings-surface ground color: black, like the Apple apps'
- * `siloBackground`. Shared so no screen re-hardcodes it.
+ * The one settings-surface ground color: obsidian-midnight matching the TV theme.
  */
-internal val SettingsBackground = Color(0xFF000000)
+internal val SettingsBackground = DarkBackground
 
-/** Graphite tile behind the pane header glyph (Apple `siloIconTile`). */
-private val PaneHeaderTile = Color(0xFF3A3A3C)
+/** Smoked-glass obsidian tile behind the pane header glyph. */
+private val PaneHeaderTile = DarkSurfaceElevated
 
 /** Picker and confirmation cards (Apple `siloSurfaceElevated`), 30pt corners. */
 
@@ -2976,14 +3017,15 @@ internal fun SettingsToggleRow(
                 color = if (isFocused) FocusedContent else Color.White,
                 modifier = Modifier.weight(1f),
             )
-            // tvOS TVSettingsToggleRow: the state reads as text — semibold and
-            // near-opaque when on, faded when off. No accent color.
             Text(
                 text = if (checked) stringResource(CommonR.string.settings_on) else stringResource(CommonR.string.settings_off),
                 style = SettingsRowTextStyle(),
                 fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
-                color = (if (isFocused) FocusedContent else Color.White)
-                    .copy(alpha = if (checked) 0.9f else 0.55f),
+                color = when {
+                    isFocused -> FocusedContent.copy(alpha = if (checked) 0.95f else 0.65f)
+                    checked -> SiloPeach
+                    else -> Color.White.copy(alpha = 0.50f)
+                },
             )
         }
     }
@@ -2998,8 +3040,8 @@ internal fun SettingsInfoRow(label: String, value: String, singleLine: Boolean =
             .fillMaxWidth()
             .let { if (singleLine) it.height(RowHeight) else it.heightIn(min = RowHeight) }
             .clip(RowShape)
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, Color.White.copy(alpha = 0.09f), RowShape)
+            .background(DarkSurface.copy(alpha = 0.86f))
+            .border(1.dp, GlassBorderTop, RowShape)
             .padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3042,7 +3084,7 @@ internal fun SettingsFooterText(text: String, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun invertedRowColors() = ClickableSurfaceDefaults.colors(
-    containerColor = Color.White.copy(alpha = 0.07f),
+    containerColor = DarkSurface.copy(alpha = 0.86f),
     contentColor = Color.White,
     focusedContainerColor = FocusedContainer,
     focusedContentColor = FocusedContent,
@@ -3051,13 +3093,13 @@ private fun invertedRowColors() = ClickableSurfaceDefaults.colors(
 )
 
 /**
- * tvOS `TVSettingsPaneRowStyle` parity: resting rows carry a hairline
- * `white 0.09` border over the `white 0.07` fill; the focused platter drops it.
+ * Smoked-glass obsidian resting row with subtle glass hairline; focused row
+ * inverts to warm peach platter.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun invertedRowBorder() = ClickableSurfaceDefaults.border(
-    border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.09f)), shape = RowShape),
+    border = Border(BorderStroke(1.dp, GlassBorderTop), shape = RowShape),
     focusedBorder = Border.None,
     pressedBorder = Border.None,
 )

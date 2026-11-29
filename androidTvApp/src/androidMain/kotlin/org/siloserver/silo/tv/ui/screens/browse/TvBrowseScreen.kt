@@ -59,8 +59,15 @@ import org.siloserver.silo.tv.ui.components.TvCatalogGrid
 import org.siloserver.silo.tv.ui.components.TvErrorScreen
 import org.siloserver.silo.tv.ui.components.TvFilterSheet
 import org.siloserver.silo.tv.ui.shell.TvTopMenuLayout
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
+import org.siloserver.silo.tv.ui.theme.GlassBorderTop
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.Spacing
+import org.siloserver.silo.tv.ui.theme.TvSkyline
 import org.siloserver.silo.tv.ui.theme.tvPresetGridColumns
+import androidx.compose.ui.text.font.FontFamily
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -139,7 +146,7 @@ fun TvBrowseScreen(
                     filterOpenerModifier = filterOpenerModifier,
                     modifier = Modifier.padding(
                         top = TvTopMenuLayout.contentTopInset,
-                        start = Spacing.safeArea,
+                        start = TvSkyline.safeAreaX,
                         end = Spacing.safeArea,
                     ),
                 )
@@ -147,7 +154,7 @@ fun TvBrowseScreen(
                     message = state.error?.text().orEmpty(),
                     onRetry = viewModel::retry,
                     modifier = Modifier.padding(
-                        start = Spacing.safeArea,
+                        start = TvSkyline.safeAreaX,
                         end = Spacing.safeArea,
                     ),
                 )
@@ -163,7 +170,7 @@ fun TvBrowseScreen(
                     filterOpenerModifier = filterOpenerModifier,
                     modifier = Modifier.padding(
                         top = TvTopMenuLayout.contentTopInset,
-                        start = Spacing.safeArea,
+                        start = TvSkyline.safeAreaX,
                         end = Spacing.safeArea,
                     ),
                 )
@@ -310,7 +317,7 @@ private fun BrowseGrid(
         fixedColumnCount = browseColumns,
         loadMoreThreshold = BrowseGridLoadMoreRowsThreshold * browseColumns,
         contentPadding = PaddingValues(
-            start = Spacing.safeArea,
+            start = TvSkyline.safeAreaX,
             top = TvTopMenuLayout.contentTopInset,
             end = Spacing.md,
             bottom = Spacing.xxxl,
@@ -350,21 +357,31 @@ private fun BrowseHeader(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "CATALOG · BROWSE",
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                letterSpacing = 1.6.sp,
+                color = SiloPeach.copy(alpha = 0.90f),
+                maxLines = 1,
+            )
             Text(
                 text = stringResource(CommonR.string.nav_browse),
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
-                fontSize = 21.sp,
-                lineHeight = 23.sp,
-                letterSpacing = 0.sp,
+                fontSize = 28.sp,
+                lineHeight = 32.sp,
+                letterSpacing = (-0.3).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.titleSmall,
-                color = Color.White.copy(alpha = 0.6f),
+                color = Color.White.copy(alpha = 0.62f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -425,30 +442,30 @@ private fun FilterEntryButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val container = if (isFocused) Color.White.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.08f)
-    val foreground = if (isFocused) Color.Black else Color.White
+    val container = if (isFocused) FocusedContainer else DarkSurfaceElevated.copy(alpha = 0.78f)
+    val foreground = if (isFocused) FocusedContent else Color.White
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
             contentColor = foreground,
-            focusedContainerColor = Color.White.copy(alpha = 0.94f),
-            focusedContentColor = Color.Black,
-            pressedContainerColor = Color.White.copy(alpha = 0.94f),
-            pressedContentColor = Color.Black,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.025f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
-                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, GlassBorderTop),
+                shape = RoundedCornerShape(999.dp),
             ),
             focusedBorder = Border(
                 border = BorderStroke(0.dp, Color.Transparent),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(999.dp),
             ),
         ),
         modifier = modifier,
@@ -515,40 +532,40 @@ private fun FilterChoiceChip(
     val isFocused by interactionSource.collectIsFocusedAsState()
 
     val container = when {
-        isFocused -> Color.White.copy(alpha = 0.94f)
-        selected -> Color.White.copy(alpha = 0.22f)
-        else -> Color.White.copy(alpha = 0.08f)
+        isFocused -> FocusedContainer
+        selected -> SiloPeach.copy(alpha = 0.22f)
+        else -> DarkSurfaceElevated.copy(alpha = 0.72f)
     }
     val foreground = when {
-        isFocused -> Color.Black
-        selected -> Color.White
-        else -> Color.White.copy(alpha = 0.85f)
+        isFocused -> FocusedContent
+        selected -> SiloPeach
+        else -> Color.White.copy(alpha = 0.88f)
     }
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
             contentColor = foreground,
-            focusedContainerColor = Color.White.copy(alpha = 0.94f),
-            focusedContentColor = Color.Black,
-            pressedContainerColor = Color.White.copy(alpha = 0.94f),
-            pressedContentColor = Color.Black,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
                 border = BorderStroke(
                     width = 1.dp,
-                    color = if (selected) Color.White.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f),
+                    color = if (selected) SiloPeach.copy(alpha = 0.50f) else GlassBorderTop,
                 ),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(999.dp),
             ),
             focusedBorder = Border(
                 border = BorderStroke(0.dp, Color.Transparent),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(999.dp),
             ),
         ),
         modifier = modifier,

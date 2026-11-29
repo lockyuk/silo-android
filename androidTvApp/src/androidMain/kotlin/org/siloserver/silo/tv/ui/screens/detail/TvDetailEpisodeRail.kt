@@ -63,7 +63,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -84,7 +83,6 @@ import org.siloserver.silo.model.settings.EpisodeSpoilers
 import org.siloserver.silo.tv.ui.components.TvMediaCardActions
 import org.siloserver.silo.tv.ui.components.TvMediaCardContextMenu
 import org.siloserver.silo.tv.ui.components.bidiIsolated
-import org.siloserver.silo.tv.ui.components.tvEpisodeCardWidth
 import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
 import org.siloserver.silo.tv.ui.theme.TvRailScrollBehavior
 import org.siloserver.silo.tv.ui.theme.tvRailPinOnFocus
@@ -93,6 +91,9 @@ import org.siloserver.silo.tv.ui.theme.SiloSecondaryText
 import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
 import org.siloserver.silo.tv.ui.theme.InterFamily
 import org.siloserver.silo.tv.ui.theme.CardOutline
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeachGlow
 import org.siloserver.silo.tv.ui.theme.cardFocusedScale
 import org.siloserver.silo.tv.ui.theme.cardScaled
 import androidx.compose.ui.res.stringResource
@@ -105,49 +106,31 @@ import org.siloserver.silo.common.i18n.isRightToLeftText
 import org.siloserver.silo.common.ui.components.WatchProgressBar
 import org.siloserver.silo.common.ui.components.WatchProgressBarDefaults
 
-/** Includes the still, the two-line caption, and vertical rail padding from the first frame. */
+/** Sleek 16:9 bottom dock thumbnail height matching Silo Final proportions. */
 @Composable
 internal fun tvSeriesEpisodeRailHeight(): Dp {
-    val captionHeight = with(LocalDensity.current) {
-        SeriesStillToCaption + SeriesCaptionTitleStyle.lineHeight.toDp() +
-            SeriesCaptionLineGap + SeriesCaptionMetadataStyle.lineHeight.toDp()
-    }
-    return tvEpisodeCardWidth() * (9f / 16f) + captionHeight + 12.dp
+    return SeriesThumbCardWidth * (9f / 16f) + 12.dp
 }
 
 @Composable
 internal fun TvSeriesEpisodeRailSkeleton() {
-    val cardWidth = tvEpisodeCardWidth()
+    val cardWidth = SeriesThumbCardWidth
+    val stillHeight = cardWidth * (9f / 16f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(tvSeriesEpisodeRailHeight())
             .clipToBounds()
             .padding(horizontal = TvDetailHorizontalInset, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(SeriesThumbSpacing),
     ) {
-        repeat(5) {
-            Column(
-                modifier = Modifier.width(cardWidth),
-                verticalArrangement = Arrangement.spacedBy(SeriesStillToCaption),
-            ) {
-                Box(
-                    Modifier.width(cardWidth).height(cardWidth * (9f / 16f))
-                        .background(DarkSurfaceElevated, RoundedCornerShape(8.dp)),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(SeriesCaptionLineGap)) {
-                    Box(
-                        Modifier.fillMaxWidth(0.65f)
-                            .height(with(LocalDensity.current) { SeriesCaptionTitleStyle.lineHeight.toDp() })
-                            .background(DarkSurfaceElevated, RoundedCornerShape(3.dp)),
-                    )
-                    Box(
-                        Modifier.fillMaxWidth(0.45f)
-                            .height(with(LocalDensity.current) { SeriesCaptionMetadataStyle.lineHeight.toDp() })
-                            .background(DarkSurfaceElevated, RoundedCornerShape(3.dp)),
-                    )
-                }
-            }
+        repeat(6) {
+            Box(
+                Modifier
+                    .width(cardWidth)
+                    .height(stillHeight)
+                    .background(DarkSurfaceElevated, SeriesThumbShape),
+            )
         }
     }
 }
@@ -339,7 +322,7 @@ internal fun TvDetailEpisodeRail(
             // fixed primary viewport beneath the selector and season controls.
             vertical = if (usesSeriesGeometry) 6.dp else 16.dp,
         ),
-        horizontalArrangement = Arrangement.spacedBy(if (usesSeriesGeometry) 20.dp else 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (usesSeriesGeometry) SeriesThumbSpacing else 18.dp),
     ) {
         if (hasPreviousEpisodes) {
             item(key = PreviousSeasonPlaceholderKey, contentType = "episode-loading") {
@@ -418,23 +401,20 @@ private const val PreviousSeasonPlaceholderKey = "previous-season-loading"
 
 @Composable
 private fun TvEpisodeBoundaryPlaceholder(failed: Boolean) {
-    Column(
-        modifier = Modifier.width(tvEpisodeCardWidth()),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+    Box(
+        modifier = Modifier
+            .width(SeriesThumbCardWidth)
+            .height(SeriesThumbCardWidth * (9f / 16f))
+            .background(DarkSurfaceElevated, SeriesThumbShape),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.fillMaxWidth().height(tvEpisodeCardWidth() * (9f / 16f))
-                .background(DarkSurfaceElevated, RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(
-                    if (failed) CommonR.string.detail_episodes_pressToRetry else CommonR.string.detail_episodes_loading,
-                ),
-                fontSize = 14.sp,
-                color = SiloSecondaryText,
-            )
-        }
+        Text(
+            text = stringResource(
+                if (failed) CommonR.string.detail_episodes_pressToRetry else CommonR.string.detail_episodes_loading,
+            ),
+            fontSize = 12.sp,
+            color = SiloSecondaryText,
+        )
     }
 }
 
@@ -451,17 +431,16 @@ private fun TvDetailEpisodeCard(
     episodeLabels: String?,
     modifier: Modifier = Modifier,
 ) {
-    // The combined Series page uses the exact same card footprint as Home's
-    // Continue Watching rail. Legacy season/episode routes keep their existing
-    // geometry so this targeted parity change cannot disturb those layouts.
-    val cardWidth = if (usesSeriesGeometry) tvEpisodeCardWidth() else 230.dp.cardScaled()
+    // Combined Series page uses sleek Silo Final 16:9 cinema thumbs with an
+    // overlaid top-left episode pill so the hero keeps generous cinematic space.
+    // Legacy season/episode routes keep their full captioned card layout.
+    val cardWidth = if (usesSeriesGeometry) SeriesThumbCardWidth else 230.dp.cardScaled()
     val spoilers = LocalEpisodeSpoilerPrefs.current
     val unwatched = EpisodeSpoilers.isUnwatched(episode.userData)
     val visibleOverview = episode.overview
         ?.takeIf { it.isNotBlank() && !spoilers.hidesOverview(unwatched) }
     val stillHeight = if (usesSeriesGeometry) cardWidth * (9f / 16f) else 130.dp.cardScaled()
-    val cornerRadius = if (usesSeriesGeometry) 8.dp else 5.dp
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = if (usesSeriesGeometry) SeriesThumbShape else LegacyThumbShape
 
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -473,10 +452,7 @@ private fun TvDetailEpisodeCard(
         )
     }
 
-    // Scale + shadow only — no TV Material focus halo. The white outline on
-    // the still (driven by isFocused below) is the focus cue, shared with the
-    // current episode and every other card, as on tvOS.
-    val focusedScale = cardFocusedScale()
+    val focusedScale = if (usesSeriesGeometry) cardFocusedScale(1.06f) else cardFocusedScale()
     val scale by animateFloatAsState(
         targetValue = if (isFocused) focusedScale else 1f,
         animationSpec = tween(durationMillis = 180),
@@ -486,8 +462,6 @@ private fun TvDetailEpisodeCard(
     Column(
         modifier = modifier
             .width(cardWidth)
-            // Continue Watching lifts only its artwork; keep the inline label
-            // locked while the focused still hovers above it.
             .then(if (usesSeriesGeometry) Modifier else Modifier.scale(scale))
             .combinedClickable(
                 interactionSource = interactionSource,
@@ -495,7 +469,7 @@ private fun TvDetailEpisodeCard(
                 onClick = onClick,
                 onLongClick = { menuExpanded = true },
             ),
-        verticalArrangement = Arrangement.spacedBy(if (usesSeriesGeometry) SeriesStillToCaption else 9.dp),
+        verticalArrangement = Arrangement.spacedBy(if (usesSeriesGeometry) 0.dp else 9.dp),
     ) {
         TvMediaCardContextMenu(
             expanded = menuExpanded,
@@ -515,8 +489,8 @@ private fun TvDetailEpisodeCard(
                 .shadow(
                     elevation = if (isFocused) CardOutline.shadowElevation else 8.dp,
                     shape = shape,
-                    ambientColor = Color.Black,
-                    spotColor = Color.Black,
+                    ambientColor = if (isFocused) SiloPeachGlow else Color.Black,
+                    spotColor = if (isFocused) SiloPeachGlow else Color.Black,
                 )
                 .clip(shape)
                 .background(DarkSurfaceElevated)
@@ -524,7 +498,7 @@ private fun TvDetailEpisodeCard(
                     if (isFocused || isCurrent) {
                         Modifier.border(CardOutline.width, CardOutline.color, shape)
                     } else {
-                        Modifier
+                        Modifier.border(1.dp, Color.White.copy(alpha = 0.14f), shape)
                     },
                 ),
         ) {
@@ -538,27 +512,76 @@ private fun TvDetailEpisodeCard(
                 defaultArtwork = DefaultArtworkKind.Tv,
             )
 
+            if (usesSeriesGeometry) {
+                // Smooth bottom gradient scrim so overlaid episode title & progress bar pop cleanly
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                0.00f to Color.Transparent,
+                                0.45f to Color.Transparent,
+                                1.00f to Color(0xE6080B10),
+                            ),
+                        ),
+                )
+                val dateLocale = currentFormatLocale()
+                val episodeBadgeLabel = remember(episode.episodeNumber, episode.airDate, episodeLabels, dateLocale) {
+                    if (EpisodeLabel.labelsByAirDate(episodeLabels)) {
+                        abbreviatedEpisodeDate(episode.airDate, dateLocale) ?: "Episode ${episode.episodeNumber}"
+                    } else {
+                        "Episode ${episode.episodeNumber}"
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .clip(SeriesBadgeShape)
+                        .background(SeriesBadgeBg)
+                        .padding(horizontal = 7.dp, vertical = 2.5.dp),
+                ) {
+                    Text(
+                        text = episodeBadgeLabel,
+                        style = SeriesThumbBadgeStyle,
+                        color = if (isFocused || isCurrent) SiloPeach else Color.White.copy(alpha = 0.94f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val epTitle = episode.title?.trim().orEmpty()
+                if (epTitle.isNotEmpty()) {
+                    Text(
+                        text = epTitle,
+                        fontSize = 10.5.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White.copy(alpha = if (isFocused) 1f else 0.92f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 7.dp, end = 7.dp, bottom = 7.dp),
+                    )
+                }
+            }
+
             if (episode.userData?.played == true) {
                 // At the wide cards' overlay scale, like their badges.
                 val checkScale = wideCardOverlayScale()
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.35f)),
-                )
-                Box(
-                    modifier = Modifier
                         .padding(6.dp * checkScale)
-                        .size(20.dp * checkScale)
+                        .size(18.dp * checkScale)
                         .clip(CircleShape)
-                        .background(Color.White)
+                        .background(SiloPeach)
                         .align(Alignment.TopEnd),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = null,
-                        tint = Color.Black,
+                        tint = SiloOnPeach,
                         modifier = Modifier.size(9.dp * checkScale),
                     )
                 }
@@ -569,69 +592,51 @@ private fun TvDetailEpisodeCard(
             }
         }
 
-        // The caption shared with tvOS: "S01E02 · Title" over the air date and
-        // runtime. On the Series page the focused episode's description sits in
-        // the hero above the rail, so those cards leave it out. The current
-        // episode is marked by its still's border, as on tvOS. The card
-        // recomposes on every frame of its focus animation, so the text is built
-        // once per episode.
-        val resources = localizedResources()
-        val configuration = LocalConfiguration.current
-        val dateLocale = currentFormatLocale()
-        // A right-to-left interface isolates the title as a catalog placeholder (D28).
-        val rtl = isRightToLeftText()
-        // A date-labeled series' title stands alone (no code before it), so it
-        // stays bare and its own script sets the direction; an untitled one
-        // shows its air date, hence the date locale key.
-        val title = remember(episode, configuration, episodeLabels, dateLocale) {
-            val episodeForCaption = if (rtl || EpisodeLabel.labelsByAirDate(episodeLabels)) {
-                episode
-            } else {
-                episode.copy(title = episode.title?.trim()?.let { bidiIsolated(it, false) })
+        if (!usesSeriesGeometry) {
+            val resources = localizedResources()
+            val configuration = LocalConfiguration.current
+            val dateLocale = currentFormatLocale()
+            val rtl = isRightToLeftText()
+            val title = remember(episode, configuration, episodeLabels, dateLocale) {
+                val episodeForCaption = if (rtl || EpisodeLabel.labelsByAirDate(episodeLabels)) {
+                    episode
+                } else {
+                    episode.copy(title = episode.title?.trim()?.let { bidiIsolated(it, false) })
+                }
+                EpisodeCardCaption.title(episodeForCaption, episodeLabels).text(resources)
             }
-            EpisodeCardCaption.title(episodeForCaption, episodeLabels).text(resources)
-        }
-        val metadata = remember(episode, configuration, dateLocale) {
-            EpisodeCardCaption.metadata(
-                airDate = abbreviatedEpisodeDate(episode.airDate, dateLocale),
-                runtimeMinutes = episode.runtime,
-            )?.text(resources)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(if (usesSeriesGeometry) SeriesCaptionLineGap else 4.dp)) {
-            Text(
-                text = title,
-                style = if (usesSeriesGeometry) SeriesCaptionTitleStyle else CaptionTitleStyle,
-                color = if (isCurrent || isFocused) SiloOnSurface else SiloOnSurface.copy(alpha = 0.92f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // Drawn even when empty: other episode rails take their height from
-            // the cards on screen, so every card keeps both lines.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+            val metadata = remember(episode, configuration, dateLocale) {
+                EpisodeCardCaption.metadata(
+                    airDate = abbreviatedEpisodeDate(episode.airDate, dateLocale),
+                    runtimeMinutes = episode.runtime,
+                )?.text(resources)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = metadata.orEmpty(),
-                    style = if (usesSeriesGeometry) SeriesCaptionMetadataStyle else CaptionMetadataStyle,
-                    color = SiloOnSurface.copy(alpha = 0.7f),
+                    text = title,
+                    style = CaptionTitleStyle,
+                    color = if (isCurrent || isFocused) SiloOnSurface else SiloOnSurface.copy(alpha = 0.92f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
-                // Only these cards show the description, so only they mark a
-                // translated one.
-                if (!usesSeriesGeometry && visibleOverview != null &&
-                    hasMachineTranslatedOverview(episode.machineTranslatedFields)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    TvMachineTranslatedLabel(compact = true, iconSize = 12.dp)
+                    Text(
+                        text = metadata.orEmpty(),
+                        style = CaptionMetadataStyle,
+                        color = SiloOnSurface.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (visibleOverview != null &&
+                        hasMachineTranslatedOverview(episode.machineTranslatedFields)
+                    ) {
+                        TvMachineTranslatedLabel(compact = true, iconSize = 12.dp)
+                    }
                 }
-            }
-            if (!usesSeriesGeometry) {
-                // Outside the Series page (a season or episode page kept when its
-                // series can't be loaded) the hero doesn't follow focus, so the
-                // card keeps the description. Three lines are kept even when
-                // spoiler protection empties them, so the cards stay one height.
                 Text(
                     text = visibleOverview.orEmpty(),
                     style = CaptionOverviewStyle,
@@ -645,23 +650,17 @@ private fun TvDetailEpisodeCard(
     }
 }
 
-// tvOS's Series caption (20pt title, 17pt date line) on the 960×540dp canvas.
-// tvSeriesEpisodeRailHeight and the skeleton are built from these values.
-private val SeriesStillToCaption = 7.dp
-private val SeriesCaptionLineGap = 3.dp
-private val SeriesCaptionTitleStyle = TextStyle(
-    fontFamily = InterFamily,
-    fontSize = 11.5.sp,
-    lineHeight = 14.sp,
-    fontWeight = FontWeight.SemiBold,
-    textDirection = TextDirection.Content,
-    textAlign = TextAlign.Left,
-)
-private val SeriesCaptionMetadataStyle = TextStyle(
+private val SeriesThumbCardWidth = 144.dp
+private val SeriesThumbSpacing = 14.dp
+private val SeriesThumbShape = RoundedCornerShape(10.dp)
+private val LegacyThumbShape = RoundedCornerShape(5.dp)
+private val SeriesBadgeShape = RoundedCornerShape(6.dp)
+private val SeriesBadgeBg = Color(0xB8080B10)
+private val SeriesThumbBadgeStyle = TextStyle(
     fontFamily = InterFamily,
     fontSize = 10.5.sp,
     lineHeight = 13.sp,
-    fontWeight = FontWeight.Medium,
+    fontWeight = FontWeight.SemiBold,
 )
 private val CaptionTitleStyle = TextStyle(
     fontFamily = InterFamily,

@@ -73,6 +73,15 @@ data class TvMarqueeContent(
     val backdropIsEpisodeStill: Boolean? = null,
     /** The server's air date the detail line opens with as "Aired Mar 12, 2026"; null when unknown. */
     val airDate: String? = null,
+    /** Editorial showcase fields for the cinema hero eyebrow, subtitle, and Jump In pill. */
+    val rowTitle: String = "",
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val episodeTitle: String? = null,
+    val year: Int? = null,
+    val runtimeMinutes: Int? = null,
+    val remainingMinutes: Int? = null,
+    val hasProgress: Boolean = false,
 ) {
     /** Backdrop art for the root hero. Like tvOS, the section artwork is shown
      *  immediately; an episode can later upgrade to its higher-resolution series
@@ -100,7 +109,7 @@ data class TvMarqueeContent(
         if (hideStills == hidesStills && hideSynopsis == synopsisHidden) return this
         // Revealing needs the source item's artwork and text back.
         if ((hidesStills && !hideStills) || (synopsisHidden && !hideSynopsis)) {
-            return from(source, rowTitle = "", spoilers = prefs).copy(id = id)
+            return from(source, rowTitle = rowTitle, spoilers = prefs).copy(id = id)
         }
         // Hiding drops only what is now hidden, so explicit series artwork
         // (such as an enrichment backdrop) stays.
@@ -130,6 +139,17 @@ data class TvMarqueeContent(
             !enrichment.backdropUrl.isNullOrBlank() &&
             (!hidesStills || enrichment.backdropIsEpisodeStill == false)
         val enrichedLine = enrichment.detailLine != null || enrichment.airDate != null
+        val enrichedRuntime = runtimeMinutes ?: enrichment.runtimeMinutes
+        val posSec = source.positionSeconds?.takeIf { it.isFinite() && it > 0.0 }
+            ?: enrichment.positionSeconds?.takeIf { it.isFinite() && it > 0.0 }
+        val durSec = source.durationSeconds?.takeIf { it.isFinite() && it > 0.0 }
+            ?: enrichment.durationSeconds?.takeIf { it.isFinite() && it > 0.0 }
+            ?: enrichedRuntime?.takeIf { it > 0 }?.times(60.0)
+        val enrichedRemaining = remainingMinutes ?: if (posSec != null && durSec != null && posSec < durSec) {
+            ((durSec - posSec) / 60.0).roundToInt().coerceAtLeast(1)
+        } else {
+            null
+        }
         return copy(
             detailLine = if (enrichedLine) enrichment.detailLine else detailLine,
             airDate = if (enrichedLine) enrichment.airDate else airDate,
@@ -140,6 +160,9 @@ data class TvMarqueeContent(
                 backdropThumbhash
             },
             backdropIsEpisodeStill = if (upgradeBackdrop) enrichment.backdropIsEpisodeStill else backdropIsEpisodeStill,
+            runtimeMinutes = enrichedRuntime,
+            remainingMinutes = enrichedRemaining,
+            hasProgress = hasProgress || posSec != null,
         )
     }
 
@@ -184,6 +207,16 @@ data class TvMarqueeContent(
             val hidesPoster = spoilers.hidesImage(unwatchedEpisode, item.posterIsEpisodeStill)
             val sectionBackdropUrl = seriesBackdrop?.url ?: item.backdropUrl?.takeIf { it.isNotBlank() }
             val sectionPosterUrl = item.posterUrl?.takeIf { it.isNotBlank() }
+            val resolvedRuntimeMinutes = item.runtime?.takeIf { it > 0 }
+                ?: item.durationSeconds?.takeIf { it.isFinite() && it > 0.0 }?.let { (it / 60.0).roundToInt().coerceAtLeast(1) }
+            val posSec = item.positionSeconds?.takeIf { it.isFinite() && it > 0.0 }
+            val durSec = item.durationSeconds?.takeIf { it.isFinite() && it > 0.0 }
+                ?: item.runtime?.takeIf { it > 0 }?.times(60.0)
+            val resolvedRemainingMinutes = if (posSec != null && durSec != null && posSec < durSec) {
+                ((durSec - posSec) / 60.0).roundToInt().coerceAtLeast(1)
+            } else {
+                null
+            }
             return TvMarqueeContent(
                 id = "$rowIdentity#${item.contentId}",
                 title = if (isEpisode) (item.seriesTitle ?: item.title) else item.title,
@@ -194,10 +227,6 @@ data class TvMarqueeContent(
                     ?.takeIf { it.isNotBlank() && !spoilers.hidesOverview(unwatchedEpisode) },
                 detailLine = null,
                 specLine = specLine(item.overlaySummary),
-                // Match tvOS: a section backdrop (or poster fallback) is always
-                // available for the first rested frame. An episode whose card
-                // lacks series art may upgrade to it on enrichment. Hidden stills also drop
-                // their ThumbHash so the placeholder cannot reveal them.
                 backdropUrl = (if (hidesBackdrop) null else sectionBackdropUrl) ?: (if (hidesPoster) null else sectionPosterUrl),
                 backdropThumbhash = if (seriesBackdrop != null) {
                     seriesBackdrop.thumbhash
@@ -218,6 +247,14 @@ data class TvMarqueeContent(
                 } else {
                     item.posterIsEpisodeStill
                 },
+                rowTitle = rowTitle,
+                seasonNumber = item.seasonNumber,
+                episodeNumber = item.episodeNumber,
+                episodeTitle = if (isEpisode) item.title.takeIf { it.isNotBlank() } else null,
+                year = item.year.takeIf { it > 0 },
+                runtimeMinutes = resolvedRuntimeMinutes,
+                remainingMinutes = resolvedRemainingMinutes,
+                hasProgress = (posSec ?: 0.0) > 0.0,
             )
         }
 
@@ -324,6 +361,9 @@ data class TvMarqueeEnrichment(
     /** The detail's provenance for [backdropUrl]; null when unknown. */
     val backdropIsEpisodeStill: Boolean? = null,
     val airDate: String? = null,
+    val runtimeMinutes: Int? = null,
+    val durationSeconds: Double? = null,
+    val positionSeconds: Double? = null,
 ) {
     companion object {
         fun from(detail: ItemDetail): TvMarqueeEnrichment {
@@ -332,6 +372,14 @@ data class TvMarqueeEnrichment(
                 .take(3)
                 .map { it.name }
                 .filter { it.isNotBlank() }
+            val durationSec = detail.userData?.durationSeconds?.takeIf { it.isFinite() && it > 0.0 }
+                ?: detail.versions
+                    .asSequence()
+                    .mapNotNull { it.duration.takeIf { d -> d.isFinite() && d > 0.0 } }
+                    .firstOrNull()
+            val runtimeMin = detail.runtime.takeIf { it > 0 }
+                ?: durationSec?.let { (it / 60.0).roundToInt().coerceAtLeast(1) }
+            val positionSec = detail.userData?.positionSeconds?.takeIf { it.isFinite() && it > 0.0 }
             return TvMarqueeEnrichment(
                 detailLine = if (cast.isEmpty()) null else cast.joinToString(", "),
                 backdropUrl = detail.backdropUrl?.takeIf { it.isNotBlank() },
@@ -343,6 +391,9 @@ data class TvMarqueeEnrichment(
                     airDateText(it) != null &&
                         (!detail.type.equals("episode", ignoreCase = true) || EpisodeLabel.airDate(detail.episodeLabels, it) == null)
                 },
+                runtimeMinutes = runtimeMin,
+                durationSeconds = durationSec,
+                positionSeconds = positionSec,
             )
         }
 
@@ -411,7 +462,7 @@ class TvFocusMarqueeState internal constructor() {
         }
 
     private fun TvMarqueeContent.withCurrentSpoilers(): TvMarqueeContent =
-        TvMarqueeContent.from(source, rowTitle = "", spoilers = spoilerPrefs).copy(id = id)
+        TvMarqueeContent.from(source, rowTitle = rowTitle, spoilers = spoilerPrefs).copy(id = id)
 
     /** Refresh retained watch state without another focus event or a new detail fetch. */
     internal fun refreshSources(rows: List<ResolvedSection>) {

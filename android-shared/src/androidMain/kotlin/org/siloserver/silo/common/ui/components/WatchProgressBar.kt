@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -55,12 +56,16 @@ private val BelowCornerLabelInset = 4.dp
  * film-count chip), fills from the start edge so it mirrors in right-to-left
  * layouts, and draws nothing when [fraction] is 0 or less.
  */
+/** Optional theme override for the watch-progress fill color. */
+val LocalWatchProgressBarFillColor = compositionLocalOf { FillColor }
+
 @Composable
 fun BoxScope.WatchProgressBar(
     fraction: Float,
     modifier: Modifier = Modifier,
     height: Dp = WatchProgressBarDefaults.PhoneHeight,
     belowCornerLabel: Boolean = false,
+    fillColor: Color = LocalWatchProgressBarFillColor.current,
 ) {
     if (!(fraction > 0f)) return
     val clamped = fraction.coerceAtMost(1f)
@@ -86,7 +91,7 @@ fun BoxScope.WatchProgressBar(
                     scale(scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f) {
                         drawTrackKeyline(trackPath, keyline)
                         drawRoundRect(color = TrackColor, cornerRadius = CornerRadius(radius))
-                        drawFill(size.width * clamped, hairline)
+                        drawFill(size.width * clamped, hairline, fillColor)
                     }
                 }
             },
@@ -117,9 +122,9 @@ private fun DrawScope.drawTrackKeyline(track: Path, keyline: Stroke) {
     }
 }
 
-private fun DrawScope.drawFill(width: Float, hairline: Stroke) {
+private fun DrawScope.drawFill(width: Float, hairline: Stroke, fillColor: Color) {
     drawRoundRect(
-        color = FillColor,
+        color = fillColor,
         size = Size(width, size.height),
         cornerRadius = CornerRadius(size.height / 2f),
     )

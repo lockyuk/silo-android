@@ -19,12 +19,12 @@ object TvArtworkDimens {
     /** The width a 16:9 backdrop needs to fill the hero box when cropped: 672dp. */
     val HeroBackdropWidth = max(HeroArtWidth, HeroArtHeight * 16f / 9f)
 
-    /** The focus marquee's title logo slot. */
-    val MarqueeLogoWidth = 440.dp
-    val MarqueeLogoHeight = 100.dp
+    /** The focus marquee's title logo slot (fixed full-box hero clearlogo). */
+    val MarqueeLogoWidth = 420.dp
+    val MarqueeLogoHeight = 112.dp
 
-    /** The detail page's title logo, which is at most this wide. */
-    val DetailLogoWidth = 325.dp
+    /** The detail page's title logo, matching the homepage hero clearlogo box. */
+    val DetailLogoWidth = 420.dp
 
     /** A cast or crew headshot on the detail page. */
     val CastPhotoSize = 100.dp

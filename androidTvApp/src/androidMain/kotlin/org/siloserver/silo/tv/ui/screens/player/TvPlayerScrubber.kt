@@ -148,6 +148,7 @@ fun TvPlayerScrubber(
     /** The current rate, so the wall-clock finish time matches what the viewer will see. */
     playbackSpeed: Double = 1.0,
     onMoveDownToTransport: () -> Unit,
+    onMoveUpToTransport: (() -> Unit)? = null,
     onExitWhenIdle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -330,6 +331,12 @@ fun TvPlayerScrubber(
                             pendingTapDirection = direction
                             true
                         }
+                        Key.DirectionUp -> {
+                            if (isDown && onMoveUpToTransport != null) {
+                                onMoveUpToTransport()
+                                true
+                            } else false
+                        }
                         Key.DirectionDown -> {
                             if (isDown) {
                                 onMoveDownToTransport()
@@ -416,47 +423,35 @@ fun TvPlayerScrubber(
                     chapterFractions = chapterFractions,
                     trackColor = Color.White.copy(alpha = trackAlpha),
                     bufferedColor = Color.White.copy(alpha = 0.20f),
-                    playedColor = TvPlayerChrome.Paper,
+                    playedColor = TvPlayerChrome.Accent,
                     playedFraction = totalProgress,
                     bufferedFraction = bufferedFrac.coerceAtLeast(totalProgress),
                     bands = markerBands,
                 )
             }
 
-            // Puck — only while focused so the bar stays passive when
-            // attention is elsewhere on the overlay.
-            if (isFocused || isTimelineScrubbing) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .offset {
-                            IntOffset(
-                                x = (barWidthPx * totalProgress - puckSizePx / 2f).roundToInt(),
-                                y = 0,
-                            )
-                        }
-                        .size(puckSize)
-                        .shadow(8.dp, CircleShape, clip = false)
-                        .clip(CircleShape)
-                        .background(Color.White),
-                )
-            }
+            // Glowing warm-peach-ringed playhead puck (always visible as a sleek
+            // 12dp marker at rest, expanding cleanly when focused or scrubbing).
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset {
+                        IntOffset(
+                            x = (barWidthPx * totalProgress - puckSizePx / 2f).roundToInt(),
+                            y = 0,
+                        )
+                    }
+                    .size(puckSize)
+                    .shadow(10.dp, CircleShape, clip = false)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(2.dp, TvPlayerChrome.Accent, CircleShape),
+            )
 
-            // Auto-seek chip, after tvOS `timelineAutoSeekChip`: a small white
-            // pill with the direction glyph and rate, riding above the puck so
-            // the eye stays on the playhead. Kept inside the bar's width so it
-            // never hangs off either end. The bar's puck and clocks already
-            // show where the preview is, so the full [TvHoldSeekIndicator]
-            // overlay stays reserved for the hidden-controls session where
-            // nothing else is on screen.
-            // The server's preview of the target in a card with its time,
-            // above the puck (and the auto-seek chip), after tvOS
-            // `TVScrubPreviewLayer`. It overlays the overlay's text rather
-            // than taking layout space, so it comes and goes without moving it.
             if (isScrubbing && previewThumbnail != null) {
                 var cardSize by remember { mutableStateOf(IntSize.Zero) }
                 val liftPx = with(density) { (if (autoSeekRate != 0) 52.dp else 22.dp).toPx() }
-                val cardShape = RoundedCornerShape(10.dp)
+                val cardShape = RoundedCornerShape(12.dp)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
@@ -466,14 +461,12 @@ fun TvPlayerScrubber(
                         .offset {
                             val maxX = (barWidthPx - cardSize.width).roundToInt().coerceAtLeast(0)
                             val x = (barWidthPx * totalProgress - cardSize.width / 2f).roundToInt().coerceIn(0, maxX)
-                            // Centred on the bar before the offset: lift the
-                            // bottom edge [liftPx] above the bar's middle.
                             IntOffset(x, -(liftPx + cardSize.height / 2f).roundToInt())
                         }
-                        .shadow(9.dp, cardShape, clip = false)
+                        .shadow(14.dp, cardShape, clip = false)
                         .clip(cardShape)
                         .background(TvPlayerChrome.Smoke)
-                        .border(1.dp, TvPlayerChrome.PanelStroke, cardShape)
+                        .border(1.5.dp, TvPlayerChrome.Accent, cardShape)
                         .padding(5.dp),
                 ) {
                     Image(
@@ -481,12 +474,12 @@ fun TvPlayerScrubber(
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(160.dp, 90.dp)
-                            .clip(RoundedCornerShape(7.dp)),
+                            .size(176.dp, 99.dp)
+                            .clip(RoundedCornerShape(8.dp)),
                     )
                     Text(
                         text = formatScrubberTime(scrubPreviewSec),
-                        style = TvPlayerType.Time,
+                        style = TvPlayerType.Time.copy(color = TvPlayerChrome.Accent),
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -515,18 +508,44 @@ fun TvPlayerScrubber(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp),
+                .padding(top = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = formatScrubberTime(labelPositionSec),
                 style = TvPlayerType.Time,
-                modifier = Modifier.weight(1f),
             )
+            val activeChapterIndex = remember(chapters, labelPositionSec) {
+                chapters.indexOfLast { labelPositionSec >= it.timeSec }
+            }
+            val activeChapter = chapters.getOrNull(activeChapterIndex)
+            if (activeChapter != null) {
+                val chapterLabel = buildString {
+                    append("CH ")
+                    append(activeChapterIndex + 1)
+                    activeChapter.title?.takeIf { it.isNotBlank() }?.let {
+                        append(" · ")
+                        append(it.uppercase())
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(TvPlayerChrome.Accent.copy(alpha = 0.16f))
+                        .border(1.dp, TvPlayerChrome.Accent.copy(alpha = 0.42f), RoundedCornerShape(99.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = chapterLabel,
+                        style = TvPlayerType.Chip.copy(color = TvPlayerChrome.Accent),
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
             val remainingSec = (durationSec - labelPositionSec).coerceAtLeast(0.0)
             val endTimeLabel = rememberPlayerEndTimeLabel(remainingSec, playbackSpeed)
-            // In an Arabic sentence the "−" would move to the far end of the
-            // time, so right-to-left text keeps the time in its own run.
             val remaining = formatRemainingTime(remainingSec)
                 .let { if (isRightToLeftText()) "\u2066$it\u2069" else it } // i18n-ignore: isolate marks
             Text(

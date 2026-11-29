@@ -20,6 +20,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -2442,6 +2443,142 @@ fun TvPlayerScreen(
                             (mediaController?.currentPosition ?: 0L)
                     ).coerceAtLeast(0L) / 1000.0
                     TvPlayerClockScope(viewModel, roomPendingSeekSeconds) { clock ->
+                    val dockSubtitleOptions = remember(subtitlePresentation) {
+                        buildList {
+                            subtitlePresentation.rows
+                                .filter { !it.unplayable }
+                                .forEach { row ->
+                                    val parts = tvSubtitleRowParts(row.label)
+                                    add(
+                                        TvCinemaDockOption(
+                                            id = row.stableId,
+                                            label = parts.title,
+                                            isActive = row.checked,
+                                            onClick = {
+                                                subtitlePresentation.onSelect(row.identity)
+                                                viewModel.setControlsVisible(true)
+                                            },
+                                        ),
+                                    )
+                                }
+                            add(
+                                TvCinemaDockOption(
+                                    id = "sub_more",
+                                    label = "More…",
+                                    onClick = {
+                                        requestedHudTab = HudTab.Subtitles
+                                        viewModel.openHUD()
+                                    },
+                                ),
+                            )
+                        }
+                    }
+                    val dockAudioOptions = remember(state.audioTracks) {
+                        state.audioTracks.map { track ->
+                            TvCinemaDockOption(
+                                id = "aud_${track.index}",
+                                label = track.displayLabel.ifBlank { track.label },
+                                isActive = track.isSelected,
+                                onClick = {
+                                    viewModel.selectAudioOption(track.index)
+                                    viewModel.setControlsVisible(true)
+                                },
+                            )
+                        }
+                    }
+                    val activeAudioValue = remember(state.audioTracks) {
+                        val sel = state.audioTracks.firstOrNull { it.isSelected }
+                        sel?.language?.takeIf { it.isNotBlank() } ?: sel?.label?.take(8)
+                    }
+                    val dockChapterOptions = remember(state.chapters, clock.position) {
+                        state.chapters.mapIndexed { idx, ch ->
+                            val nextStart = state.chapters.getOrNull(idx + 1)?.startSeconds ?: Double.MAX_VALUE
+                            val active = clock.position >= ch.startSeconds && clock.position < nextStart
+                            TvCinemaDockOption(
+                                id = "ch_$idx",
+                                label = ch.title.ifBlank { "Ch ${idx + 1}" },
+                                isActive = active,
+                                onClick = {
+                                    viewModel.onSeekToChapter(idx)?.let { sec ->
+                                        if (watchParty != null) {
+                                            watchParty.seek(sec)
+                                        } else {
+                                            viewModel.seekImmediate(sec)
+                                        }
+                                        viewModel.setControlsVisible(true)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    val activeQualityOption = state.videoQualities.firstOrNull { it.isSelected }
+                    val speedSteps = remember { listOf(1.0, 1.25, 1.5, 2.0, 0.75) }
+                    val effectiveSpeed = if (watchParty != null) 1.0 else playbackSpeed
+                    val speedText = remember(effectiveSpeed) {
+                        if (effectiveSpeed == effectiveSpeed.toInt().toDouble()) {
+                            "${effectiveSpeed.toInt()}.0×"
+                        } else {
+                            "${effectiveSpeed}×"
+                        }
+                    }
+                    val dockQuickOptions = buildList {
+                        if (state.videoQualities.size > 1) {
+                            add(
+                                TvCinemaDockOption(
+                                    id = "opt_quality",
+                                    label = "Quality",
+                                    value = activeQualityOption?.label ?: "Auto",
+                                    isCycle = true,
+                                    onClick = {
+                                        val curIdx = state.videoQualities.indexOfFirst { it.isSelected }.coerceAtLeast(0)
+                                        val next = state.videoQualities[(curIdx + 1) % state.videoQualities.size]
+                                        switchTvPlaybackQuality(viewModel, watchParty, next.id)
+                                        viewModel.setControlsVisible(true)
+                                    },
+                                ),
+                            )
+                        }
+                        if (watchParty == null) {
+                            add(
+                                TvCinemaDockOption(
+                                    id = "opt_speed",
+                                    label = "Speed",
+                                    value = speedText,
+                                    isCycle = true,
+                                    onClick = {
+                                        val curIdx = speedSteps.indexOfFirst { kotlin.math.abs(it - effectiveSpeed) < 0.05 }.coerceAtLeast(0)
+                                        val next = speedSteps[(curIdx + 1) % speedSteps.size]
+                                        viewModel.onSetPlaybackSpeed(next)
+                                        viewModel.setControlsVisible(true)
+                                    },
+                                ),
+                            )
+                        }
+                        add(
+                            TvCinemaDockOption(
+                                id = "opt_aspect",
+                                label = "Aspect",
+                                value = state.videoFillMode.name,
+                                isCycle = true,
+                                onClick = {
+                                    val modes = VideoFillMode.entries
+                                    val next = modes[(modes.indexOf(state.videoFillMode) + 1) % modes.size]
+                                    viewModel.onVideoFillModeChanged(next)
+                                    viewModel.setControlsVisible(true)
+                                },
+                            ),
+                        )
+                        add(
+                            TvCinemaDockOption(
+                                id = "opt_all_settings",
+                                label = "All settings",
+                                onClick = {
+                                    requestedHudTab = HudTab.Video
+                                    viewModel.openHUD()
+                                },
+                            ),
+                        )
+                    }
                     TvPlayerIdleOverlay(
                         title = state.title,
                         eyebrow = tvPlayerEyebrow(state),
@@ -2449,6 +2586,12 @@ fun TvPlayerScreen(
                             .firstOrNull { row -> row.checked }
                             ?.let { row -> tvSubtitleRowParts(row.label).title }
                             ?: stringResource(CommonR.string.player_tracks_subtitlesOff),
+                        audioValue = activeAudioValue,
+                        optionsValue = if (kotlin.math.abs(effectiveSpeed - 1.0) > 0.05) speedText else activeQualityOption?.label,
+                        subtitleOptions = dockSubtitleOptions,
+                        audioOptions = dockAudioOptions,
+                        chapterOptions = dockChapterOptions,
+                        quickOptions = dockQuickOptions,
                         positionSec = clock.position,
                         durationSec = clock.duration,
                         isPaused = state.isPaused,
@@ -3107,8 +3250,14 @@ private fun TvPlayerIdleOverlay(
     title: String,
     // "MOVIE · 2026" or "SEVERANCE · S2:E4" above the title.
     eyebrow: String?,
-    // What the Subtitles button says when focused ("English", "Off").
+    // What the Subtitles button says ("English", "Off").
     subtitlesValue: String?,
+    audioValue: String? = null,
+    optionsValue: String? = null,
+    subtitleOptions: List<TvCinemaDockOption> = emptyList(),
+    audioOptions: List<TvCinemaDockOption> = emptyList(),
+    chapterOptions: List<TvCinemaDockOption> = emptyList(),
+    quickOptions: List<TvCinemaDockOption> = emptyList(),
     positionSec: Double,
     durationSec: Double,
     isPaused: Boolean,
@@ -3232,96 +3381,210 @@ private fun TvPlayerIdleOverlay(
                 }
             },
     ) {
-        // Bottom gradient scrim — 270dp tall, darkest at the bottom edge where
-        // the controls sit, clear above so the paused picture stays visible.
+        // Subtle top cinema scrim so canonical top-left breadcrumb/title and
+        // top-right finish-time pill stay readable while center frame stays clear.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(270.dp)
-                .align(Alignment.BottomCenter)
+                .height(160.dp)
+                .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
-                        0.00f to Color.Transparent,
-                        0.56f to Color.Black.copy(alpha = 0.55f),
-                        1.00f to Color.Black.copy(alpha = 0.86f),
+                        0.00f to Color.Black.copy(alpha = 0.72f),
+                        0.55f to Color.Black.copy(alpha = 0.22f),
+                        1.00f to Color.Transparent,
                     ),
                 ),
         )
 
-        // Bottom-up: 26dp inset, 44dp transport, 16dp, scrubber (28dp bar
-        // + 8dp + clock row), 16dp, then the eyebrow and title. The skip
-        // indicator and the subtitle lift below are placed from these numbers.
+        // Bottom cinema scrim anchoring the unified Glass Cinema Console.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(250.dp)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        0.00f to Color.Transparent,
+                        0.50f to Color.Black.copy(alpha = 0.52f),
+                        1.00f to Color.Black.copy(alpha = 0.88f),
+                    ),
+                ),
+        )
+
+        // Canonical Top-Left Breadcrumb & Compact Title + Minimal Top-Right Clock Pill
+        val headerAlpha by animateFloatAsState(
+            targetValue = if (isScrubbing) 0.28f else 1f,
+            animationSpec = tween(160),
+            label = "pauseHeaderScrubDim",
+        )
+        val topRemainingSec = (durationSec - playerScrubberLabelPosition(positionSec, scrubPreviewSec, isScrubbing)).coerceAtLeast(0.0)
+        val topEndTimeLabel = org.siloserver.silo.common.player.rememberPlayerEndTimeLabel(topRemainingSec, playbackSpeed)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopStart)
+                .padding(
+                    start = org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset,
+                    end = org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset,
+                    top = org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset,
+                )
+                .graphicsLayer { alpha = headerAlpha },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                val crumbText = buildString {
+                    append(if (isPaused) "PAUSED" else "PLAYING")
+                    eyebrow?.takeIf { it.isNotBlank() }?.let {
+                        append("  ·  ")
+                        append(it.uppercase())
+                    }
+                }
+                org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(text = crumbText)
+                if (title.isNotBlank()) {
+                    androidx.tv.material3.Text(
+                        text = title,
+                        style = TvPlayerType.Title,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (!topEndTimeLabel.isNullOrBlank()) {
+                val nowTimeLabel = remember(topEndTimeLabel) {
+                    java.time.LocalTime.now().format(
+                        java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US),
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Color(0xC20E141D))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(99.dp))
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    androidx.tv.material3.Text(
+                        text = nowTimeLabel,
+                        style = TvPlayerType.Eyebrow.copy(
+                            color = Color.White,
+                        ),
+                        maxLines = 1,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(10.dp)
+                            .background(Color.White.copy(alpha = 0.22f)),
+                    )
+                    androidx.tv.material3.Text(
+                        text = topEndTimeLabel.uppercase(),
+                        style = TvPlayerType.Eyebrow.copy(
+                            color = TvPlayerChrome.Accent,
+                        ),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
+        // UNIFIED FLOATING GLASS CINEMA CONSOLE (Scrubber Beam + Hairline + Transport Row)
+        val dockAlpha by animateFloatAsState(
+            targetValue = if (isScrubbing) 0.28f else 1f,
+            animationSpec = tween(160),
+            label = "cinemaDockScrubDim",
+        )
+        val consoleShape = RoundedCornerShape(22.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
                 .padding(
-                    start = TvPlayerChrome.SideInset,
-                    end = TvPlayerChrome.SideInset,
+                    start = org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset,
+                    end = org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset,
                     bottom = TvPlayerChrome.BottomInset,
-                ),
+                )
+                .background(CinemaDockBg, consoleShape)
+                .border(
+                    width = if (isScrubbing) 1.5.dp else 1.dp,
+                    color = if (isScrubbing) TvPlayerChrome.Accent.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.14f),
+                    shape = consoleShape,
+                )
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (title.isNotBlank()) {
-                if (!eyebrow.isNullOrBlank()) {
-                    androidx.tv.material3.Text(
-                        text = eyebrow.uppercase(),
-                        style = TvPlayerType.Eyebrow,
-                        maxLines = 1,
-                    )
-                }
-                androidx.tv.material3.Text(
-                    text = title,
-                    style = TvPlayerType.Title,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
+            // Top of Console: Chapter-Notched Warm-Peach Scrubber (NO clip so preview card floats cleanly above!)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zIndex(6f),
+            ) {
+                TvPlayerScrubber(
+                    modifier = Modifier.onFocusChanged { scrubberHasFocus = it.hasFocus },
+                    positionSec = positionSec,
+                    durationSec = durationSec,
+                    bufferedAheadSec = bufferedAheadSec,
+                    isScrubbing = isScrubbing,
+                    scrubPreviewSec = scrubPreviewSec,
+                    previewThumbnail = scrubThumbnail,
+                    chapters = chapters.map {
+                        ChapterInfo(
+                            timeSec = it.startSeconds,
+                            title = it.title.ifBlank { null },
+                        )
+                    },
+                    markers = markers,
+                    cancelOnBlur = false,
+                    skipBackSeconds = skipBackSeconds,
+                    skipForwardSeconds = skipForwardSeconds,
+                    onSkipBack = onSkipBack,
+                    onSkipForward = onSkipForward,
+                    onBeginScrub = onBeginScrub,
+                    onUpdateScrub = onUpdateScrub,
+                    onCommitScrub = onCommitScrub,
+                    onCancelScrub = onCancelScrub,
+                    onRequestFocus = scrubberFocus,
+                    onPlayPause = onPlayPause,
+                    canToggleAfterCommit = canToggleAfterCommit,
+                    playbackSpeed = playbackSpeed,
+                    onMoveDownToTransport = {
+                        playPauseFocus.claimFocusOrReport(
+                            target = "player_transport",
+                            action = "scrubber_move_down",
+                        )
+                    },
+                    onMoveUpToTransport = null,
+                    onExitWhenIdle = onClose,
                 )
             }
 
-            // Interactive scrubber — capsule track with chapter ticks, interval
-            // skip, hold-to-auto-seek, and Select to commit. tvOS spec §4.1.
-            TvPlayerScrubber(
-                modifier = Modifier.onFocusChanged { scrubberHasFocus = it.hasFocus },
-                positionSec = positionSec,
-                durationSec = durationSec,
-                bufferedAheadSec = bufferedAheadSec,
-                isScrubbing = isScrubbing,
-                scrubPreviewSec = scrubPreviewSec,
-                previewThumbnail = scrubThumbnail,
-                chapters = chapters.map {
-                    ChapterInfo(
-                        timeSec = it.startSeconds,
-                        title = it.title.ifBlank { null },
-                    )
-                },
-                markers = markers,
-                cancelOnBlur = false,
-                skipBackSeconds = skipBackSeconds,
-                skipForwardSeconds = skipForwardSeconds,
-                onSkipBack = onSkipBack,
-                onSkipForward = onSkipForward,
-                onBeginScrub = onBeginScrub,
-                onUpdateScrub = onUpdateScrub,
-                onCommitScrub = onCommitScrub,
-                onCancelScrub = onCancelScrub,
-                onRequestFocus = scrubberFocus,
-                onPlayPause = onPlayPause,
-                canToggleAfterCommit = canToggleAfterCommit,
-                playbackSpeed = playbackSpeed,
-                onMoveDownToTransport = {
-                    playPauseFocus.claimFocusOrReport(
-                        target = "player_transport",
-                        action = "scrubber_move_down",
-                    )
-                },
-                onExitWhenIdle = onClose,
+            // Hairline divider separating timeline from transport controls
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = 0.09f))
+                    .graphicsLayer { alpha = dockAlpha },
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
-
+            // Bottom of Console: Integrated Transport & Quick-Control Pills
             TvPlayerTransportCluster(
-                modifier = Modifier.onFocusChanged { transportHasFocus = it.hasFocus },
+                modifier = Modifier
+                    .zIndex(2f)
+                    .graphicsLayer { alpha = dockAlpha }
+                    .onFocusChanged { transportHasFocus = it.hasFocus },
                 subtitlesValue = subtitlesValue,
+                audioValue = audioValue,
+                optionsValue = optionsValue,
+                subtitleOptions = subtitleOptions,
+                audioOptions = audioOptions,
+                chapterOptions = chapterOptions,
+                quickOptions = quickOptions,
                 isPlaying = !isPaused,
                 skipBackSeconds = skipBackSeconds,
                 skipForwardSeconds = skipForwardSeconds,
@@ -3339,6 +3602,7 @@ private fun TvPlayerIdleOverlay(
                         action = "transport_move_up",
                     )
                 },
+                onMoveDownToScrubber = null,
             )
         }
 
@@ -3997,7 +4261,7 @@ private fun TvCountdownRing(seconds: Int, totalSeconds: Int) {
     ) {
         androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
             val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
-                width = 3.dp.toPx(),
+                width = 3.5.dp.toPx(),
                 cap = androidx.compose.ui.graphics.StrokeCap.Round,
             )
             drawCircle(
@@ -4005,18 +4269,29 @@ private fun TvCountdownRing(seconds: Int, totalSeconds: Int) {
                 style = stroke,
             )
             drawArc(
-                color = Color.White,
+                color = TvPlayerChrome.Accent,
                 startAngle = -90f,
                 sweepAngle = 360f * progress,
                 useCenter = false,
                 style = stroke,
             )
         }
-        androidx.tv.material3.Text(
-            text = LocaleFormat.integer(seconds, currentNumberLocale()),
-            color = Color.White,
-            style = androidx.tv.material3.MaterialTheme.typography.titleMedium,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.tv.material3.Text(
+                text = LocaleFormat.integer(seconds, currentNumberLocale()),
+                color = Color.White,
+                style = androidx.tv.material3.MaterialTheme.typography.titleMedium,
+            )
+            androidx.tv.material3.Text(
+                text = "SEC",
+                color = TvPlayerChrome.Accent,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                fontSize = androidx.compose.ui.unit.TextUnit(7f, androidx.compose.ui.unit.TextUnitType.Sp),
+                lineHeight = androidx.compose.ui.unit.TextUnit(8f, androidx.compose.ui.unit.TextUnitType.Sp),
+                letterSpacing = androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Sp),
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            )
+        }
     }
 }
 

@@ -13,11 +13,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,68 +32,68 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import kotlinx.coroutines.delay
+import org.siloserver.silo.common.cards.LocalEpisodeSpoilerPrefs
 import org.siloserver.silo.common.settings.titleLogoUrl
 import org.siloserver.silo.common.ui.components.MachineTranslatedLabel
-import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.model.catalog.hasMachineTranslatedOverview
+import org.siloserver.silo.network.apiv2.FanartPluginLogo
+import org.siloserver.silo.network.apiv2.FanartPluginV2Api
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.SiloSecondaryText
-import org.siloserver.silo.common.cards.LocalEpisodeSpoilerPrefs
+import java.util.Locale
 
 /**
- * Passive Skyline billboard, anchored bottom-left, that previews whichever row
- * card currently holds focus. Faithful Android port of tvOS `TVFocusMarquee` /
- * `TVMarqueeBlock` (§5.4): logo-or-title, a badge + meta line, a 3-line
- * synopsis, and a quieter detail line. It is never focusable or hit-testable —
- * the rows below own all focus. Content crossfades (~240 ms) when the focused
- * item changes; the parent debounces the focus-rest by ~150 ms before swapping.
+ * Full-page editorial cinema billboard over the hero backdrop.
  *
- * Metrics are scaled ~0.5x from the tvOS 1920×1080 tokens to the Android TV
- * ~960dp layout, matching the rest of the Skyline chrome (see [TvSkyline]).
+ * Uses the entire vertical canvas from top to bottom rather than bunching copy
+ * against the row dock:
+ * - Top: tracked uppercase monospace breadcrumb (`CONTINUE WATCHING · SEASON 1 · EPISODE 1`)
+ * - Upper third: clearlogo or editorial display title with generous breathing room
+ * - Middle band: tracked monospace metadata, bold episode subtitle, and 3-line synopsis
+ * - Lower open margin leading cleanly into the Jump In dock / lower shelves
  */
 @Composable
 fun TvFocusMarquee(
     content: TvMarqueeContent?,
     detailLine: String? = content?.detailLine,
-    /** The rested item's description translation; like [detailLine], it
-     *  updates the block in place instead of replaying the crossfade. */
     translation: TvMarqueeTranslation? = null,
     modifier: Modifier = Modifier,
-    startPadding: androidx.compose.ui.unit.Dp = 44.dp,
-    topPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    startPadding: androidx.compose.ui.unit.Dp = 88.dp,
+    topPadding: androidx.compose.ui.unit.Dp = TvPageBreadcrumbTopInset,
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     animateTransition: Boolean = true,
-    /** An extra line under the block for pages that preview more than catalog
-     *  items (the Requests page's status and stage track). */
+    /** Full-canvas showcase rhythm used on Home's first fold. */
+    editorialShowcase: Boolean = false,
     footer: (@Composable (TvMarqueeContent) -> Unit)? = null,
-    /** The air date opening the detail line as "Aired …"; travels with [detailLine]. */
     airDate: String? = content?.airDate,
+    runtimeMinutes: Int? = content?.runtimeMinutes,
 ) {
     val shownDetailLine = tvMarqueeDetailLine(airDate, detailLine)
     Box(
         modifier = modifier
             .fillMaxSize()
-            // topPadding reserves the top-menu-bar zone: the block is
-            // bottom-anchored, so any growth (typography floors) pushes it
-            // upward — without this clamp it renders beneath the bar.
             .padding(start = startPadding, top = topPadding, bottom = bottomPadding)
             .clipToBounds(),
-        contentAlignment = Alignment.BottomStart,
+        contentAlignment = Alignment.TopStart,
     ) {
-        // tvOS first-frame parity: the FIRST content snaps in with no
-        // animation — a cold entry paints the finished marquee block instead
-        // of fading it up. Focus-driven swaps keep the crossfade.
         var hasDisplayedContent by remember { mutableStateOf(false) }
         val spoilerPrefs = LocalEpisodeSpoilerPrefs.current
         val snapInitialContent = content != null && !hasDisplayedContent
@@ -108,19 +108,13 @@ fun TvFocusMarquee(
                     easing = TvMarqueeEasing,
                 ),
                 label = "tvFocusMarquee",
-                // Keep the transition viewport fixed. A wrapping Crossfade
-                // animates its own measured size between differently tall hero
-                // blocks, which moves bottom-anchored copy while it fades.
                 modifier = Modifier.fillMaxSize(),
             ) { value ->
                 Box(
                     modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.BottomStart,
+                    contentAlignment = Alignment.TopStart,
                 ) {
                     if (value != null) {
-                        // A layer for the item still shown takes its current
-                        // copy at once, so a synopsis protection now hides
-                        // doesn't fade out.
                         TvMarqueeBlock(
                             content = if (content != null && value.id == content.id) {
                                 content
@@ -129,7 +123,13 @@ fun TvFocusMarquee(
                             },
                             detailLine = shownDetailLine.takeIf { value.id == content?.id },
                             translation = translation.takeIf { it?.contentId == value.contentId },
+                            editorialShowcase = editorialShowcase,
                             footer = footer,
+                            runtimeMinutes = if (value.id == content?.id) {
+                                runtimeMinutes ?: value.runtimeMinutes
+                            } else {
+                                value.runtimeMinutes
+                            },
                         )
                     }
                 }
@@ -139,7 +139,9 @@ fun TvFocusMarquee(
                 content = content,
                 detailLine = shownDetailLine,
                 translation = translation.takeIf { it?.contentId == content.contentId },
+                editorialShowcase = editorialShowcase,
                 footer = footer,
+                runtimeMinutes = runtimeMinutes ?: content.runtimeMinutes,
             )
         }
     }
@@ -150,56 +152,166 @@ private fun TvMarqueeBlock(
     content: TvMarqueeContent,
     detailLine: String?,
     translation: TvMarqueeTranslation? = null,
+    editorialShowcase: Boolean = false,
     footer: (@Composable (TvMarqueeContent) -> Unit)? = null,
+    runtimeMinutes: Int? = content.runtimeMinutes,
 ) {
-    // tvOS parity (TVFocusMarquee): when the text-fallback title wraps to two
-    // lines the synopsis drops to one, keeping the bottom-anchored block's
-    // height bounded so it never climbs into the top-menu-bar zone.
     var titleLineCount by remember(content.id) { mutableStateOf(1) }
-    // "Show title art" off: the marquee always names the title in text.
-    val logoUrl = titleLogoUrl(content.logoUrl)
-    var logoLoaded by remember(logoUrl) { mutableStateOf(false) }
-    // The text fallback stays invisible while the logo gets a short grace
-    // period, so a cached or fast logo never flashes the text title first. A
-    // failed or slow logo still falls back to the text.
-    var showTitleFallback by remember(logoUrl) { mutableStateOf(false) }
-    LaunchedEffect(logoUrl) {
+    val directLogoUrl = titleLogoUrl(content.logoUrl)
+    val fanartPluginApi = remember {
+        org.koin.core.context.GlobalContext.getOrNull()?.getOrNull<FanartPluginV2Api>()
+    }
+    var pluginLogo by remember(content.contentId) { mutableStateOf<FanartPluginLogo?>(null) }
+    LaunchedEffect(content.contentId, directLogoUrl) {
+        if (directLogoUrl.isNullOrBlank() && fanartPluginApi != null) {
+            val rawType = content.source.type.lowercase(Locale.US)
+            val isVideo = rawType in setOf("movie", "movies", "series", "show", "tv", "season", "episode")
+            if (isVideo) {
+                delay(140)
+                val mediaKind = if (rawType in setOf("movie", "movies")) "movie" else "series"
+                pluginLogo = fanartPluginApi.getTitleLogo(
+                    mediaType = mediaKind,
+                    tmdbId = null,
+                    tvdbId = null,
+                    title = content.title,
+                    year = content.year?.takeIf { it > 0 },
+                )
+            }
+        }
+    }
+    val logoUrl = directLogoUrl ?: titleLogoUrl(pluginLogo?.fallbackUrl)
+    val logoBytes = if (directLogoUrl == null) pluginLogo?.imageBytes?.takeIf { it.isNotEmpty() } else null
+    val logoRequestKey = when {
+        logoBytes != null && pluginLogo != null -> pluginLogo!!.cacheKey
+        !logoUrl.isNullOrBlank() -> logoUrl
+        else -> null
+    }
+    var logoLoaded by remember(logoRequestKey) { mutableStateOf(false) }
+    var showTitleFallback by remember(logoRequestKey) { mutableStateOf(false) }
+    LaunchedEffect(logoRequestKey) {
         delay(MarqueeLogoGraceMs)
-        // A logo that decoded inside the grace period fades in alone.
         if (!logoLoaded) showTitleFallback = true
     }
-    // Read the fade only through drawAlpha (draw phase): reading it during
-    // composition recomposed the whole block on every frame of the fade.
     val logoAlpha = animateFloatAsState(
         targetValue = if (logoLoaded) 1f else 0f,
         animationSpec = tween(TvMarqueeCrossfadeMs, easing = TvMarqueeEasing),
         label = "marqueeLogoAlpha",
     )
     val logoFadeDone by remember(logoAlpha) { derivedStateOf { logoAlpha.value >= 1f } }
-    // 6dp rows and an 84dp logo slot: the marquee viewport (screen minus the
-    // top-bar zone minus the row band) fits five text rows only if the block
-    // stays under ~206dp, and the format spec line is the fifth row.
-    Column(
-        modifier = Modifier.widthIn(max = MarqueeContentWidth),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        // The text title stays composed (for layout and line count) until the
-        // logo decodes, but only becomes visible after the grace period or on
-        // error, so a bad/slow URL never leaves a blank title slot.
-        if (!logoUrl.isNullOrBlank()) {
+
+    val eyebrowText = remember(content.rowTitle, content.isEpisode, content.seasonNumber, content.episodeNumber, content.year) {
+        buildList {
+            content.rowTitle.trim().takeIf { it.isNotEmpty() }?.let { add(it.uppercase(Locale.US)) }
+            if (content.isEpisode) {
+                content.seasonNumber?.let { add("SEASON $it") }
+                content.episodeNumber?.let { add("EPISODE $it") }
+            } else {
+                content.year?.let { add(it.toString()) }
+            }
+        }.joinToString("  ·  ")
+    }
+
+    val effectiveRuntimeMinutes = runtimeMinutes ?: content.runtimeMinutes
+    val monoMetaLine = remember(content.badges, content.year, effectiveRuntimeMinutes) {
+        buildList {
+            content.badges.firstOrNull()?.takeIf { it.isNotBlank() }?.let { add(it.uppercase(Locale.US)) }
+            content.year?.let { add(it.toString()) }
+            effectiveRuntimeMinutes?.takeIf { it > 0 }?.let { mins ->
+                if (mins >= 60) {
+                    val h = mins / 60
+                    val m = mins % 60
+                    add(if (m == 0) "${h}H" else "${h}H ${m}M")
+                } else {
+                    add("$mins MIN")
+                }
+            }
+        }.joinToString("  ·  ")
+    }
+
+    val hidesSynopsis = content.isEpisode && LocalEpisodeSpoilerPrefs.current.hidesOverview(
+        org.siloserver.silo.model.settings.EpisodeSpoilers.isUnwatched(content.source),
+    )
+    val synopsisText = (translation?.synopsis ?: content.synopsis)
+        ?.takeIf { it.isNotBlank() && !hidesSynopsis }
+    val translating = translation?.translating == true
+    val machineTranslated = !translating && synopsisText != null &&
+        (translation?.machineTranslated ?: hasMachineTranslatedOverview(content.source.machineTranslatedFields))
+
+    val marqueeRatings = remember(content.metaParts) {
+        content.metaParts.filterIsInstance<TvHeroFactToken.ExternalRating>().map { it.rating }
+    }
+    val nonRatingMetaParts = remember(content.metaParts, marqueeRatings) {
+        if (marqueeRatings.isNotEmpty()) {
+            content.metaParts.filterNot { it is TvHeroFactToken.ExternalRating }
+        } else {
+            content.metaParts
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (!editorialShowcase && marqueeRatings.isNotEmpty()) {
+            TvCriticsTelemetryRail(
+                ratings = marqueeRatings,
+                maxItems = 4,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 48.dp),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .widthIn(max = MarqueeContentWidth),
+        ) {
+        // 1. Top Breadcrumb — pinned cleanly at the canonical page breadcrumb slot
+        if (eyebrowText.isNotEmpty()) {
+            TvPageBreadcrumb(text = eyebrowText)
+        }
+
+        // Generous upper breathing room before the title/clearlogo
+        if (editorialShowcase) {
+            Spacer(modifier = Modifier.weight(0.36f))
+        } else {
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        // 2. Upper-third Clearlogo or Editorial Title (fixed full-box fit, identical size on every row)
+        if (logoRequestKey != null) {
+            val logoContext = LocalContext.current
+            val resolvedData: Any = logoBytes ?: logoUrl!!
+            val logoRequest = remember(logoRequestKey) {
+                ImageRequest.Builder(logoContext)
+                    .data(resolvedData)
+                    .apply {
+                        if (logoBytes != null && pluginLogo != null) {
+                            memoryCacheKey(pluginLogo!!.cacheKey)
+                        }
+                    }
+                    .crossfade(false)
+                    .trimTransparentLogo()
+                    .build()
+            }
             Box(
                 modifier = Modifier
-                    .height(MarqueeLogoMaxHeight)
-                    .fillMaxWidth(),
+                    .width(MarqueeLogoMaxWidth)
+                    .height(MarqueeLogoHeight),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (!logoLoaded || !logoFadeDone) {
                     Text(
                         text = content.title,
-                        color = Color.White,
-                        fontWeight = FontWeight.Black,
-                        fontSize = MarqueeTitleSize,
-                        lineHeight = MarqueeTitleSize * 1.15f,
+                        style = TextStyle(
+                            color = Color.White,
+                            fontWeight = FontWeight.Black,
+                            fontSize = MarqueeTitleSize,
+                            lineHeight = MarqueeTitleSize * 1.1f,
+                            letterSpacing = 1.2.sp,
+                            shadow = Shadow(
+                                color = Color.Black.copy(alpha = 0.65f),
+                                offset = Offset(0f, 4f),
+                                blurRadius = 18f,
+                            ),
+                        ),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         onTextLayout = { titleLineCount = it.lineCount },
@@ -208,212 +320,249 @@ private fun TvMarqueeBlock(
                         },
                     )
                 }
-                ThumbhashImage(
-                    url = logoUrl,
-                    thumbhash = null,
+                AsyncImage(
+                    model = logoRequest,
                     contentDescription = content.title,
                     contentScale = ContentScale.Fit,
-                    // Flush with the editorial text below it; the default
-                    // centre alignment floated wide logos toward the middle
-                    // of the block, away from the meta/synopsis left edge.
                     alignment = Alignment.CenterStart,
-                    transparent = true,
-                    crossfadeMillis = 0,
                     onSuccess = { logoLoaded = true },
                     onError = { showTitleFallback = true },
                     modifier = Modifier
-                        .fillMaxHeight()
-                        .widthIn(max = MarqueeLogoMaxWidth)
+                        .fillMaxSize()
                         .drawAlpha { logoAlpha.value },
                 )
             }
         } else {
             Text(
                 text = content.title,
-                color = Color.White,
-                fontWeight = FontWeight.Black,
-                fontSize = MarqueeTitleSize,
-                lineHeight = MarqueeTitleSize * 1.15f,
+                style = TextStyle(
+                    color = Color.White,
+                    fontWeight = FontWeight.Black,
+                    fontSize = MarqueeTitleSize,
+                    lineHeight = MarqueeTitleSize * 1.1f,
+                    letterSpacing = 1.2.sp,
+                    shadow = Shadow(
+                        color = Color.Black.copy(alpha = 0.65f),
+                        offset = Offset(0f, 4f),
+                        blurRadius = 18f,
+                    ),
+                ),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 onTextLayout = { titleLineCount = it.lineCount },
             )
         }
 
-        val hidesSynopsis = content.isEpisode && LocalEpisodeSpoilerPrefs.current.hidesOverview(
-            org.siloserver.silo.model.settings.EpisodeSpoilers.isUnwatched(content.source),
-        )
-        val synopsisText = (translation?.synopsis ?: content.synopsis)
-            ?.takeIf { it.isNotBlank() && !hidesSynopsis }
-        val translating = translation?.translating == true
-        val machineTranslated = !translating && synopsisText != null &&
-            (translation?.machineTranslated ?: hasMachineTranslatedOverview(content.source.machineTranslatedFields))
-
-        // Badge + meta line.
-        if (content.badges.isNotEmpty() || content.metaParts.isNotEmpty() || machineTranslated) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                content.badges.forEach { badge -> MarqueeBadge(badge) }
-                if (content.metaParts.isNotEmpty()) {
-                    TvFactsRow(
-                        tokens = content.metaParts,
-                        style = LocalTextStyle.current.merge(
-                            TextStyle(
-                                color = SiloSecondaryText,
-                                fontSize = MarqueeMetaSize,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                        ),
-                        spacing = MarqueeMetaGap,
-                    )
-                }
-                // The block has no spare row, so the machine-translation
-                // marker is the compact icon at the end of the meta line.
-                if (machineTranslated) {
-                    MachineTranslatedLabel(
-                        color = SiloSecondaryText,
-                        compact = true,
-                        iconSize = 14.dp,
-                    )
-                }
-            }
+        // Airy editorial separation between title and the middle synopsis block
+        if (editorialShowcase) {
+            Spacer(modifier = Modifier.weight(0.36f))
+        } else {
+            Spacer(modifier = Modifier.height(10.dp))
         }
 
-        // Two synopsis lines (one when a text title wraps): the raised
-        // typography floors made the old three-line block tall enough to
-        // climb under the top menu bar, and the bar zone wins.
-        synopsisText?.let { synopsis ->
-            // A running translation pulses the original text until the
-            // translated description replaces it.
-            val pulse: State<Float>? = if (translating) {
-                rememberInfiniteTransition(label = "marqueeTranslating").animateFloat(
-                    initialValue = 0.35f,
-                    targetValue = 0.7f,
-                    animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-                    label = "marqueeTranslatingAlpha",
-                )
-            } else {
-                null
-            }
-            Text(
-                text = synopsis,
-                color = SiloSecondaryText,
-                fontSize = MarqueeSynopsisSize,
-                lineHeight = MarqueeSynopsisSize * 1.35f,
-                maxLines = if (titleLineCount > 1) 1 else 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .widthIn(max = MarqueeSynopsisMaxWidth)
-                    .drawAlpha { pulse?.value ?: 1f },
-            )
-        }
-
-        // Reserve the detail row before the async item-detail response lands.
-        // The real line fades over this fixed slot, so the bottom-anchored
-        // title/meta/synopsis never jump upward on a cold first focus.
-        // The lift sits on the slot, not the Text: Crossfade draws each line
-        // in an alpha layer clipped to its bounds, which would cut the top
-        // off a Text shifted above them for the whole fade.
-        Box(
-            modifier = Modifier
-                .offset(y = (-4).dp)
-                .height(MarqueeDetailLineHeight)
-                .widthIn(max = MarqueeSynopsisMaxWidth),
-            contentAlignment = Alignment.TopStart,
+        // 3. Middle band: metadata + bold episode title + synopsis
+        Column(
+            verticalArrangement = Arrangement.spacedBy(if (editorialShowcase) 6.dp else 5.dp),
         ) {
-            Crossfade(
-                targetState = detailLine?.takeIf { it.isNotBlank() },
-                animationSpec = tween(TvMarqueeCrossfadeMs, easing = TvMarqueeEasing),
-                label = "tvMarqueeDetailLine",
-            ) { line ->
-                if (line != null) {
+            if (monoMetaLine.isNotEmpty() && (editorialShowcase || content.badges.isNotEmpty())) {
+                val specBadges = remember(content.specLine) {
+                    content.specLine
+                        ?.split("·")
+                        ?.map { it.trim() }
+                        ?.filter { it.isNotEmpty() }
+                        ?.take(3)
+                        ?: emptyList()
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = line,
-                        color = SiloOnSurface.copy(alpha = 0.7f),
-                        fontSize = MarqueeDetailSize,
+                        text = monoMetaLine,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.5.sp,
+                        lineHeight = 14.sp,
+                        letterSpacing = 1.8.sp,
                         fontWeight = FontWeight.Medium,
+                        color = SiloOnSurface.copy(alpha = 0.78f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = MarqueeSynopsisMaxWidth),
+                    )
+                    specBadges.forEach { badge -> MarqueeBadge(badge) }
+                    if (machineTranslated) {
+                        MachineTranslatedLabel(
+                            color = SiloSecondaryText,
+                            compact = true,
+                            iconSize = 14.dp,
+                        )
+                    }
+                }
+                if (editorialShowcase && marqueeRatings.isNotEmpty()) {
+                    TvInlineReviewsCapsule(
+                        ratings = marqueeRatings,
+                        maxItems = 4,
                     )
                 }
-            }
-        }
-
-        // tvOS keeps resolution, dynamic range and audio as separate outlined
-        // badges below the aired/cast line, rather than a dot-joined spec line.
-        content.specLine
-            ?.split(" · ")
-            ?.filter { it.isNotBlank() }
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { badges ->
+            } else if (content.badges.isNotEmpty() || nonRatingMetaParts.isNotEmpty() || machineTranslated) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.offset(y = (-6).dp),
                 ) {
-                    badges.forEach { badge -> MarqueeBadge(badge.uppercase()) }
+                    content.badges.forEach { badge -> MarqueeBadge(badge) }
+                    if (nonRatingMetaParts.isNotEmpty()) {
+                        TvFactsRow(
+                            tokens = nonRatingMetaParts,
+                            style = LocalTextStyle.current.merge(
+                                TextStyle(
+                                    color = SiloSecondaryText,
+                                    fontSize = MarqueeMetaSize,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                            ),
+                            spacing = MarqueeMetaGap,
+                        )
+                    }
+                    if (machineTranslated) {
+                        MachineTranslatedLabel(
+                            color = SiloSecondaryText,
+                            compact = true,
+                            iconSize = 14.dp,
+                        )
+                    }
                 }
             }
 
-        footer?.invoke(content)
+            // Bold episode subtitle right above synopsis (e.g. "Tape 1, Side A")
+            if (content.isEpisode && !content.episodeTitle.isNullOrBlank()) {
+                Text(
+                    text = content.episodeTitle,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            synopsisText?.let { synopsis ->
+                val pulse: State<Float>? = if (translating) {
+                    rememberInfiniteTransition(label = "marqueeTranslating").animateFloat(
+                        initialValue = 0.35f,
+                        targetValue = 0.7f,
+                        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+                        label = "marqueeTranslatingAlpha",
+                    )
+                } else {
+                    null
+                }
+                Text(
+                    text = synopsis,
+                    color = SiloSecondaryText,
+                    fontSize = if (editorialShowcase) 14.sp else MarqueeSynopsisSize,
+                    lineHeight = if (editorialShowcase) 19.5.sp else MarqueeSynopsisSize * 1.32f,
+                    maxLines = if (editorialShowcase) 3 else if (titleLineCount > 1) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .widthIn(max = MarqueeSynopsisMaxWidth)
+                        .drawAlpha { pulse?.value ?: 1f },
+                )
+            }
+
+            if (!editorialShowcase) {
+                Box(
+                    modifier = Modifier
+                        .height(MarqueeDetailLineHeight)
+                        .widthIn(max = MarqueeSynopsisMaxWidth),
+                    contentAlignment = Alignment.TopStart,
+                ) {
+                    Crossfade(
+                        targetState = detailLine?.takeIf { it.isNotBlank() },
+                        animationSpec = tween(TvMarqueeCrossfadeMs, easing = TvMarqueeEasing),
+                        label = "tvMarqueeDetailLine",
+                    ) { line ->
+                        if (line != null) {
+                            Text(
+                                text = line,
+                                color = SiloOnSurface.copy(alpha = 0.72f),
+                                fontSize = MarqueeDetailSize,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = MarqueeSynopsisMaxWidth),
+                            )
+                        }
+                    }
+                }
+
+                content.specLine
+                    ?.split(" · ")
+                    ?.filter { it.isNotBlank() }
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { badges ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            badges.forEach { badge -> MarqueeBadge(badge.uppercase()) }
+                        }
+                    }
+            }
+
+            footer?.invoke(content)
+        }
+
+        // Open breathing room below the synopsis down to the Jump In / row dock
+        if (editorialShowcase) {
+            Spacer(modifier = Modifier.weight(1.25f))
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
+        }
+        }
     }
 }
 
-/**
- * [Modifier.alpha] that reads [alpha] in the draw phase, so an animated value
- * redraws the layer without recomposing its caller. Like [Modifier.alpha], it
- * clips only while translucent.
- */
 private fun Modifier.drawAlpha(alpha: () -> Float): Modifier = graphicsLayer {
     val value = alpha()
     this.alpha = value
     clip = value != 1f
 }
 
+private val MarqueeBadgeShape = RoundedCornerShape(4.dp)
+
 @Composable
 private fun MarqueeBadge(label: String) {
-    val shape = RoundedCornerShape(3.dp)
     Box(
         modifier = Modifier
-            .background(Color.White.copy(alpha = 0.08f), shape)
+            .background(Color.White.copy(alpha = 0.09f), MarqueeBadgeShape)
             .border(
-                width = 0.5.dp,
-                color = Color.White.copy(alpha = 0.24f),
-                shape = shape,
+                width = 0.75.dp,
+                color = Color.White.copy(alpha = 0.22f),
+                shape = MarqueeBadgeShape,
             )
-            .padding(horizontal = 6.dp, vertical = 2.5.dp),
+            .padding(horizontal = 7.dp, vertical = 2.5.dp),
     ) {
         Text(
             text = label,
-            color = Color.White.copy(alpha = 0.92f),
+            color = SiloOnSurface.copy(alpha = 0.92f),
             fontSize = MarqueeBadgeSize,
             lineHeight = MarqueeBadgeSize * 1.25f,
-            letterSpacing = 0.55.sp,
+            letterSpacing = 0.65.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
     }
 }
 
-// Skyline marquee metrics. Geometry stays ~0.5x of the tvOS 1920×1080 tokens;
-// body text stays at the 10-ft legibility floor; the compact outlined badges
-// intentionally follow the smaller tvOS metadata treatment.
-private val MarqueeContentWidth = 440.dp
-private val MarqueeSynopsisMaxWidth = 390.dp
-private val MarqueeLogoMaxWidth = 440.dp
-private val MarqueeLogoMaxHeight = 84.dp
-private val MarqueeDetailLineHeight = 20.dp
-private val MarqueeTitleSize = 44.sp
+private val MarqueeContentWidth = 460.dp
+private val MarqueeSynopsisMaxWidth = 420.dp
+private val MarqueeLogoMaxWidth = 420.dp
+private val MarqueeLogoHeight = 112.dp
+private val MarqueeDetailLineHeight = 18.dp
+private val MarqueeTitleSize = 40.sp
 private val MarqueeMetaSize = 14.sp
-
-/** About a space at [MarqueeMetaSize], so `·` spacing matches the joined text. */
 private val MarqueeMetaGap = 4.dp
-private val MarqueeDetailSize = 14.sp
-private val MarqueeSynopsisSize = 16.sp
-private val MarqueeBadgeSize = 10.5.sp
-
-/** How long the marquee waits on a logo before showing the text title. */
+private val MarqueeDetailSize = 13.5.sp
+private val MarqueeSynopsisSize = 14.5.sp
+private val MarqueeBadgeSize = 10.sp
 private const val MarqueeLogoGraceMs = 700L

@@ -2,83 +2,92 @@ package org.siloserver.silo.tv.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// tvOS monochrome palette — mirrors iOS Plezy OLED Dark with white-at-opacity for
-// every accent. Token names from the legacy lavender palette are kept so existing
-// consumers compile unchanged; values now resolve to tvOS-faithful tones.
+// Obsidian-midnight + warm peach cinema palette for Android TV.
+// Deep obsidian ink surfaces let full-bleed cinema artwork breathe while a warm
+// apricot-peach accent marks active navigation, primary actions, progress bars,
+// and focused card frames. Token names from the legacy palette are preserved so
+// all existing consumers compile cleanly and adopt the refreshed look.
 
-val SiloPrimary = Color(0xFFEDEDED)
-val SiloOnSurface = Color(0xFFEDEDED)
-// 0.75 (was 0.60): 10-ft legibility floor for supporting text — audit 2026-07-20.
-val SiloSecondaryText = Color(0xFFEDEDED).copy(alpha = 0.75f)
+val SiloPeach = Color(0xFFF3AF93)
+val SiloPeachBright = Color(0xFFF9C5AF)
+val SiloPeachSoft = Color(0xFFF3AF93).copy(alpha = 0.22f)
+val SiloPeachMuted = Color(0xFFF3AF93).copy(alpha = 0.14f)
+val SiloPeachGlow = Color(0xFFF3AF93).copy(alpha = 0.36f)
+val SiloOnPeach = Color(0xFF171210)
 
-val DarkBackground = Color(0xFF000000)
-val DarkSurface = Color(0xFF0A0A0A)
-val DarkSurfaceVariant = Color(0xFF0E0F12)
-val DarkSurfaceElevated = Color(0xFF15171C)
+val SiloPrimary = SiloPeach
+val SiloOnSurface = Color(0xFFF5F3F0)
+// 0.78: 10-ft legibility floor for supporting copy on obsidian backdrops.
+val SiloSecondaryText = Color(0xFFEAE5DF).copy(alpha = 0.78f)
+
+val DarkBackground = Color(0xFF0A0C11)
+val DarkSurface = Color(0xFF10131B)
+val DarkSurfaceVariant = Color(0xFF161B25)
+val DarkSurfaceElevated = Color(0xFF1C222F)
+
+val GlassSurface = Color(0xFF121621).copy(alpha = 0.86f)
+val GlassSurfaceLight = Color(0xFF1B2130).copy(alpha = 0.84f)
+val GlassBorderTop = Color.White.copy(alpha = 0.22f)
+val GlassBorderBottom = Color.White.copy(alpha = 0.06f)
 
 val DarkOnBackground = SiloOnSurface
 val DarkOnSurface = SiloOnSurface
 val DarkOnSurfaceVariant = SiloSecondaryText
-val DarkOnPrimary = DarkBackground
+val DarkOnPrimary = SiloOnPeach
 
-val ErrorRed = Color(0xFFB00020)
+val ErrorRed = Color(0xFFE5484D)
 val SuccessGreen = Color(0xFF34C759)
 
-val DarkOutline = Color.White.copy(alpha = 0.12f)
+val DarkOutline = Color.White.copy(alpha = 0.14f)
 val DarkOutlineVariant = Color.White.copy(alpha = 0.08f)
-val Scrim = Color(0xFF000000)
+val Scrim = Color(0xFF07090D)
 
-// Focus signature — tvOS uses a white-on-white card style with a soft shadow.
-val FocusedContainer = SiloOnSurface
-val FocusedContent = DarkBackground
-val SelectedContainer = Color.White.copy(alpha = 0.12f)
+// Focus signature — warm peach accent capsule with deep espresso ink foreground.
+val FocusedContainer = SiloPeach
+val FocusedContent = SiloOnPeach
+val SelectedContainer = SiloPeach.copy(alpha = 0.16f)
 val SubtleSurface = Color.White.copy(alpha = 0.08f)
-val ElevatedSurface = DarkSurfaceElevated.copy(alpha = 0.80f)
+val ElevatedSurface = DarkSurfaceElevated.copy(alpha = 0.88f)
 
-val HeroIndicatorInactive = Color.White.copy(alpha = 0.32f)
+val HeroIndicatorInactive = Color.White.copy(alpha = 0.28f)
 
-// Skyline top-bar capsule chrome — mirrors `siloChromeSelectedFill` /
-// `siloChromeSelectedBorder` in iOS `Theme/Colors.swift`. The focused
-// capsule inverts to a solid `SiloOnSurface` fill (white-on-background);
-// a selected-but-unfocused tab carries only this low-alpha chrome.
-val ChromeSelectedFill = Color.White.copy(alpha = 0.14f)
-val ChromeSelectedBorder = Color.White.copy(alpha = 0.10f)
+// Floating rail & chrome selected state.
+val ChromeSelectedFill = SiloPeach.copy(alpha = 0.20f)
+val ChromeSelectedBorder = SiloPeach.copy(alpha = 0.36f)
 
-// Legacy lavender accent collapses to monochrome white-at-opacity. tvOS does not
-// use a chromatic accent — focus state is the lift+glow, progress is white-on-white.
-val AccentLavender = SiloOnSurface
-val AccentLavenderSoft = Color.White.copy(alpha = 0.40f)
-val AccentLavenderMuted = Color.White.copy(alpha = 0.15f)
+// Legacy lavender accent aliases mapped to the warm peach cinema accent.
+val AccentLavender = SiloPeach
+val AccentLavenderSoft = SiloPeach.copy(alpha = 0.42f)
+val AccentLavenderMuted = SiloPeach.copy(alpha = 0.16f)
 
-// 0.28 (was 0.08, invisible on OLED black): focus glow must read at 10 ft.
-val SiloBlueGlow = Color.White.copy(alpha = 0.28f)
-val SiloBlueBorderIdle = Color.White.copy(alpha = 0.16f)
+// Focus glow reads warmly against obsidian backdrops at 10 ft.
+val SiloBlueGlow = SiloPeachGlow
+val SiloBlueBorderIdle = Color.White.copy(alpha = 0.18f)
 
-// Hero scrim — tvOS detail hero uses a 4-stop horizontal-then-vertical fade.
+// Hero scrim — deep obsidian vignette fading cleanly into cinema art.
 val HeroScrimTop = Color(0x00000000)
-val HeroScrimMid = Color.Black.copy(alpha = 0.40f)
-val HeroScrimLower = Color.Black.copy(alpha = 0.75f)
-val HeroScrimBottom = Color.Black.copy(alpha = 0.95f)
+val HeroScrimMid = DarkBackground.copy(alpha = 0.48f)
+val HeroScrimLower = DarkBackground.copy(alpha = 0.82f)
+val HeroScrimBottom = DarkBackground.copy(alpha = 0.98f)
 
-val RailGradientStart = Color.Black.copy(alpha = 0.90f)
+val RailGradientStart = DarkBackground.copy(alpha = 0.94f)
 val RailGradientEnd = Color(0x00000000)
 
-val CardShadowColor = Color.Black.copy(alpha = 0.55f)
+val CardShadowColor = Color.Black.copy(alpha = 0.65f)
 
-val StageLightStrong = Color.White.copy(alpha = 0.15f)
-val StageLightSoft = Color.White.copy(alpha = 0.08f)
+val StageLightStrong = SiloPeach.copy(alpha = 0.16f)
+val StageLightSoft = SiloPeach.copy(alpha = 0.08f)
 
-// Backwards-compatible aliases — name retained, value remapped to tvOS tones.
-val SiloBlue = SiloOnSurface
-val SiloBlueLight = SiloOnSurface
+// Backwards-compatible aliases mapped to warm peach accent tones.
+val SiloBlue = SiloPeach
+val SiloBlueLight = SiloPeachBright
 val SiloBlueDark = SiloSecondaryText
 
 /**
- * A box set card's sleeves, from the web's `surface-raised`, `surface-hover`
- * and `border`; the TV theme has no surface tokens that close to them.
+ * A box set card's sleeves tuned to the obsidian slate surface family.
  */
 val BoxSetSleeves = org.siloserver.silo.common.ui.components.BoxSetSleeveColors(
-    back = Color(0xFF28282E),
-    front = Color(0xFF232328),
-    border = Color(0xFF28282E),
+    back = Color(0xFF262B38),
+    front = Color(0xFF1F2430),
+    border = Color(0xFF32394A),
 )

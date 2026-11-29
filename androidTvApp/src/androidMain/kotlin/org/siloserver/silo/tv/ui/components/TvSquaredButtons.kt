@@ -56,7 +56,12 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
+import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeachBright
+import org.siloserver.silo.tv.ui.theme.SiloPeachGlow
 import org.siloserver.silo.tv.ui.theme.TvControlCorner
 
 // ---------------------------------------------------------------------------
@@ -179,42 +184,31 @@ private fun SquaredPill(
     SquaredPillSurface(
         kind = kind,
         onClick = onClick,
-        modifier = if (stableHero) modifier.height(38.dp) else modifier,
+        modifier = modifier.height(34.dp),
         focusRequester = focusRequester,
         capsule = true,
         stableHero = stableHero,
         contentPadding = PaddingValues(
-            horizontal = if (primary) 27.dp else 20.dp,
-            vertical = if (stableHero) 0.dp else if (primary) 13.dp else 11.dp,
+            horizontal = if (primary) 16.dp else 15.dp,
+            vertical = 0.dp,
         ),
     ) { foreground ->
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            // Enlarged glyphs (design review: play 30dp, start-over 20dp) that
-            // must NOT grow the pill: the Box reserves the full glyph WIDTH but
-            // only the original icon HEIGHT, and the Icon escapes the slot
-            // vertically via requiredSize — so the row still measures at the
-            // pre-enlargement button height.
-            Box(
-                modifier = Modifier
-                    .width(if (stableHero) 18.dp else if (primary) 30.dp else 20.dp)
-                    .height(if (primary) 16.dp else 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = foreground,
-                    modifier = Modifier.requiredSize(if (stableHero) 18.dp else if (primary) 30.dp else 20.dp),
-                )
-            }
-            Spacer(Modifier.width(if (primary) 9.dp else 8.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = foreground,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = if (stableHero) 14.sp else if (primary) 17.sp else 15.sp,
+                    fontSize = if (primary) 13.5.sp else 13.sp,
+                    fontWeight = if (primary) FontWeight.Bold else FontWeight.SemiBold,
                 ),
                 color = foreground,
                 maxLines = 1,
@@ -254,64 +248,60 @@ internal fun SquaredPillSurface(
     // --- Body visuals (per kind) ---
     val foreground by animateColorAsState(
         targetValue = if (stableHero) {
-            if (isFocused) Color.Black else Color.White
+            if (isFocused) SiloOnPeach else SiloOnSurface
         } else when (kind) {
-            // The Play pill remains the bright primary action at rest. Making
-            // it use the same translucent treatment as the circular utility
-            // buttons erased the hierarchy and made the whole action cluster
-            // look malformed whenever focus moved down to the selector.
-            PillKind.Primary -> Color.Black
-            PillKind.Secondary -> if (isFocused) Color.Black else Color.White
+            PillKind.Primary -> SiloOnPeach
+            PillKind.Secondary -> if (isFocused) SiloOnPeach else SiloOnSurface
         },
         animationSpec = focusSpring(),
         label = "pillForeground",
     )
     val fill by animateColorAsState(
         targetValue = if (stableHero) {
-            if (isFocused) Color.White else Color.White.copy(alpha = 0.10f)
+            if (isFocused) SiloPeach else DarkSurfaceElevated.copy(alpha = 0.72f)
         } else when (kind) {
-            PillKind.Primary -> if (isFocused) Color.White else Color.White.copy(alpha = 0.76f)
-            PillKind.Secondary -> if (isFocused) Color.White else Color.Black.copy(alpha = 0.52f)
+            PillKind.Primary -> if (isFocused) SiloPeachBright else SiloPeach
+            PillKind.Secondary -> if (isFocused) SiloPeach else DarkSurfaceElevated.copy(alpha = 0.72f)
         },
         animationSpec = focusSpring(),
         label = "pillFill",
     )
     val innerBorderColor by animateColorAsState(
         targetValue = when {
-            isFocused && primary -> Color.Black.copy(alpha = 0.18f)
-            isFocused -> Color.Black.copy(alpha = 0.12f)
-            primary -> Color.White.copy(alpha = 0.12f)
-            else -> Color.White.copy(alpha = 0.24f)
+            isFocused && primary -> Color.White.copy(alpha = 0.40f)
+            isFocused -> Color.White.copy(alpha = 0.30f)
+            primary -> Color.White.copy(alpha = 0.22f)
+            else -> Color.White.copy(alpha = 0.16f)
         },
         animationSpec = focusSpring(),
         label = "pillInnerBorder",
     )
     val innerBorderWidth by animateDpAsState(
         targetValue = when {
-            isFocused && primary -> 0.9.dp
-            isFocused -> 0.75.dp
+            isFocused && primary -> 1.dp
+            isFocused -> 0.9.dp
             primary -> 0.8.dp
-            else -> 1.2.dp
+            else -> 1.dp
         },
         animationSpec = focusSpring(),
         label = "pillInnerBorderWidth",
     )
 
     // --- Compact focus treatment (shared by both pills) ---
-    val focusOutlineColor = if (primary) Color.White.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.98f)
+    val focusOutlineColor = if (primary) SiloPeachBright else SiloPeach
     val focusOutlineShape = if (capsule) RoundedCornerShape(percent = 50) else RoundedCornerShape(TvControlCorner + 2.dp)
     val shadowOpacity by animateFloatAsState(
-        targetValue = if (isFocused) 0.24f else 0.14f,
+        targetValue = if (isFocused) 0.30f else 0.16f,
         animationSpec = focusSpring(),
         label = "pillShadowOpacity",
     )
     val shadowRadius by animateDpAsState(
-        targetValue = if (isFocused) 10.dp else 4.dp,
+        targetValue = if (isFocused) 12.dp else 5.dp,
         animationSpec = focusSpring(),
         label = "pillShadowRadius",
     )
     val focusGlowAlpha by animateFloatAsState(
-        targetValue = if (isFocused) 0.08f else 0f,
+        targetValue = if (isFocused) 0.34f else 0f,
         animationSpec = focusSpring(),
         label = "pillFocusGlow",
     )
@@ -336,11 +326,11 @@ internal fun SquaredPillSurface(
             }
             // Focus glow (onSurface@0.08, r6) — drawn outermost so it haloes the control.
             .shadow(
-                elevation = if (focusGlowAlpha > 0f) 6.dp else 0.dp,
+                elevation = if (focusGlowAlpha > 0f) 10.dp else 0.dp,
                 shape = focusOutlineShape,
                 clip = false,
-                ambientColor = SiloOnSurface.copy(alpha = focusGlowAlpha),
-                spotColor = SiloOnSurface.copy(alpha = focusGlowAlpha),
+                ambientColor = SiloPeach.copy(alpha = focusGlowAlpha),
+                spotColor = SiloPeach.copy(alpha = focusGlowAlpha),
             )
             // Body lift shadow (black, opacity/radius animated).
             .shadow(
@@ -401,7 +391,7 @@ fun TvSquareToggleButton(
     val density = LocalDensity.current
     val expandedWidth = remember(titleOnFocus, textMeasurer, density) {
         val textWidth = textMeasurer.measure(titleOnFocus.orEmpty(), titleStyle).size.width
-        with(density) { textWidth.toDp() } + 54.dp
+        with(density) { textWidth.toDp() } + 48.dp
     }
     val titleAlpha by animateFloatAsState(
         targetValue = if (isFocused) 1f else 0f,
@@ -410,7 +400,7 @@ fun TvSquareToggleButton(
     )
     val showTitle = isFocused || titleAlpha > 0f
     val capsuleWidth by animateDpAsState(
-        targetValue = if (showTitle && titleOnFocus != null) expandedWidth else 38.dp,
+        targetValue = if (showTitle && titleOnFocus != null) expandedWidth else 34.dp,
         animationSpec = tween(durationMillis = 280),
         label = "toggleWidth",
     )
@@ -418,22 +408,34 @@ fun TvSquareToggleButton(
     val shape = CircleShape
 
     val fill by animateColorAsState(
-        targetValue = if (isFocused) Color.White else Color.White.copy(alpha = 0.10f),
+        targetValue = when {
+            isFocused -> SiloPeach
+            isActive -> SiloPeach.copy(alpha = 0.22f)
+            else -> DarkSurfaceElevated.copy(alpha = 0.72f)
+        },
         animationSpec = focusSpring(),
         label = "toggleFill",
     )
     val foreground by animateColorAsState(
-        targetValue = if (isFocused) Color.Black else Color.White,
+        targetValue = when {
+            isFocused -> SiloOnPeach
+            isActive -> SiloPeach
+            else -> SiloOnSurface
+        },
         animationSpec = focusSpring(),
         label = "toggleForeground",
     )
     val innerBorderColor by animateColorAsState(
-        targetValue = if (isFocused) Color.Black.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.34f),
+        targetValue = when {
+            isFocused -> Color.White.copy(alpha = 0.30f)
+            isActive -> SiloPeach.copy(alpha = 0.55f)
+            else -> Color.White.copy(alpha = 0.16f)
+        },
         animationSpec = focusSpring(),
         label = "toggleInnerBorder",
     )
     val innerBorderWidth by animateDpAsState(
-        targetValue = if (isFocused) 0.8.dp else 1.4.dp,
+        targetValue = if (isFocused) 1.dp else 1.dp,
         animationSpec = focusSpring(),
         label = "toggleInnerBorderWidth",
     )
@@ -456,22 +458,22 @@ fun TvSquareToggleButton(
         modifier = modifier
             .then(
                 if (titleOnFocus != null) {
-                    Modifier.width(capsuleWidth).height(38.dp)
+                    Modifier.width(capsuleWidth).height(34.dp)
                 } else {
-                    Modifier.size(40.dp)
+                    Modifier.size(34.dp)
                 },
             )
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            // Focus glow (onSurface@0.15, r10).
+            // Focus glow (warm peach).
             .shadow(
-                elevation = if (isFocused) 10.dp else 0.dp,
+                elevation = if (isFocused) 12.dp else 0.dp,
                 shape = focusOutlineShape,
                 clip = false,
-                ambientColor = SiloOnSurface.copy(alpha = if (isFocused) 0.15f else 0f),
-                spotColor = SiloOnSurface.copy(alpha = if (isFocused) 0.15f else 0f),
+                ambientColor = SiloPeachGlow.copy(alpha = if (isFocused) 0.45f else 0f),
+                spotColor = SiloPeachGlow.copy(alpha = if (isFocused) 0.45f else 0f),
             )
             // Lift shadow (black@0.34, r16, y6).
             .shadow(
@@ -481,10 +483,10 @@ fun TvSquareToggleButton(
                 ambientColor = Color.Black.copy(alpha = if (isFocused) 0.34f else 0f),
                 spotColor = Color.Black.copy(alpha = if (isFocused) 0.34f else 0f),
             )
-            // Focus ring: white@0.96, 3dp, inset −2.5.
+            // Focus ring: warm peach highlight.
             .focusRing(
                 visible = isFocused && titleOnFocus == null,
-                color = Color.White.copy(alpha = 0.96f),
+                color = SiloPeachBright,
                 width = 1.5.dp,
                 inset = 2.5.dp,
                 corner = 22.dp,
@@ -504,16 +506,16 @@ fun TvSquareToggleButton(
     ) {
         Row(
             modifier = Modifier
-                .then(if (titleOnFocus != null) Modifier.requiredWidth(if (showTitle) expandedWidth else 38.dp) else Modifier)
-                .padding(horizontal = if (showTitle && titleOnFocus != null) 14.dp else 0.dp),
+                .then(if (titleOnFocus != null) Modifier.requiredWidth(if (showTitle) expandedWidth else 34.dp) else Modifier)
+                .padding(horizontal = if (showTitle && titleOnFocus != null) 12.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         ) {
             Icon(
                 imageVector = if (isActive) iconActive else icon,
                 contentDescription = null,
                 tint = foreground,
-                modifier = Modifier.size(if (titleOnFocus != null) 19.dp else 16.dp),
+                modifier = Modifier.size(16.dp),
             )
             if (showTitle && titleOnFocus != null) {
                 Text(

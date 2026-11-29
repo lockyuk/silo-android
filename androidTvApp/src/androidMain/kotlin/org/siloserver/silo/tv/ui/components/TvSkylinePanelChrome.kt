@@ -46,17 +46,17 @@ fun Modifier.tvSkylinePanelChrome(corner: Dp = 11.dp): Modifier {
         .background(
             Brush.verticalGradient(
                 colors = listOf(
-                    Color(0xFF1D1F24),
-                    Color(0xFF17181B),
+                    Color(0xFF1A1F2B).copy(alpha = 0.96f),
+                    Color(0xFF121620).copy(alpha = 0.97f),
                 ),
             ),
         )
         .border(
-            width = 0.5.dp,
+            width = 1.dp,
             brush = Brush.verticalGradient(
                 colors = listOf(
                     Color.White.copy(alpha = 0.22f),
-                    Color.White.copy(alpha = 0.05f),
+                    Color.White.copy(alpha = 0.06f),
                 ),
             ),
             shape = shape,

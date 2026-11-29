@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,10 @@ import androidx.tv.material3.Text
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.tv.ui.focus.tvModalFocusBoundary
 import org.siloserver.silo.tv.ui.focus.rememberTvContentInitialFocus
+import org.siloserver.silo.tv.ui.theme.DarkSurface
+import org.siloserver.silo.tv.ui.theme.GlassBorderTop
 import org.siloserver.silo.tv.ui.theme.Spacing
+import org.siloserver.silo.tv.ui.theme.TvSkyline
 
 /**
  * Bottom-anchored slide-up filter sheet for the library detail screen.
@@ -101,14 +105,18 @@ fun TvFilterSheet(
 
                 BackHandler(enabled = visible, onBack = onDismiss)
 
+                val sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .clip(sheetShape)
+                        .background(DarkSurface.copy(alpha = 0.97f))
+                        .border(1.dp, GlassBorderTop, sheetShape)
                         .padding(
-                            horizontal = Spacing.safeArea,
-                            vertical = Spacing.xl,
+                            start = TvSkyline.safeAreaX,
+                            end = Spacing.safeArea,
+                            top = Spacing.xl,
+                            bottom = Spacing.xl,
                         )
                         .then(sheetFocus)
                         .tvModalFocusBoundary()

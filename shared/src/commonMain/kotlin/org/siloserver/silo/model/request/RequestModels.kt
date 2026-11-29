@@ -2,6 +2,7 @@ package org.siloserver.silo.model.request
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import org.siloserver.silo.model.catalog.DisplayRating
 
 object RequestMediaType {
     const val Movie = "movie"
@@ -86,6 +87,7 @@ data class RequestMediaResult(
     val overview: String = "",
     @SerialName("poster_path") val posterPath: String? = null,
     @SerialName("backdrop_path") val backdropPath: String? = null,
+    @SerialName("logo_url") val logoUrl: String? = null,
     @SerialName("release_date") val releaseDate: String? = null,
     val popularity: Double? = null,
     @SerialName("vote_average") val voteAverage: Double? = null,
@@ -139,10 +141,28 @@ data class RequestsDiscoverResponse(
 
 @Serializable
 data class RequestCastMember(
+    val id: Int? = null,
     val name: String,
     val character: String = "",
     @SerialName("profile_path") val profilePath: String? = null,
     val order: Int = 0,
+)
+
+@Serializable
+data class RequestCrewMember(
+    val id: Int? = null,
+    val name: String,
+    val job: String = "",
+    val department: String = "",
+    @SerialName("profile_path") val profilePath: String? = null,
+)
+
+@Serializable
+data class RequestVideo(
+    val key: String,
+    val name: String = "",
+    val type: String = "Trailer",
+    val official: Boolean = false,
 )
 
 @Serializable
@@ -157,6 +177,7 @@ data class RequestMediaDetail(
     val overview: String = "",
     @SerialName("poster_path") val posterPath: String? = null,
     @SerialName("backdrop_path") val backdropPath: String? = null,
+    @SerialName("logo_url") val logoUrl: String? = null,
     @SerialName("release_date") val releaseDate: String? = null,
     val year: Int? = null,
     val runtime: Int? = null,
@@ -173,6 +194,9 @@ data class RequestMediaDetail(
     @SerialName("last_air_date") val lastAirDate: String? = null,
     val networks: List<String> = emptyList(),
     val cast: List<RequestCastMember> = emptyList(),
+    val crew: List<RequestCrewMember> = emptyList(),
+    val videos: List<RequestVideo> = emptyList(),
+    val ratings: List<DisplayRating> = emptyList(),
     val director: String = "",
     val creators: List<String> = emptyList(),
     val recommendations: List<RequestMediaResult> = emptyList(),

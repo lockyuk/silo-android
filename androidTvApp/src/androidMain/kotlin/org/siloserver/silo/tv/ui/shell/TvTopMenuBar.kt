@@ -1,6 +1,12 @@
 package org.siloserver.silo.tv.ui.shell
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -8,12 +14,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,34 +28,60 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LocalMovies
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LocalMovies
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
-import kotlinx.coroutines.delay
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -61,108 +93,115 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import kotlinx.coroutines.delay
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.i18n.UiText
-import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
-import org.siloserver.silo.common.ui.components.ThumbhashImage
-import org.siloserver.silo.tv.R
 import org.siloserver.silo.common.ui.components.ProfileAvatarRef
+import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.common.ui.components.profileAvatarDisplayText
 import org.siloserver.silo.common.ui.components.rememberProfileAvatarImage
-import org.siloserver.silo.tv.ui.theme.ChromeSelectedBorder
-import org.siloserver.silo.tv.ui.theme.ChromeSelectedFill
+import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
+import org.siloserver.silo.tv.ui.screens.player.TvPlayerChrome
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
-import org.siloserver.silo.tv.ui.theme.DarkBackground
-import org.siloserver.silo.tv.ui.theme.Spacing
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.TvSkyline
 import org.siloserver.silo.tv.ui.theme.navRailLabel
 
-// tvOS `TVTopMenuBar` (silo-apple #1195): 120 ms before the first preview,
-// and a showing menu swaps at once when focus reaches a neighbouring menu tab.
-private const val TopMenuInitialPreviewDelayMillis = 120L
-private const val TopMenuPanelSwitchDelayMillis = 0L
-
-/**
- * How long a non-anchor focus must hold before it disarms dwell suppression.
- * Shorter than [TopMenuInitialPreviewDelayMillis] so a real move still previews
- * promptly, long enough to outlast the one-frame focus blip Compose emits while
- * an explicit bar focus request is being applied.
- */
 private const val TopMenuSuppressionHandoffGraceMillis = 120L
-
-/** Upper bound on the single-focusable handoff window. */
 private const val TopMenuHandoffTimeoutMillis = 500L
 
+// Exact obsidian-pill palette copied from silo-final (.nav)
+private val ClaudePillBg = Color(0xFF0E141D)
+private val ClaudePillMutedInk = Color(0xFF9AA6B8)
+private val ClaudePillBackInk = Color(0xFFC9D3E3)
+private val ClaudePillActiveInk = Color(0xFF0A0E14)
+private val ClaudePillBorderIdle = Color.White.copy(alpha = 0.12f)
+private val ClaudePillBorderOpen = lerp(ClaudePillBorderIdle, SiloPeach, 0.40f)
+private val ClaudePillLocFill = lerp(ClaudePillBg, SiloPeach, 0.30f)
+private val ClaudePillFocusWash = Color.White.copy(alpha = 0.12f)
+private val ClaudePillRadius = 22.dp
+private val ClaudeSlotMidHeight = 36.dp
+private val ClaudeSlotCapHeight = 42.dp
 
 /**
- * Layout constants for the top menu band. Vertical-clearance / anchor tokens
- * here are consumed by every root screen (`contentTopInset`) and by the shell's
- * profile-menu overlay (`profileMenuTopInset` / `trailingInset`). The bar's own
- * chrome metrics live in [TvSkyline]; this object only retains the tokens other
- * call sites reference so they keep compiling.
+ * A sub-page item rendered inside the in-rail drilled section of the Claude side menu.
  */
-object TvTopMenuLayout {
-    /** Top bar offset from the screen's top edge — see [TvSkyline.barTopInset]. */
-    val barTopInset: Dp = TvSkyline.barTopInset
+data class TvRailSubItem(
+    val id: String,
+    val label: String,
+    val icon: ImageVector,
+    val isActive: Boolean = false,
+    val isDestructive: Boolean = false,
+    val showDividerAbove: Boolean = false,
+    val onClick: () -> Unit,
+)
 
-    /** Top bar row height — see [TvSkyline.barHeight]. */
-    val barHeight: Dp = TvSkyline.barHeight
-
-    /** Horizontal chrome inset — see [TvSkyline.safeAreaX]. */
-    val leadingInset: Dp = TvSkyline.safeAreaX
-    val trailingInset: Dp = TvSkyline.safeAreaX
-
-    /** Top offset for anchored panels — tvOS `dropdownTopInset`. */
-    val profileMenuTopInset: Dp = TvSkyline.dropdownTopInset
-
-    /**
-     * Vertical clearance reserved on root pages so content doesn't draw under
-     * the menu band (bar top inset + bar height + breathing room).
-     */
-    val contentTopInset: Dp = 94.dp
+private sealed class TvRailDrillSection {
+    data class Library(val type: TvLibraryTabType) : TvRailDrillSection()
+    data object ForYou : TvRailDrillSection()
+    data object Profile : TvRailDrillSection()
 }
 
 /**
- * Identifies which menu button currently holds focus. Library-type tabs share
- * the [Tab] case keyed by [TvLibraryTabType]; the remaining cases are the
- * fixed Home/Calendar tabs plus the Search icon and trailing profile avatar.
+ * Layout constants shared by root screens and anchored overlays.
+ * With the floating left glass rail, vertical clearance at the top is minimal
+ * and leading clearance sits at [TvSkyline.safeAreaX].
  */
+object TvTopMenuLayout {
+    val barTopInset: Dp = TvSkyline.barTopInset
+    val barHeight: Dp = TvSkyline.barHeight
+    val leadingInset: Dp = TvSkyline.safeAreaX
+    val trailingInset: Dp = TvSkyline.safeAreaX
+    val profileMenuTopInset: Dp = TvSkyline.dropdownTopInset
+
+    /** Compact top breathing room aligned with [TvPageBreadcrumbTopInset]. */
+    val contentTopInset: Dp = 24.dp
+}
+
 private sealed class TvTopMenuFocus {
     data object Home : TvTopMenuFocus()
     data class Tab(val type: TvLibraryTabType) : TvTopMenuFocus()
     data object ForYou : TvTopMenuFocus()
     data object Calendar : TvTopMenuFocus()
     data object Search : TvTopMenuFocus()
+    data object Extra : TvTopMenuFocus()
     data object Profile : TvTopMenuFocus()
 }
 
+private enum class SlotPosition { First, Middle, Last, Single }
+
+private fun slotShapeFor(position: SlotPosition): Shape = when (position) {
+    SlotPosition.First -> RoundedCornerShape(topStart = ClaudePillRadius, topEnd = ClaudePillRadius)
+    SlotPosition.Last -> RoundedCornerShape(bottomStart = ClaudePillRadius, bottomEnd = ClaudePillRadius)
+    SlotPosition.Single -> RoundedCornerShape(ClaudePillRadius)
+    SlotPosition.Middle -> RectangleShape
+}
+
+private fun slotHeightFor(position: SlotPosition): Dp = when (position) {
+    SlotPosition.First, SlotPosition.Last, SlotPosition.Single -> ClaudeSlotCapHeight
+    SlotPosition.Middle -> ClaudeSlotMidHeight
+}
+
 /**
- * The custom top menu bar — the Skyline grammar from tvOS `TVTopMenuBar.swift`.
+ * Floating left Claude-style navigation pill for Android TV.
  *
- * Layout (three zones):
- * - Leading: the Silo brand lockup image (see [TvSiloWordmark]).
- * - Center: Search icon · `Home` · one inverted-capsule tab per visible
- *   library-type · `Calendar`, derived from [destinations] (the shell's
- *   `visibleRoots`), with an invisible search-size twin trailing the tabs so
- *   the tab group stays screen-centered (tvOS `tabCluster` parity).
- * - Trailing: the profile avatar (with unread badge).
- *
- * Tab chrome (§5.1): a focused tab inverts to a solid white capsule with
- * background-colored text; a selected-but-unfocused tab carries a low-alpha
- * chrome fill; a resting tab is a bare label. The default TV focus scale/halo
- * is disabled so the capsule is the only focus cue.
- *
- * Focus model:
- * - `isMenuFocused` is updated as soon as any button gains/loses focus so the
- *   parent shell can react.
- * - The whole bar dims to [TvSkyline.barDimmedOpacity] whenever focus is down
- *   in the content zone (`!isMenuFocused`) and returns to full opacity when the
- *   bar is focused. This is composed (multiplied) with the scroll-driven
- *   `visibility` alpha so the hide-on-scroll transition still works.
- * - `focusRequest` is an integer counter — incrementing it requests focus on
- *   the currently-selected destination.
- * - When `isFocusSuppressed` is true the bar drops any current focus so D-pad
- *   navigation in the content area below cannot pull focus back into the menu.
+ * Mirrors `silo-final`'s `.nav` pill verbatim:
+ * - Compact `48dp` rounded obsidian pill (`#0E141D`, `22dp` cap radius) at rest,
+ *   smoothly expanding to `188dp` when focus enters.
+ * - Zero horizontal padding inside the pill: highlight bars sweep 100% edge-to-edge
+ *   with flush rounded top/bottom caps on the first and last slots.
+ * - Distinct active vs location vs focus grammar:
+ *   - Active leaf (`Home`, `Calendar`, `Search`) and drilled section headers fill
+ *     solid warm peach (`SiloPeach`) with deep obsidian ink (`#0A0E14`).
+ *   - Active parent sections (`Movies`, `Series`, `For You`, `Profile`) and active
+ *     sub-pages render a 30% warm-peach tinted bar + `3dp` left accent strip.
+ *   - Focused items draw a crisp `2dp` inset white ring so cursor focus and current
+ *     location are always unambiguous.
+ * - **In-rail drill-in / drill-out**: selecting or pressing Right on an expandable
+ *   section transforms the pill in place — the chosen section becomes the solid
+ *   peach header at top, its sub-items glide in below, and `‹ Back` sits at the
+ *   bottom. Pressing Left, Back, or `‹ Back` glides back to the root list.
  */
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -174,26 +213,16 @@ fun TvTopMenuBar(
     onSelectTab: (TvLibraryTabType) -> Unit = {},
     onSearchClick: () -> Unit,
     onProfileClick: () -> Unit,
-    onProfileDwell: () -> Unit,
-    onProfileBlur: () -> Unit,
-    onEnterProfileMenu: () -> Unit,
+    onProfileDwell: () -> Unit = {},
+    onProfileBlur: () -> Unit = {},
+    onEnterProfileMenu: () -> Unit = {},
     onMoveDown: () -> Unit,
     isMenuFocused: Boolean,
     onMenuFocusChange: (focused: Boolean, focusedPanel: TvTopMenuPanel?) -> Unit,
     isFocusSuppressed: Boolean,
     focusRequest: Int,
     focusRequestTarget: TvTopMenuPanel? = null,
-    /**
-     * True for a deliberate shell handoff to the bar — Back up from content, or
-     * the fallback when content has nothing focusable. See
-     * TvShellFocusState.menuFocusSuppressesDwell.
-     */
     focusRequestSuppressesDwell: Boolean = false,
-    /**
-     * Receives a hook that moves bar focus to a panel's anchor synchronously,
-     * so a closing cascade never leaves focus for Compose to recover. See
-     * TvShellFocusState.focusBarAnchorNow.
-     */
     onInstallAnchorFocus: ((TvTopMenuPanel?) -> Boolean) -> Unit = {},
     profileFocusRequest: Int = 0,
     isSearchActive: Boolean = false,
@@ -202,41 +231,43 @@ fun TvTopMenuBar(
     onDwell: (TvTopMenuPanel?) -> Unit = {},
     onEnterPanel: (TvTopMenuPanel) -> Unit = {},
     onTabAnchor: (TvTopMenuPanel, androidx.compose.ui.layout.LayoutCoordinates) -> Unit = { _, _ -> },
+    librarySubItems: (TvLibraryTabType) -> List<TvRailSubItem> = { emptyList() },
+    forYouSubItems: List<TvRailSubItem> = emptyList(),
+    profileSubItems: List<TvRailSubItem> = emptyList(),
+    extraRailItem: TvRailSubItem? = null,
+    isProfileSectionActive: Boolean = false,
+    onDrillStateChanged: (Boolean) -> Unit = {},
+    drillOutRequest: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     val homeFocusRequester = remember { FocusRequester() }
     val calendarFocusRequester = remember { FocusRequester() }
     val forYouFocusRequester = remember { FocusRequester() }
     val searchFocusRequester = remember { FocusRequester() }
+    val extraFocusRequester = remember { FocusRequester() }
     val profileFocusRequester = remember { FocusRequester() }
-    // One requester per library-type tab; stable across recompositions so a
-    // focus request still lands after the visible-tab set changes.
     val tabFocusRequesters = remember {
         TvLibraryTabType.entries.associateWith { FocusRequester() }
     }
 
-    // Track which button currently holds focus so we can shape the capsule
-    // chrome directly, independent of the surface's focused-state propagation
-    // (which is unreliable while the parent suppresses focus mid-animation).
     var focusedButton by remember { mutableStateOf<TvTopMenuFocus?>(null) }
-
-    // tvOS keeps the tab focused after Back closes its panel, but suppresses
-    // that tab's dwell preview until focus leaves it. Down still opens it.
+    var railHasFocus by remember { mutableStateOf(false) }
     var dwellSuppressedButton by remember { mutableStateOf<TvTopMenuFocus?>(null) }
 
-    // While a Back-close handoff is in flight, the anchor is the ONLY focusable
-    // bar element. Compose recovers focus the instant the cascade's node leaves
-    // composition and picks the bar's FIRST child — the search icon — a frame
-    // before the explicit request lands, so Back visibly flashed through search
-    // on its way to the anchor. Taking the other buttons out of focus search for
-    // that one window leaves the recovery nowhere to go but the anchor itself.
+    // In-rail drill state: null = root list, non-null = drilled into that section.
+    var drilledSection by remember { mutableStateOf<TvRailDrillSection?>(null) }
+    var pendingReturnSection by remember { mutableStateOf<TvRailDrillSection?>(null) }
+    var lastHandledDrillOutRequest by remember { mutableStateOf(drillOutRequest) }
+
+    // Report drill state to TvMainShell so Back drills out cleanly before navigating Home.
+    LaunchedEffect(drilledSection) {
+        onDrillStateChanged(drilledSection != null)
+    }
+
     val handoffAnchor = dwellSuppressedButton?.takeIf { it != focusedButton }
     fun canFocusButton(focus: TvTopMenuFocus): Boolean =
         !isFocusSuppressed && (handoffAnchor == null || handoffAnchor == focus)
 
-    // The anchor focusing clears handoffAnchor and cancels this. If the request
-    // never lands, release the restriction rather than leaving the bar with a
-    // single focusable button.
     LaunchedEffect(handoffAnchor) {
         if (handoffAnchor != null) {
             delay(TopMenuHandoffTimeoutMillis)
@@ -251,7 +282,7 @@ fun TvTopMenuBar(
         is TvRootDestination.LibraryType -> TvTopMenuFocus.Tab(root.type)
     }
 
-    fun focusForPanel(panel: TvTopMenuPanel): TvTopMenuFocus? = when (panel) {
+    fun focusForPanel(panel: TvTopMenuPanel): TvTopMenuFocus = when (panel) {
         is TvTopMenuPanel.Root -> focusForRoot(panel.dest)
         TvTopMenuPanel.Profile -> TvTopMenuFocus.Profile
     }
@@ -262,7 +293,14 @@ fun TvTopMenuBar(
         TvTopMenuFocus.ForYou -> forYouFocusRequester
         TvTopMenuFocus.Calendar -> calendarFocusRequester
         TvTopMenuFocus.Search -> searchFocusRequester
+        TvTopMenuFocus.Extra -> extraFocusRequester
         TvTopMenuFocus.Profile -> profileFocusRequester
+    }
+
+    fun requesterForDrillSection(section: TvRailDrillSection): FocusRequester = when (section) {
+        is TvRailDrillSection.Library -> tabFocusRequesters[section.type] ?: homeFocusRequester
+        TvRailDrillSection.ForYou -> forYouFocusRequester
+        TvRailDrillSection.Profile -> profileFocusRequester
     }
 
     fun panelForFocus(focus: TvTopMenuFocus?): TvTopMenuPanel? = when (focus) {
@@ -277,20 +315,61 @@ fun TvTopMenuBar(
         TvRootDestination.Calendar -> calendarFocusRequester
         is TvRootDestination.LibraryType -> tabFocusRequesters[root.type] ?: homeFocusRequester
         TvRootDestination.ForYou -> forYouFocusRequester
-        null -> if (isSearchActive) searchFocusRequester else homeFocusRequester
+        null -> when {
+            isSearchActive -> searchFocusRequester
+            extraRailItem?.isActive == true -> extraFocusRequester
+            isProfileSectionActive -> profileFocusRequester
+            else -> homeFocusRequester
+        }
     }
 
-    // Focus the selected tab when `focusRequest` actually changes (the
-    // content→bar Up path). We track the last-handled value so a bare
-    // suppression lift (e.g. closing the profile dropdown, which flips
-    // isFocusSuppressed false) does NOT also re-grab the selected tab and fight
-    // the dedicated profile-avatar focus path below.
+    fun drillOutToRoot() {
+        val current = drilledSection ?: return
+        pendingReturnSection = current
+        drilledSection = null
+    }
+
+    // External Back request from TvMainShell drills out in place.
+    LaunchedEffect(drillOutRequest) {
+        if (drillOutRequest > lastHandledDrillOutRequest) {
+            lastHandledDrillOutRequest = drillOutRequest
+            drillOutToRoot()
+        }
+    }
+
+    // Restore focus to the parent root item after drilling out.
+    LaunchedEffect(drilledSection, pendingReturnSection) {
+        val target = pendingReturnSection
+        if (drilledSection == null && target != null) {
+            val requester = requesterForDrillSection(target)
+            repeat(4) {
+                withFrameNanos { }
+                if (runCatching { requester.requestFocus() }.getOrDefault(false)) {
+                    pendingReturnSection = null
+                    return@LaunchedEffect
+                }
+            }
+            pendingReturnSection = null
+        }
+    }
+
+    // When focus completely leaves the rail (not mid-transition), settle back to root.
+    LaunchedEffect(railHasFocus, drilledSection, pendingReturnSection) {
+        if (!railHasFocus && drilledSection != null && pendingReturnSection == null) {
+            delay(260)
+            if (!railHasFocus) {
+                drilledSection = null
+            }
+        }
+    }
+
     val currentFocusRequestTarget by rememberUpdatedState(focusRequestTarget)
     val currentDestinations by rememberUpdatedState(destinations)
     var lastHandledFocusRequest by remember { mutableStateOf<Pair<Int, TvTopMenuPanel?>>(0 to null) }
     val focusRequestIdentity = focusRequest to focusRequestTarget
     val focusRequestTargetAvailable =
         isTopMenuFocusTargetAvailable(focusRequestTarget, destinations)
+
     LaunchedEffect(
         focusRequest,
         focusRequestTarget,
@@ -301,26 +380,18 @@ fun TvTopMenuBar(
             requestIdentity = focusRequestIdentity,
             lastHandledRequest = lastHandledFocusRequest,
             isFocusSuppressed = isFocusSuppressed,
-            // Availability gates only the EXPLICIT target, never the request
-            // itself. Skipping the whole request left nothing focused, so
-            // Compose's default search landed on the first bar element — the
-            // search icon — and Back out of a cascade appeared to "go to
-            // search". Falling back to the selected entry keeps the viewer on
-            // the tab they came from.
             isTargetAvailable = true,
             requestFocus = {
+                // Always enter the rail cleanly at root level.
+                drilledSection = null
+                pendingReturnSection = null
                 val explicitFocus = focusRequestTarget
                     ?.takeIf { focusRequestTargetAvailable }
                     ?.let(::focusForPanel)
-                // The target names which bar element to land on; it does NOT by
-                // itself mean the preview should be suppressed. Only a panel
-                // Back-close wants that. Arming it for every targeted request
-                // meant an ordinary content-to-bar Up — which also carries a
-                // target — left that tab unable to reopen its own cascade.
                 dwellSuppressedButton = explicitFocus.takeIf { focusRequestSuppressesDwell }
                 val requester = explicitFocus?.let(::requesterForFocus) ?: selectedEntryRequester()
                 requestTopMenuFocusUntilApplied(
-                    awaitFrame = { androidx.compose.runtime.withFrameNanos { } },
+                    awaitFrame = { withFrameNanos { } },
                     isTargetCurrent = {
                         currentFocusRequestTarget == focusRequestTarget &&
                             isTopMenuFocusTargetAvailable(focusRequestTarget, currentDestinations)
@@ -333,387 +404,516 @@ fun TvTopMenuBar(
         )
     }
 
-    LaunchedEffect(focusedButton) {
-        onMenuFocusChange(focusedButton != null, panelForFocus(focusedButton))
+    // Report rail focus accurately whether at root or inside a drilled sub-menu.
+    LaunchedEffect(railHasFocus, focusedButton, drilledSection) {
+        val activeFocus = railHasFocus || focusedButton != null || drilledSection != null
+        onMenuFocusChange(activeFocus, if (drilledSection == null) panelForFocus(focusedButton) else null)
     }
 
-    // Dedicated focus path for closing the profile dropdown: return focus to the
-    // profile avatar that opened it, rather than the selected tab (which is what
-    // `focusRequest`/`menuFocusRequest` targets). Guarded on >0 so it never runs
-    // on first compose.
     LaunchedEffect(profileFocusRequest) {
         if (profileFocusRequest > 0) {
+            drilledSection = null
             dwellSuppressedButton = TvTopMenuFocus.Profile
+            withFrameNanos { }
             runCatching { profileFocusRequester.requestFocus() }
         }
     }
 
-    // Dwell-to-preview (tvOS `TVTopMenuBar` per-tab dwell timer): focus resting
-    // on a library-type tab opens its cascade panel in preview; moving focus
-    // re-keys this effect (auto-cancelling the pending delay). The first open
-    // waits briefly to avoid flashing panels during casual bar traversal, but
-    // once a panel is already visible tab-to-tab switching should feel direct.
-    // Landing on any non-panel button closes the preview immediately; losing
-    // bar focus may mean the user is entering that panel, so the shell owns it.
     LaunchedEffect(focusedButton, dwellSuppressedButton) {
         val focus = focusedButton
         val suppressed = dwellSuppressedButton
-        if (suppressed != null) {
-            // A transient null is the panel→bar focus handoff itself; keep the
-            // suppression armed until the requested anchor actually focuses.
-            // A transient null is the panel→bar focus handoff itself; keep the
-            // suppression armed until the requested anchor actually focuses,
-            // and hold it while that anchor keeps focus so a deliberate handoff
-            // to the bar does not flash a panel straight back open. This can no
-            // longer wedge the tab: only an explicit requestMenuFocus arms it,
-            // so an ordinary content-to-bar Up arrives unsuppressed and opens
-            // the cascade.
-            if (focus == null || focus == suppressed) return@LaunchedEffect
-            // A DIFFERENT button may still be the handoff in flight rather than
-            // a real move: while the requested anchor is being applied, Compose
-            // briefly focuses the bar's first child (the Search icon). Clearing
-            // on that blip disarmed the suppression, so the anchor re-previewed
-            // the moment it actually landed — Back out of a cascade reopened it
-            // and the viewer was left one Back short of Home. Wait out the blip;
-            // this effect is keyed on focusedButton, so the anchor arriving
-            // cancels the delay and leaves the suppression armed.
+        if (suppressed != null && focus != null && focus != suppressed) {
             delay(TopMenuSuppressionHandoffGraceMillis)
-            // Moving anywhere else re-arms normal dwell behavior, matching
-            // tvOS's dwellSuppressedElement lifecycle.
             dwellSuppressedButton = null
-            return@LaunchedEffect
-        }
-        if (focus is TvTopMenuFocus.Tab) {
-            delay(if (openPanel == null) TopMenuInitialPreviewDelayMillis else TopMenuPanelSwitchDelayMillis)
-            onDwell(TvTopMenuPanel.Root(TvRootDestination.LibraryType(focus.type)))
-        } else if (focus is TvTopMenuFocus.ForYou) {
-            delay(if (openPanel == null) TopMenuInitialPreviewDelayMillis else TopMenuPanelSwitchDelayMillis)
-            onDwell(TvTopMenuPanel.Root(TvRootDestination.ForYou))
-        } else if (focus == TvTopMenuFocus.Profile) {
-            delay(TopMenuInitialPreviewDelayMillis)
-            onProfileDwell()
-        } else if (focus != null) {
-            // Moving to a non-panel bar item closes any dwell preview. A null
-            // focus can mean focus is entering the open panel, so leave panel
-            // ownership to the shell instead of racing its entry transition.
-            onDwell(null)
         }
     }
 
-    // Focus-driven dim (§5.1): full opacity while the bar is focused, dimmed
-    // otherwise. Composed (multiplied) with the scroll-visibility alpha below
-    // so the hide-on-scroll slide still fades the bar all the way out.
-    val dimAlpha by animateFloatAsState(
-        targetValue = if (isMenuFocused) 1f else TvSkyline.barDimmedOpacity,
-        animationSpec = tween(durationMillis = 200),
-        label = "tvTopMenuBarDim",
+    val isExpanded = isMenuFocused || railHasFocus || drilledSection != null || openPanel != null
+    val railWidth by animateDpAsState(
+        targetValue = if (isExpanded) TvSkyline.railExpandedWidth else TvSkyline.railCollapsedWidth,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "claudePillRailWidth",
+    )
+    val labelAlpha by animateFloatAsState(
+        targetValue = if (isExpanded) 1f else 0f,
+        animationSpec = tween(durationMillis = if (isExpanded) 180 else 90),
+        label = "claudePillLabelAlpha",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isExpanded) ClaudePillBorderOpen else ClaudePillBorderIdle,
+        animationSpec = tween(durationMillis = 180),
+        label = "claudePillBorderColor",
     )
 
-    // Where focus lands when it enters the bar from content (UP) — always the
-    // currently-selected tab, not whatever the geometric focus search would
-    // pick (which, with the old align-zoned layout, wrongly landed in the
-    // trailing cluster). On non-tab routes (Search) we enter the search icon.
     val barEntryRequester = selectedEntryRequester()
 
-    // Publish the synchronous anchor-focus hook. This runs on the composition
-    // thread, so a Back handler can move focus BEFORE it removes the panel.
     SideEffect {
         onInstallAnchorFocus { panel ->
+            drilledSection = null
             val target = panel?.let(::focusForPanel)
             val requester = target?.let(::requesterForFocus) ?: selectedEntryRequester()
-            // requestFocus() RETURNS whether the claim was accepted, so
-            // runCatching{}.isSuccess threw the real answer away — it is true
-            // for any call that merely did not throw. That made a refused
-            // claim look like a move, which armed suppression, closed the
-            // panel and skipped the deferred fallback, leaving focus nowhere.
             val accepted = requester.claimFocusOrReport(
                 target = "menu_anchor",
                 action = "back_close_anchor",
             )
-            // Accepted is not arrival — the helper says so itself — but it
-            // does separate a claim that took from one that definitely needs
-            // the deferred retry. Arm the suppression only on acceptance;
-            // otherwise the state-request fallback arms it a frame later.
             if (accepted) dwellSuppressedButton = target
             accepted
         }
     }
 
+    val pillShape = RoundedCornerShape(ClaudePillRadius)
 
-    // Single full-width Row (wordmark · flexible gap · search+centered tabs ·
-    // flexible gap · trailing profile) so D-pad Left/Right traverse the whole bar
-    // in one ordered focus group — the three-zone `align` layout couldn't be
-    // crossed by Compose's 2D focus search (Right off the last tab, or Left off
-    // search, escaped into content instead of moving along the bar).
-    Row(
+    Box(
         modifier = modifier
-            .fillMaxWidth()
-            .height(TvSkyline.barTopInset + TvSkyline.barHeight)
+            .padding(start = TvSkyline.railStartInset, top = TvSkyline.railTopInset)
             .graphicsLayer {
-                // Slide the menu up by its own height as visibility drops to 0
-                // and fade alpha in lockstep (scroll-hide). Compose the dim
-                // with the scroll-visibility alpha so the two stack: the bar
-                // dims when content owns focus AND slides out on scroll.
-                translationY = -size.height * (1f - visibility)
-                alpha = visibility * dimAlpha
-            }
-            // No background band of its own: the SHELL draws a fixed top
-            // scrim behind the bar, so the focus dim below only affects the
-            // labels — content stays legibly scrimmed even while the bar is
-            // dimmed (QA 2026-07-08).
-            .focusGroup()
-            .focusProperties {
-                // Suppression must remove the bar from focus search, not merely
-                // ignore explicit requester bumps. Otherwise Android's initial
-                // focus pass can still choose Home while content is composing.
-                canFocus = !isFocusSuppressed
-                // While a Back-close handoff is in flight, the anchor is the
-                // entry point — not the selected tab. Closing a cascade removes
-                // the focused node and Compose recovers focus into the bar; if
-                // that recovery uses the group's first child it lands on the
-                // search icon and Back visibly flashes through search before the
-                // explicit request lands.
-                enter = {
-                    dwellSuppressedButton?.let(::requesterForFocus) ?: barEntryRequester
-                }
-            }
-            .onPreviewKeyEvent { event ->
-                val focus = focusedButton
-                when {
-                    event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown -> {
-                        // On a library-type tab or For You, d-pad-down always opens
-                        // that tab's cascade panel (and focuses into it) instead of
-                        // diving to content, including right after Back closed it
-                        // (tvOS parity, silo-apple #1195). Home/Calendar/Search keep
-                        // the move-to-content behavior.
-                        val panel = panelForFocus(focus)
-                        if (focus == TvTopMenuFocus.Profile) {
-                            onEnterProfileMenu()
-                        } else if (panel != null) {
-                            dwellSuppressedButton = null
-                            onEnterPanel(panel)
-                        } else {
-                            onMoveDown()
-                        }
-                        true
-                    }
-                    // Center/Enter on a focused library-type tab jumps straight to
-                    // that tab's content (Recommended) instead of just previewing.
-                    // Commit on key-UP and swallow BOTH phases so the trailing
-                    // key-up can't bleed into the newly-focused content card and
-                    // open whatever item it lands on (the "commit key bleed" the
-                    // cascade rows guard against the same way).
-                    (event.key == Key.DirectionCenter || event.key == Key.Enter) &&
-                        focus is TvTopMenuFocus.Tab -> {
-                        if (event.type == KeyEventType.KeyUp) onSelectTab(focus.type)
-                        true
-                    }
-                    else -> false
-                }
+                alpha = visibility
+                translationX = -size.width * (1f - visibility)
             },
-        verticalAlignment = Alignment.Bottom,
+        contentAlignment = Alignment.TopStart,
     ) {
-        // Leading: the Silo brand lockup.
-        Box(
+        Column(
             modifier = Modifier
-                .padding(start = TvSkyline.safeAreaX)
-                .height(TvSkyline.barHeight),
-            contentAlignment = Alignment.Center,
-        ) {
-            TvSiloWordmark()
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        // Center cluster: Search · Home · library-type tabs · Calendar.
-        // tvOS parity (TVTopMenuBar.tabCluster): search sits just left of Home,
-        // and an invisible same-size twin at the trailing end keeps the tab
-        // group itself screen-centered.
-        Row(
-            modifier = Modifier.height(TvSkyline.barHeight),
-            horizontalArrangement = Arrangement.spacedBy(TvSkyline.tabSpacing),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TvTopMenuIconButton(
-                icon = Icons.Outlined.Search,
-                contentDescription = stringResource(CommonR.string.topBar_search),
-                isFocused = focusedButton == TvTopMenuFocus.Search,
-                canFocus = canFocusButton(TvTopMenuFocus.Search),
-                focusRequester = searchFocusRequester,
-                onFocusChanged = { hasFocus ->
-                    focusedButton = if (hasFocus) {
-                        TvTopMenuFocus.Search
+                .width(railWidth)
+                .shadow(
+                    elevation = if (isExpanded) 28.dp else 18.dp,
+                    shape = pillShape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.72f),
+                    spotColor = Color.Black.copy(alpha = 0.78f),
+                )
+                .clip(pillShape)
+                .background(ClaudePillBg.copy(alpha = if (isExpanded) 0.98f else 0.93f))
+                .border(width = 1.dp, color = borderColor, shape = pillShape)
+                .animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                )
+                .onFocusChanged { railHasFocus = it.hasFocus }
+                .focusGroup()
+                .focusProperties {
+                    canFocus = !isFocusSuppressed
+                    enter = {
+                        dwellSuppressedButton?.let(::requesterForFocus) ?: barEntryRequester
+                    }
+                }
+                .onPreviewKeyEvent { event ->
+                    val currentDrill = drilledSection
+                    if (currentDrill != null) {
+                        when {
+                            event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft -> {
+                                drillOutToRoot()
+                                true
+                            }
+                            event.type == KeyEventType.KeyUp &&
+                                (event.key == Key.Back || event.key == Key.Escape) -> {
+                                drillOutToRoot()
+                                true
+                            }
+                            event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight -> {
+                                drilledSection = null
+                                pendingReturnSection = null
+                                onMoveDown()
+                                true
+                            }
+                            else -> false
+                        }
                     } else {
-                        focusedButton.takeUnless { it == TvTopMenuFocus.Search }
+                        val focus = focusedButton
+                        when {
+                            event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight -> {
+                                when (focus) {
+                                    is TvTopMenuFocus.Tab -> {
+                                        if (librarySubItems(focus.type).isNotEmpty()) {
+                                            drilledSection = TvRailDrillSection.Library(focus.type)
+                                        } else {
+                                            onMoveDown()
+                                        }
+                                    }
+                                    TvTopMenuFocus.ForYou -> {
+                                        if (forYouSubItems.isNotEmpty()) {
+                                            drilledSection = TvRailDrillSection.ForYou
+                                        } else {
+                                            onMoveDown()
+                                        }
+                                    }
+                                    TvTopMenuFocus.Profile -> {
+                                        if (profileSubItems.isNotEmpty()) {
+                                            drilledSection = TvRailDrillSection.Profile
+                                        } else {
+                                            onEnterProfileMenu()
+                                        }
+                                    }
+                                    else -> onMoveDown()
+                                }
+                                true
+                            }
+                            (event.key == Key.DirectionCenter || event.key == Key.Enter) &&
+                                focus is TvTopMenuFocus.Tab -> {
+                                if (event.type == KeyEventType.KeyUp) {
+                                    if (librarySubItems(focus.type).isNotEmpty()) {
+                                        drilledSection = TvRailDrillSection.Library(focus.type)
+                                    } else {
+                                        onSelectTab(focus.type)
+                                    }
+                                }
+                                true
+                            }
+                            else -> false
+                        }
                     }
                 },
-                onClick = onSearchClick,
-            )
-
-            destinations.forEach { destination ->
-                when (destination) {
-                    TvRootDestination.Home -> TvTopMenuTab(
-                        label = stringResource(CommonR.string.topBar_home),
-                        isSelected = selectedRoot == TvRootDestination.Home,
-                        isFocused = focusedButton == TvTopMenuFocus.Home,
-                        canFocus = canFocusButton(TvTopMenuFocus.Home),
-                        focusRequester = homeFocusRequester,
-                        onFocusChanged = { hasFocus ->
-                            focusedButton = if (hasFocus) {
-                                TvTopMenuFocus.Home
-                            } else {
-                                focusedButton.takeUnless { it == TvTopMenuFocus.Home }
-                            }
-                        },
-                        onClick = { onSelectRoot(TvRootDestination.Home) },
-                    )
-
-                    is TvRootDestination.LibraryType -> {
-                        val type = destination.type
-                        val panel = TvTopMenuPanel.Root(destination)
-                        TvTopMenuTab(
-                            label = stringResource(type.titleRes),
-                            isSelected = selectedRoot == destination,
-                            isFocused = focusedButton == TvTopMenuFocus.Tab(type),
-                            canFocus = canFocusButton(TvTopMenuFocus.Tab(type)),
-                            focusRequester = tabFocusRequesters[type] ?: homeFocusRequester,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalAlignment = Alignment.Start,
+        ) {
+            val activeDrill = drilledSection
+            if (activeDrill == null) {
+                // ---- ROOT LEVEL ----
+                // Order: visibleRoots (Home, Movies, Series, ..., For You, Calendar) + Search + Profile
+                val totalRootSlots = destinations.size + 2
+                destinations.forEachIndexed { index, destination ->
+                    val slotPos = when (index) {
+                        0 -> SlotPosition.First
+                        else -> SlotPosition.Middle
+                    }
+                    when (destination) {
+                        TvRootDestination.Home -> ClaudeRailSlot(
+                            icon = Icons.Outlined.Home,
+                            selectedIcon = Icons.Rounded.Home,
+                            label = stringResource(CommonR.string.topBar_home),
+                            slotPosition = slotPos,
+                            isActiveLeaf = selectedRoot == TvRootDestination.Home,
+                            isActiveLocation = false,
+                            hasChildren = false,
+                            isFocused = focusedButton == TvTopMenuFocus.Home,
+                            isExpanded = isExpanded,
+                            labelAlpha = labelAlpha,
+                            canFocus = canFocusButton(TvTopMenuFocus.Home),
+                            focusRequester = homeFocusRequester,
                             onFocusChanged = { hasFocus ->
                                 focusedButton = if (hasFocus) {
-                                    TvTopMenuFocus.Tab(type)
+                                    TvTopMenuFocus.Home
                                 } else {
-                                    focusedButton.takeUnless { it == TvTopMenuFocus.Tab(type) }
+                                    focusedButton.takeUnless { it == TvTopMenuFocus.Home }
                                 }
                             },
-                            onClick = { onSelectTab(type) },
-                            // Library-type tabs publish their anchor so the shell
-                            // can position the cascade panel under them. The
-                            // d-pad-down → enter-panel intercept lives on the
-                            // bar's own preview key handler (ancestor of the tab),
-                            // which fires before any tab-level handler would.
-                            modifier = Modifier
-                                .onGloballyPositioned { onTabAnchor(panel, it) },
+                            onClick = { onSelectRoot(TvRootDestination.Home) },
+                        )
+
+                        is TvRootDestination.LibraryType -> {
+                            val type = destination.type
+                            val panel = TvTopMenuPanel.Root(destination)
+                            val subItems = librarySubItems(type)
+                            val hasKids = subItems.isNotEmpty()
+                            val isSelected = selectedRoot == destination
+                            ClaudeRailSlot(
+                                icon = type.railOutlinedIcon(),
+                                selectedIcon = type.railFilledIcon(),
+                                label = stringResource(type.titleRes),
+                                slotPosition = slotPos,
+                                isActiveLeaf = isSelected && !hasKids,
+                                isActiveLocation = isSelected && hasKids,
+                                hasChildren = hasKids,
+                                isFocused = focusedButton == TvTopMenuFocus.Tab(type),
+                                isExpanded = isExpanded,
+                                labelAlpha = labelAlpha,
+                                canFocus = canFocusButton(TvTopMenuFocus.Tab(type)),
+                                focusRequester = tabFocusRequesters[type] ?: homeFocusRequester,
+                                onFocusChanged = { hasFocus ->
+                                    focusedButton = if (hasFocus) {
+                                        TvTopMenuFocus.Tab(type)
+                                    } else {
+                                        focusedButton.takeUnless { it == TvTopMenuFocus.Tab(type) }
+                                    }
+                                },
+                                onClick = {
+                                    if (hasKids) {
+                                        drilledSection = TvRailDrillSection.Library(type)
+                                    } else {
+                                        onSelectTab(type)
+                                    }
+                                },
+                                modifier = Modifier.onGloballyPositioned { onTabAnchor(panel, it) },
+                            )
+                        }
+
+                        TvRootDestination.ForYou -> {
+                            val hasKids = forYouSubItems.isNotEmpty()
+                            val isSelected = selectedRoot == TvRootDestination.ForYou
+                            ClaudeRailSlot(
+                                icon = Icons.Outlined.AutoAwesome,
+                                selectedIcon = Icons.Rounded.AutoAwesome,
+                                label = stringResource(CommonR.string.topBar_forYou),
+                                slotPosition = slotPos,
+                                isActiveLeaf = isSelected && !hasKids,
+                                isActiveLocation = isSelected && hasKids,
+                                hasChildren = hasKids,
+                                isFocused = focusedButton == TvTopMenuFocus.ForYou,
+                                isExpanded = isExpanded,
+                                labelAlpha = labelAlpha,
+                                canFocus = canFocusButton(TvTopMenuFocus.ForYou),
+                                focusRequester = forYouFocusRequester,
+                                onFocusChanged = { hasFocus ->
+                                    focusedButton = if (hasFocus) {
+                                        TvTopMenuFocus.ForYou
+                                    } else {
+                                        focusedButton.takeUnless { it == TvTopMenuFocus.ForYou }
+                                    }
+                                },
+                                onClick = {
+                                    if (hasKids) {
+                                        drilledSection = TvRailDrillSection.ForYou
+                                    } else {
+                                        onSelectRoot(TvRootDestination.ForYou)
+                                    }
+                                },
+                                modifier = Modifier.onGloballyPositioned {
+                                    onTabAnchor(TvTopMenuPanel.Root(TvRootDestination.ForYou), it)
+                                },
+                            )
+                        }
+
+                        TvRootDestination.Calendar -> ClaudeRailSlot(
+                            icon = Icons.Outlined.CalendarMonth,
+                            selectedIcon = Icons.Rounded.CalendarMonth,
+                            label = stringResource(CommonR.string.topBar_calendar),
+                            slotPosition = slotPos,
+                            isActiveLeaf = selectedRoot == TvRootDestination.Calendar,
+                            isActiveLocation = false,
+                            hasChildren = false,
+                            isFocused = focusedButton == TvTopMenuFocus.Calendar,
+                            isExpanded = isExpanded,
+                            labelAlpha = labelAlpha,
+                            canFocus = canFocusButton(TvTopMenuFocus.Calendar),
+                            focusRequester = calendarFocusRequester,
+                            onFocusChanged = { hasFocus ->
+                                focusedButton = if (hasFocus) {
+                                    TvTopMenuFocus.Calendar
+                                } else {
+                                    focusedButton.takeUnless { it == TvTopMenuFocus.Calendar }
+                                }
+                            },
+                            onClick = { onSelectRoot(TvRootDestination.Calendar) },
                         )
                     }
+                }
 
-                    TvRootDestination.ForYou -> TvTopMenuTab(
-                        label = stringResource(CommonR.string.topBar_forYou),
-                        isSelected = selectedRoot == TvRootDestination.ForYou,
-                        isFocused = focusedButton == TvTopMenuFocus.ForYou,
-                        canFocus = canFocusButton(TvTopMenuFocus.ForYou),
-                        focusRequester = forYouFocusRequester,
+                // Search slot
+                ClaudeRailSlot(
+                    icon = Icons.Outlined.Search,
+                    selectedIcon = Icons.Rounded.Search,
+                    label = stringResource(CommonR.string.topBar_search),
+                    slotPosition = if (totalRootSlots == 2) SlotPosition.First else SlotPosition.Middle,
+                    isActiveLeaf = isSearchActive,
+                    isActiveLocation = false,
+                    hasChildren = false,
+                    isFocused = focusedButton == TvTopMenuFocus.Search,
+                    isExpanded = isExpanded,
+                    labelAlpha = labelAlpha,
+                    canFocus = canFocusButton(TvTopMenuFocus.Search),
+                    focusRequester = searchFocusRequester,
+                    onFocusChanged = { hasFocus ->
+                        focusedButton = if (hasFocus) {
+                            TvTopMenuFocus.Search
+                        } else {
+                            focusedButton.takeUnless { it == TvTopMenuFocus.Search }
+                        }
+                    },
+                    onClick = onSearchClick,
+                )
+
+                // Optional extra leaf slot (used by demo/PoC surfaces such as Admin Ops)
+                if (extraRailItem != null) {
+                    ClaudeRailSlot(
+                        icon = extraRailItem.icon,
+                        selectedIcon = extraRailItem.icon,
+                        label = extraRailItem.label,
+                        slotPosition = SlotPosition.Middle,
+                        isActiveLeaf = extraRailItem.isActive,
+                        isActiveLocation = false,
+                        hasChildren = false,
+                        isFocused = focusedButton == TvTopMenuFocus.Extra,
+                        isExpanded = isExpanded,
+                        labelAlpha = labelAlpha,
+                        canFocus = canFocusButton(TvTopMenuFocus.Extra),
+                        focusRequester = extraFocusRequester,
                         onFocusChanged = { hasFocus ->
                             focusedButton = if (hasFocus) {
-                                TvTopMenuFocus.ForYou
+                                TvTopMenuFocus.Extra
                             } else {
-                                focusedButton.takeUnless { it == TvTopMenuFocus.ForYou }
+                                focusedButton.takeUnless { it == TvTopMenuFocus.Extra }
                             }
                         },
-                        onClick = { onSelectRoot(TvRootDestination.ForYou) },
-                        // Publishes its anchor so the shell can hang the
-                        // Watchlist/Favorites dropdown under it (tvOS
-                        // TVForYouDropdown).
-                        modifier = Modifier.onGloballyPositioned {
-                            onTabAnchor(TvTopMenuPanel.Root(TvRootDestination.ForYou), it)
-                        },
-                    )
-
-                    TvRootDestination.Calendar -> TvTopMenuTab(
-                        label = stringResource(CommonR.string.topBar_calendar),
-                        isSelected = selectedRoot == TvRootDestination.Calendar,
-                        isFocused = focusedButton == TvTopMenuFocus.Calendar,
-                        canFocus = canFocusButton(TvTopMenuFocus.Calendar),
-                        focusRequester = calendarFocusRequester,
-                        onFocusChanged = { hasFocus ->
-                            focusedButton = if (hasFocus) {
-                                TvTopMenuFocus.Calendar
-                            } else {
-                                focusedButton.takeUnless { it == TvTopMenuFocus.Calendar }
-                            }
-                        },
-                        onClick = { onSelectRoot(TvRootDestination.Calendar) },
+                        onClick = extraRailItem.onClick,
                     )
                 }
+
+                // Profile slot (bottom rounded cap of the pill)
+                val profileHasKids = profileSubItems.isNotEmpty()
+                ClaudeRailProfileSlot(
+                    accountState = accountState,
+                    isActiveLocation = isProfileSectionActive,
+                    hasChildren = profileHasKids,
+                    isFocused = focusedButton == TvTopMenuFocus.Profile,
+                    isExpanded = isExpanded,
+                    labelAlpha = labelAlpha,
+                    canFocus = canFocusButton(TvTopMenuFocus.Profile),
+                    focusRequester = profileFocusRequester,
+                    onFocusChanged = { hasFocus ->
+                        focusedButton = if (hasFocus) {
+                            TvTopMenuFocus.Profile
+                        } else {
+                            focusedButton.takeUnless { it == TvTopMenuFocus.Profile }
+                        }
+                        if (!hasFocus) onProfileBlur()
+                    },
+                    onClick = {
+                        if (profileHasKids) {
+                            drilledSection = TvRailDrillSection.Profile
+                        } else {
+                            onProfileClick()
+                        }
+                    },
+                    modifier = Modifier.onGloballyPositioned {
+                        onTabAnchor(TvTopMenuPanel.Profile, it)
+                    },
+                )
+            } else {
+                // ---- DRILLED-IN SECTION LEVEL ----
+                // Top cap: solid peach non-focusable section header (.slot.hd)
+                // Middle: section's sub-pages with staggered slide-in (.slot.sub)
+                // Bottom cap: Back button (.slot.last .it.back)
+                val (headerLabel, headerIcon, subItems, isProfileHeader) = when (activeDrill) {
+                    is TvRailDrillSection.Library -> Quadruple(
+                        stringResource(activeDrill.type.titleRes),
+                        activeDrill.type.railFilledIcon(),
+                        librarySubItems(activeDrill.type),
+                        false,
+                    )
+                    TvRailDrillSection.ForYou -> Quadruple(
+                        stringResource(CommonR.string.topBar_forYou),
+                        Icons.Rounded.AutoAwesome,
+                        forYouSubItems,
+                        false,
+                    )
+                    TvRailDrillSection.Profile -> Quadruple(
+                        accountState.shownName(),
+                        Icons.Rounded.Home,
+                        profileSubItems,
+                        true,
+                    )
+                }
+
+                val subRequesters = remember(activeDrill, subItems.size) {
+                    List(subItems.size) { FocusRequester() }
+                }
+                val backRequester = remember(activeDrill) { FocusRequester() }
+
+                // Focus the currently active sub-item (or first sub-item) upon drill-in.
+                LaunchedEffect(activeDrill) {
+                    val targetIdx = subItems.indexOfFirst { it.isActive }.takeIf { it >= 0 } ?: 0
+                    val targetRequester = subRequesters.getOrNull(targetIdx) ?: backRequester
+                    repeat(4) {
+                        withFrameNanos { }
+                        if (runCatching { targetRequester.requestFocus() }.getOrDefault(false)) {
+                            return@LaunchedEffect
+                        }
+                    }
+                }
+
+                // 1. Top section header cap (solid warm peach, dark ink, non-focusable)
+                ClaudeDrilledHeaderSlot(
+                    label = headerLabel,
+                    icon = headerIcon,
+                    accountState = if (isProfileHeader) accountState else null,
+                )
+
+                // 2. Sub-page slots with staggered entrance
+                subItems.forEachIndexed { idx, sub ->
+                    key("${activeDrill}_${sub.id}") {
+                        if (sub.showDividerAbove) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                                    .height(1.dp)
+                                    .background(Color.White.copy(alpha = 0.12f)),
+                            )
+                        }
+                        ClaudeDrilledSubSlot(
+                            item = sub,
+                            staggerIndex = idx,
+                            focusRequester = subRequesters[idx],
+                            onClick = {
+                                drilledSection = null
+                                pendingReturnSection = null
+                                sub.onClick()
+                            },
+                        )
+                    }
+                }
+
+                // 3. Bottom rounded Back cap
+                ClaudeDrilledBackSlot(
+                    label = stringResource(CommonR.string.common_back),
+                    staggerIndex = subItems.size,
+                    focusRequester = backRequester,
+                    onClick = { drillOutToRoot() },
+                )
             }
-
-            // Invisible twin of the search button so the tab group stays
-            // centered on screen with search sitting to its left.
-            Spacer(modifier = Modifier.size(TvSkyline.barIconSize))
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        // Trailing cluster: profile avatar.
-        Row(
-            modifier = Modifier
-                .padding(end = TvSkyline.safeAreaX)
-                .height(TvSkyline.barHeight),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(TvSkyline.barTrailingSpacing),
-        ) {
-            TvTopMenuProfileButton(
-                accountState = accountState,
-                isFocused = focusedButton == TvTopMenuFocus.Profile,
-                canFocus = canFocusButton(TvTopMenuFocus.Profile),
-                focusRequester = profileFocusRequester,
-                onFocusChanged = { hasFocus ->
-                    focusedButton = if (hasFocus) TvTopMenuFocus.Profile else focusedButton.takeUnless { it == TvTopMenuFocus.Profile }
-                    if (!hasFocus) onProfileBlur()
-                },
-                onClick = onProfileClick,
-            )
         }
     }
 }
 
-/** Minimal account view-data the menu bar + profile dropdown render. */
+private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+private fun TvLibraryTabType.railOutlinedIcon(): ImageVector = when (this) {
+    TvLibraryTabType.Movies -> Icons.Outlined.LocalMovies
+    TvLibraryTabType.Series -> Icons.Outlined.Tv
+    TvLibraryTabType.Music -> Icons.Outlined.MusicNote
+    TvLibraryTabType.Audiobooks -> Icons.Outlined.Headphones
+}
+
+private fun TvLibraryTabType.railFilledIcon(): ImageVector = when (this) {
+    TvLibraryTabType.Movies -> Icons.Rounded.LocalMovies
+    TvLibraryTabType.Series -> Icons.Rounded.Tv
+    TvLibraryTabType.Music -> Icons.Rounded.MusicNote
+    TvLibraryTabType.Audiobooks -> Icons.Rounded.Headphones
+}
+
+/** Minimal account view-data the rail + profile menu render. */
 data class TvAccountState(
-    /** The profile's name, else the account's username; null shows "Profile" ([shownName]). */
     val displayName: String? = null,
-    /** Avatar ref + server-resolved URL, kept together so neither is lost. */
     val avatar: ProfileAvatarRef = ProfileAvatarRef.None,
-    /** Shown after the server's name in the dropdown header (role / username); null shows none. */
     val subtitle: UiText? = null,
-    /** Active server display name, first on the line under the name in the dropdown header. */
     val serverName: String = "",
 )
 
-/** [TvAccountState.displayName], or "Profile" before a profile or user is known. */
 @Composable
 internal fun TvAccountState.shownName(): String =
     displayName ?: stringResource(CommonR.string.topBar_profileFallback)
 
-/** The Silo brand lockup image, sized to the bar. */
-@Composable
-private fun TvSiloWordmark() {
-    Image(
-        painter = painterResource(id = R.drawable.silo_wordmark),
-        contentDescription = stringResource(CommonR.string.app_name),
-        contentScale = ContentScale.Fit,
-        modifier = Modifier
-            .height(TvSiloWordmarkHeight)
-            .width(TvSiloWordmarkHeight * TvSiloWordmarkAspect),
-    )
-}
-
-/** Brand lockup height inside the 32dp bar; the drawable is 764:400. */
-private val TvSiloWordmarkHeight = 26.dp
-private const val TvSiloWordmarkAspect = 764f / 400f
-
 /**
- * A center-cluster type tab with inverted-capsule chrome (§5.1):
- * - focused → solid `SiloOnSurface` capsule, text in the background color;
- * - selected (not focused) → low-alpha [ChromeSelectedFill] capsule;
- * - resting → bare label at reduced opacity.
- *
- * The TV surface's own focus scale/halo is disabled (`focusedScale = 1f`, no
- * focused border) so the capsule inversion is the sole focus affordance.
+ * Edge-to-edge root slot inside the Claude floating pill.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun TvTopMenuTab(
+private fun ClaudeRailSlot(
+    icon: ImageVector,
+    selectedIcon: ImageVector,
     label: String,
-    isSelected: Boolean,
+    slotPosition: SlotPosition,
+    isActiveLeaf: Boolean,
+    isActiveLocation: Boolean,
+    hasChildren: Boolean,
     isFocused: Boolean,
+    isExpanded: Boolean,
+    labelAlpha: Float,
     canFocus: Boolean,
     focusRequester: FocusRequester,
     onFocusChanged: (Boolean) -> Unit,
@@ -724,22 +924,34 @@ private fun TvTopMenuTab(
     val isInteractionFocused by interactionSource.collectIsFocusedAsState()
     LaunchedEffect(isInteractionFocused) { onFocusChanged(isInteractionFocused) }
 
-    val shape = RoundedCornerShape(percent = 50)
-    val containerColor = when {
-        isFocused -> SiloOnSurface
-        isSelected -> ChromeSelectedFill
+    val shape = slotShapeFor(slotPosition)
+    val slotHeight = slotHeightFor(slotPosition)
+    val topExtra = if (slotPosition == SlotPosition.First) 4.dp else 0.dp
+    val bottomExtra = if (slotPosition == SlotPosition.Last) 4.dp else 0.dp
+
+    val targetContainer = when {
+        isActiveLeaf -> SiloPeach
+        isActiveLocation -> ClaudePillLocFill
+        isFocused -> ClaudePillFocusWash
         else -> Color.Transparent
     }
-    val borderColor = when {
-        isFocused -> Color.Transparent
-        isSelected -> ChromeSelectedBorder
-        else -> Color.Transparent
+    val targetContent = when {
+        isActiveLeaf -> ClaudePillActiveInk
+        isActiveLocation || isFocused -> Color.White
+        else -> ClaudePillMutedInk
     }
-    val textColor = when {
-        isFocused -> DarkBackground
-        isSelected -> SiloOnSurface
-        else -> SiloOnSurface.copy(alpha = 0.62f)
-    }
+    val containerColor by animateColorAsState(
+        targetValue = targetContainer,
+        animationSpec = tween(durationMillis = 140),
+        label = "claudeSlotBg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = targetContent,
+        animationSpec = tween(durationMillis = 140),
+        label = "claudeSlotFg",
+    )
+
+    val drawLeftAccentBar = isActiveLocation && !isFocused
 
     Surface(
         onClick = onClick,
@@ -747,39 +959,246 @@ private fun TvTopMenuTab(
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = containerColor,
-            contentColor = textColor,
-            // Keep the inverted look while focused/pressed; the capsule is the
-            // only focus cue, so the focused container matches our own fill.
-            focusedContainerColor = SiloOnSurface,
-            focusedContentColor = DarkBackground,
-            pressedContainerColor = SiloOnSurface,
-            pressedContentColor = DarkBackground,
+            contentColor = contentColor,
+            focusedContainerColor = if (isActiveLeaf) SiloPeach else if (isActiveLocation) ClaudePillLocFill else ClaudePillFocusWash,
+            focusedContentColor = if (isActiveLeaf) ClaudePillActiveInk else Color.White,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = ClaudePillActiveInk,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(border = BorderStroke(1.dp, borderColor), shape = shape),
-            focusedBorder = Border(border = BorderStroke(0.dp, Color.Transparent), shape = shape),
+            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = shape),
+            focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = shape),
         ),
         modifier = modifier
+            .fillMaxWidth()
+            .height(slotHeight)
+            .drawWithContent {
+                drawContent()
+                if (drawLeftAccentBar) {
+                    drawRect(
+                        color = SiloPeach,
+                        topLeft = Offset.Zero,
+                        size = Size(width = 3.dp.toPx(), height = size.height),
+                    )
+                }
+            }
             .focusProperties { this.canFocus = canFocus }
-            .focusRequester(focusRequester)
-            .height(TvSkyline.tabPillHeight),
+            .focusRequester(focusRequester),
     ) {
-        Box(
+        Row(
             modifier = Modifier
+                .fillMaxSize()
                 .padding(
-                    horizontal = TvSkyline.tabPaddingHorizontal,
-                    vertical = TvSkyline.tabPaddingVertical,
-                )
-                .fillMaxHeight(),
-            contentAlignment = Alignment.Center,
+                    start = 15.dp,
+                    end = 12.dp,
+                    top = topExtra,
+                    bottom = bottomExtra,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Start,
         ) {
+            Box(
+                modifier = Modifier.size(18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isActiveLeaf || isActiveLocation || isFocused) selectedIcon else icon,
+                    contentDescription = label,
+                    tint = contentColor,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+            if (isExpanded || labelAlpha > 0.01f) {
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = label,
+                    style = navRailLabel,
+                    fontSize = 13.5.sp,
+                    fontWeight = if (isActiveLeaf || isActiveLocation || isFocused) FontWeight.SemiBold else FontWeight.Medium,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .graphicsLayer { alpha = labelAlpha },
+                )
+                if (hasChildren) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier
+                            .size(15.dp)
+                            .graphicsLayer { alpha = labelAlpha * 0.78f },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Bottom rounded-cap Profile slot inside the Claude pill.
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun ClaudeRailProfileSlot(
+    accountState: TvAccountState,
+    isActiveLocation: Boolean,
+    hasChildren: Boolean,
+    isFocused: Boolean,
+    isExpanded: Boolean,
+    labelAlpha: Float,
+    canFocus: Boolean,
+    focusRequester: FocusRequester,
+    onFocusChanged: (Boolean) -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isInteractionFocused by interactionSource.collectIsFocusedAsState()
+    LaunchedEffect(isInteractionFocused) { onFocusChanged(isInteractionFocused) }
+
+    val displayName = accountState.shownName()
+    val shape = slotShapeFor(SlotPosition.Last)
+    val targetContainer = when {
+        isActiveLocation -> ClaudePillLocFill
+        isFocused -> ClaudePillFocusWash
+        else -> Color.Transparent
+    }
+    val targetContent = when {
+        isActiveLocation || isFocused -> Color.White
+        else -> ClaudePillBackInk
+    }
+    val containerColor by animateColorAsState(
+        targetValue = targetContainer,
+        animationSpec = tween(durationMillis = 140),
+        label = "claudeProfileBg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = targetContent,
+        animationSpec = tween(durationMillis = 140),
+        label = "claudeProfileFg",
+    )
+    val drawLeftAccentBar = isActiveLocation && !isFocused
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(shape = shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+            focusedContainerColor = if (isActiveLocation) ClaudePillLocFill else ClaudePillFocusWash,
+            focusedContentColor = Color.White,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = ClaudePillActiveInk,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = shape),
+            focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = shape),
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(ClaudeSlotCapHeight)
+            .drawWithContent {
+                drawContent()
+                if (drawLeftAccentBar) {
+                    drawRect(
+                        color = SiloPeach,
+                        topLeft = Offset.Zero,
+                        size = Size(width = 3.dp.toPx(), height = size.height),
+                    )
+                }
+            }
+            .focusProperties { this.canFocus = canFocus }
+            .focusRequester(focusRequester),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 13.dp, end = 12.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Start,
+        ) {
+            TvRailAvatarBadge(
+                accountState = accountState,
+                inverted = false,
+            )
+            if (isExpanded || labelAlpha > 0.01f) {
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = displayName,
+                    style = navRailLabel,
+                    fontSize = 13.5.sp,
+                    fontWeight = if (isFocused || isActiveLocation) FontWeight.SemiBold else FontWeight.Medium,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .graphicsLayer { alpha = labelAlpha },
+                )
+                if (hasChildren) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier
+                            .size(15.dp)
+                            .graphicsLayer { alpha = labelAlpha * 0.78f },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Top non-focusable solid-peach cap shown when drilled into a section (`.slot.hd .it.sel`).
+ */
+@Composable
+private fun ClaudeDrilledHeaderSlot(
+    label: String,
+    icon: ImageVector,
+    accountState: TvAccountState?,
+) {
+    val shape = slotShapeFor(SlotPosition.First)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ClaudeSlotCapHeight)
+            .clip(shape)
+            .background(SiloPeach)
+            .focusProperties { canFocus = false },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 14.dp, end = 14.dp, top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Start,
+        ) {
+            if (accountState != null) {
+                TvRailAvatarBadge(accountState = accountState, inverted = true)
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = ClaudePillActiveInk,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(11.dp))
             Text(
                 text = label,
                 style = navRailLabel,
-                fontSize = TvSkyline.tabLabelSize,
-                fontWeight = if (isSelected || isFocused) FontWeight.SemiBold else FontWeight.Medium,
-                color = textColor,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = ClaudePillActiveInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -788,160 +1207,215 @@ private fun TvTopMenuTab(
 }
 
 /**
- * Search icon (center cluster, left of Home). Mirrors the tab capsule's inverted focus chrome: a
- * solid `SiloOnSurface` circle with a background-colored glyph while
- * focused, bare otherwise.
+ * Drilled sub-page slot (`.slot.sub`): slides in with staggered delay, active page
+ * carries the 30% warm-peach tint + 3dp left accent strip, focus draws crisp 2dp white border.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun TvTopMenuIconButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    isFocused: Boolean,
-    canFocus: Boolean,
+private fun ClaudeDrilledSubSlot(
+    item: TvRailSubItem,
+    staggerIndex: Int,
     focusRequester: FocusRequester,
-    onFocusChanged: (Boolean) -> Unit,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isInteractionFocused by interactionSource.collectIsFocusedAsState()
-    LaunchedEffect(isInteractionFocused) { onFocusChanged(isInteractionFocused) }
+    val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val shape = CircleShape
-    val containerColor = if (isFocused) SiloOnSurface else Color.Transparent
-    val iconColor = if (isFocused) DarkBackground else SiloOnSurface.copy(alpha = 0.62f)
+    val enterProgress = remember(item.id) { Animatable(0f) }
+    LaunchedEffect(item.id) {
+        delay((staggerIndex * 24L).coerceAtMost(140L))
+        enterProgress.animateTo(1f, animationSpec = tween(durationMillis = 200))
+    }
+
+    val containerColor = when {
+        item.isActive -> ClaudePillLocFill
+        isFocused -> ClaudePillFocusWash
+        else -> Color.Transparent
+    }
+    val contentColor = when {
+        item.isDestructive && !isFocused -> TvPlayerChrome.StopText
+        item.isActive || isFocused -> Color.White
+        else -> ClaudePillMutedInk
+    }
+    val drawLeftAccentBar = item.isActive && !isFocused
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(shape = shape),
+        shape = ClickableSurfaceDefaults.shape(shape = RectangleShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = containerColor,
-            contentColor = iconColor,
-            focusedContainerColor = SiloOnSurface,
-            focusedContentColor = DarkBackground,
-            pressedContainerColor = SiloOnSurface,
-            pressedContentColor = DarkBackground,
+            contentColor = contentColor,
+            focusedContainerColor = if (item.isActive) ClaudePillLocFill else ClaudePillFocusWash,
+            focusedContentColor = Color.White,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = ClaudePillActiveInk,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = shape),
-            focusedBorder = Border(border = BorderStroke(0.dp, Color.Transparent), shape = shape),
+            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = RectangleShape),
+            focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = RectangleShape),
         ),
         modifier = Modifier
-            .focusProperties { this.canFocus = canFocus }
-            .focusRequester(focusRequester)
-            .size(TvSkyline.barIconSize),
+            .fillMaxWidth()
+            .height(ClaudeSlotMidHeight)
+            .graphicsLayer {
+                alpha = enterProgress.value
+                translationX = (1f - enterProgress.value) * -14f
+            }
+            .drawWithContent {
+                drawContent()
+                if (drawLeftAccentBar) {
+                    drawRect(
+                        color = SiloPeach,
+                        topLeft = Offset.Zero,
+                        size = Size(width = 3.dp.toPx(), height = size.height),
+                    )
+                }
+            }
+            .focusRequester(focusRequester),
     ) {
-        Box(modifier = Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = iconColor,
-                modifier = Modifier.size(19.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 21.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Start,
+        ) {
+            Text(
+                text = item.label,
+                style = navRailLabel,
+                fontSize = 13.5.sp,
+                fontWeight = if (item.isActive || isFocused) FontWeight.SemiBold else FontWeight.Medium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
 /**
- * Trailing profile avatar. The avatar keeps its unread badge; the focus
- * affordance is a solid ring around the circle (mirroring the tvOS avatar's
- * focused stroke), so it stays visually distinct from the capsule tabs.
+ * Bottom rounded-cap `‹ Back` slot in a drilled section (`.slot.last .it.back`).
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun TvTopMenuProfileButton(
-    accountState: TvAccountState,
-    isFocused: Boolean,
-    canFocus: Boolean,
+private fun ClaudeDrilledBackSlot(
+    label: String,
+    staggerIndex: Int,
     focusRequester: FocusRequester,
-    onFocusChanged: (Boolean) -> Unit,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isInteractionFocused by interactionSource.collectIsFocusedAsState()
-    LaunchedEffect(isInteractionFocused) { onFocusChanged(isInteractionFocused) }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val shape = slotShapeFor(SlotPosition.Last)
 
-    val shape = CircleShape
+    val enterProgress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay((staggerIndex * 24L).coerceAtMost(140L))
+        enterProgress.animateTo(1f, animationSpec = tween(durationMillis = 200))
+    }
+
+    val contentColor = if (isFocused) Color.White else ClaudePillBackInk
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = SiloOnSurface,
-            focusedContainerColor = Color.Transparent,
-            focusedContentColor = SiloOnSurface,
-            pressedContainerColor = Color.Transparent,
-            pressedContentColor = SiloOnSurface,
+            containerColor = if (isFocused) ClaudePillFocusWash else Color.Transparent,
+            contentColor = contentColor,
+            focusedContainerColor = ClaudePillFocusWash,
+            focusedContentColor = Color.White,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = ClaudePillActiveInk,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = shape),
-            focusedBorder = Border(border = BorderStroke(0.dp, Color.Transparent), shape = shape),
+            focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = shape),
         ),
         modifier = Modifier
-            .focusProperties { this.canFocus = canFocus }
-            .focusRequester(focusRequester)
-            .size(TvSkyline.barIconSize),
+            .fillMaxWidth()
+            .height(ClaudeSlotCapHeight)
+            .graphicsLayer {
+                alpha = enterProgress.value
+                translationX = (1f - enterProgress.value) * -14f
+            }
+            .focusRequester(focusRequester),
     ) {
-        Box(modifier = Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.Center) {
-            TvTopMenuAvatar(
-                accountState = accountState,
-                isFocused = isFocused,
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 14.dp, end = 14.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Start,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronLeft,
+                contentDescription = label,
+                tint = contentColor,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = label,
+                style = navRailLabel,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
 @Composable
-private fun TvTopMenuAvatar(
+private fun TvRailAvatarBadge(
     accountState: TvAccountState,
-    isFocused: Boolean,
+    inverted: Boolean,
 ) {
     val displayName = accountState.shownName()
     val avatarText = remember(accountState.avatar, displayName) {
         profileAvatarDisplayText(accountState.avatar, displayName)
     }
     val avatarImage = rememberProfileAvatarImage(accountState.avatar)
-    // The avatar circle plus a decorative unread badge anchored to its top-end
-    // corner. The badge is purely informational — the profile Surface stays the
-    // sole focus target, so the focus model is unchanged.
-    Box(contentAlignment = Alignment.TopEnd) {
-        Box(
-            modifier = Modifier
-                .size(TvSkyline.barIconSize)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.18f))
-                .border(
-                    width = if (isFocused) 2.dp else 1.dp,
-                    color = if (isFocused) SiloOnSurface else Color.White.copy(alpha = 0.18f),
-                    shape = CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (avatarImage != null) {
-                ThumbhashImage(
-                    url = avatarImage.url,
-                    thumbhash = null,
-                    contentDescription = displayName,
-                    modifier = Modifier.fillMaxHeight(),
-                    contentScale = ContentScale.Crop,
-                    transparent = true,
-                    cacheKey = avatarImage.cacheKey,
-                    onError = avatarImage.onLoadFailed,
-                )
-            } else {
-                Text(
-                    text = avatarText,
-                    color = SiloOnSurface,
-                    fontWeight = FontWeight.Bold,
-                    style = navRailLabel,
-                    fontSize = 14.sp,
-                )
-            }
+
+    Box(
+        modifier = Modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(
+                if (inverted) ClaudePillActiveInk.copy(alpha = 0.16f)
+                else lerp(ClaudePillBg, SiloPeach, 0.36f),
+            )
+            .border(
+                width = 1.dp,
+                color = if (inverted) ClaudePillActiveInk.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.22f),
+                shape = CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (avatarImage != null) {
+            ThumbhashImage(
+                url = avatarImage.url,
+                thumbhash = null,
+                contentDescription = displayName,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                transparent = true,
+                cacheKey = avatarImage.cacheKey,
+                onError = avatarImage.onLoadFailed,
+            )
+        } else {
+            Text(
+                text = avatarText,
+                color = if (inverted) ClaudePillActiveInk else SiloOnSurface,
+                fontWeight = FontWeight.Bold,
+                style = navRailLabel,
+                fontSize = 10.sp,
+            )
         }
     }
 }

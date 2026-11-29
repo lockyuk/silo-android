@@ -3,11 +3,13 @@ package org.siloserver.silo.tv.ui.components
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +43,11 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import org.siloserver.silo.common.R as CommonR
+import org.siloserver.silo.tv.ui.theme.DarkSurface
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
+import org.siloserver.silo.tv.ui.theme.GlassBorderTop
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 
 /**
  * Right-edge vertical A–Z jump rail for the library Browse grid, following
@@ -92,8 +99,8 @@ fun TvAlphabetRail(
 
     var expanded by remember { mutableStateOf(false) }
     val railWidth by animateDpAsState(
-        targetValue = if (expanded) 96.dp else 18.dp,
-        animationSpec = tween(durationMillis = 180),
+        targetValue = if (expanded) 34.dp else 26.dp,
+        animationSpec = tween(durationMillis = 160),
         label = "alphabetRailWidth",
     )
     val allFocusRequester = remember { FocusRequester() }
@@ -125,17 +132,26 @@ fun TvAlphabetRail(
         }
     }
 
+    val railCapsuleShape = RoundedCornerShape(999.dp)
     LazyColumn(
         modifier = modifier
             .width(railWidth)
             .fillMaxHeight()
-            // The margins live OUTSIDE the scroll viewport so scrolled letters
-            // clip at the "All" line instead of drawing up over the nav bar
-            // (and off the bottom edge). Expanded gets extra clearance.
+            // Floating smoked-glass A–Z pill matching admin-ops-monitor (.az-rail).
             .padding(
-                top = if (expanded) 110.dp else 72.dp,
-                bottom = if (expanded) 80.dp else 48.dp,
+                top = 20.dp,
+                bottom = 20.dp,
             )
+            .clip(railCapsuleShape)
+            .background(
+                if (expanded) DarkSurface.copy(alpha = 0.92f) else DarkSurface.copy(alpha = 0.72f),
+            )
+            .border(
+                width = 1.dp,
+                color = if (expanded) GlassBorderTop else Color.White.copy(alpha = 0.12f),
+                shape = railCapsuleShape,
+            )
+            .padding(vertical = 6.dp)
             // Entering the rail always lands on "All" at the top, not
             // whatever letter happens to sit beside the launching card.
             .focusProperties { onEnter = { allFocusRequester.requestFocus() } }
@@ -155,9 +171,7 @@ fun TvAlphabetRail(
                 }
             },
         horizontalAlignment = Alignment.CenterHorizontally,
-        // Collapsed entries pack tight so the dot cluster stays small and the
-        // expansion into full-size chips lands with some drama.
-        verticalArrangement = Arrangement.spacedBy(if (expanded) 4.dp else 1.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(1.5.dp, Alignment.CenterVertically),
     ) {
         items(letters.size) { index ->
             val letter = letters[index]
@@ -210,26 +224,17 @@ private fun LetterButton(
     val isAll = letter == "All"
     val chip = isFocused || isSelected
 
-    val shape = when {
-        !expanded -> CircleShape
-        isAll -> RoundedCornerShape(999.dp)
-        else -> RoundedCornerShape(8.dp)
-    }
+    val shape = RoundedCornerShape(6.dp)
     val containerColor = when {
-        !expanded -> Color.Transparent
-        isAll && isFocused -> Color.White.copy(alpha = 0.94f)
-        isAll && isSelected -> Color.White.copy(alpha = 0.22f)
-        isAll -> Color.White.copy(alpha = 0.08f)
-        chip -> Color.White
+        isFocused -> FocusedContainer
+        isSelected -> SiloPeach.copy(alpha = 0.24f)
         else -> Color.Transparent
     }
     val contentColor = when {
-        !expanded -> Color.Transparent
-        isFocused -> Color.Black
-        isAll && isSelected -> Color.White
-        isSelected -> Color.Black
-        isAll -> Color.White.copy(alpha = 0.85f)
-        else -> Color.White.copy(alpha = 0.55f)
+        isFocused -> FocusedContent
+        isSelected -> SiloPeach
+        isAll -> Color.White.copy(alpha = 0.88f)
+        else -> Color.White.copy(alpha = 0.58f)
     }
 
     Surface(
@@ -239,62 +244,35 @@ private fun LetterButton(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = containerColor,
             contentColor = contentColor,
-            focusedContainerColor = when {
-                !expanded -> Color.Transparent
-                isAll -> Color.White.copy(alpha = 0.94f)
-                else -> Color.White
-            },
-            focusedContentColor = Color.Black,
-            pressedContainerColor = Color.White,
-            pressedContentColor = Color.Black,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = if (expanded && isAll) 1.05f else 1f),
-        modifier = when {
-            !expanded -> Modifier.size(8.dp)
-            isAll -> Modifier
-            else -> Modifier.size(42.dp)
-        }.then(
-            if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
-        ).then(
-            if (onFocused != null) {
-                Modifier.onFocusChanged { onFocused(it.isFocused) }
-            } else {
-                Modifier
-            },
-        ),
-    ) {
-        when {
-            !expanded -> Box(modifier = Modifier.size(8.dp), contentAlignment = Alignment.Center) {
-                if (showCollapsedDot || isSelected) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (isSelected) 6.dp else 4.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = if (isSelected) 0.9f else 0.35f)),
-                    )
-                }
-            }
-            isAll -> Text(
-                text = stringResource(CommonR.string.catalog_letters_all),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 14.sp,
-                    lineHeight = 16.sp,
-                ),
-                color = contentColor,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+        modifier = Modifier
+            .size(width = if (expanded) 26.dp else 20.dp, height = if (isAll) 18.dp else 15.dp)
+            .then(
+                if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
             )
-            else -> Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    text = letter,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp,
-                    color = contentColor,
-                    maxLines = 1,
-                )
-            }
+            .then(
+                if (onFocused != null) {
+                    Modifier.onFocusChanged { onFocused(it.isFocused) }
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = if (isAll) "•" else letter,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.SemiBold,
+                fontSize = if (expanded) 10.sp else 8.5.sp,
+                lineHeight = 10.sp,
+                color = contentColor,
+                maxLines = 1,
+            )
         }
     }
 }

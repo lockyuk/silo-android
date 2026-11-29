@@ -93,7 +93,7 @@ internal fun TvExpandableSynopsis(
 
     Column(
         modifier = modifier
-            .widthIn(max = 600.dp)
+            .widthIn(max = 500.dp)
             .then(
                 if (isFocused) {
                     Modifier.background(
@@ -112,13 +112,12 @@ internal fun TvExpandableSynopsis(
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Top,
     ) {
-        // Match tvOS's three-line synopsis inside the reserved hero slot.
         Text(
             text = previewText,
             fontWeight = FontWeight.Normal,
-            fontSize = 13.sp,
-            lineHeight = 17.5.sp,
-            color = Color.White.copy(alpha = 0.82f),
+            fontSize = 13.8.sp,
+            lineHeight = 19.5.sp,
+            color = Color.White.copy(alpha = 0.86f),
             textAlign = TextAlign.Start,
             maxLines = collapsedMaxLines,
             overflow = TextOverflow.Ellipsis,

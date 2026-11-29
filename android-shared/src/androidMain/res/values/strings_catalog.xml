@@ -312,9 +312,9 @@
     <!-- Roku box set detail page: label of the play button that resumes a started box set. {title}: the title of the movie to continue. Android phone and TV: the same button on the box set page. -->
     <string name="boxSets_continue">Continue · %1$s</string>
     <!-- Android phone and TV: box set page; error when it fails to load and the server gave no reason. -->
-    <string name="boxSets_error_loadFailed">Couldn\'t load this box set.</string>
+    <string name="boxSets_error_loadFailed">Couldn\'t load this collection.</string>
     <!-- Android phone and TV: label naming a box set (a group of related movies) on its page: above the title on phone, first item of the metadata line on TV. -->
-    <string name="boxSets_eyebrow">Box set</string>
+    <string name="boxSets_eyebrow">Collection</string>
     <!-- Roku box set card and detail page: number of films in the box set. Counts the movies in it. {count}: the number of films. Android phone and TV: corner label of a box set card, a fact on the box set page, and the card caption of a box set without years. -->
     <plurals name="boxSets_film">
         <item quantity="one">%1$d film</item>
@@ -327,11 +327,11 @@
     <!-- Movie detail page: uppercase flag on the card, among the box set's other films, for the film currently being viewed. -->
     <string name="boxSets_thisFilm">THIS FILM</string>
     <!-- Box set page: error heading when the box set cannot be shown. -->
-    <string name="boxSets_unavailable">This box set isn\'t available</string>
+    <string name="boxSets_unavailable">This collection isn\'t available</string>
     <!-- Box set page: explanation under the unavailable heading, giving possible reasons the box set cannot be shown. -->
-    <string name="boxSets_unavailableBody">Box sets may be turned off for this library, or too few of its movies are here.</string>
+    <string name="boxSets_unavailableBody">Collections may be turned off for this library, or too few of its movies are here.</string>
     <!-- Android TV: message on the box set page when the box set cannot be shown, giving possible reasons. -->
-    <string name="boxSets_unavailableMessage">This box set isn\'t available. Box sets may be turned off for this library, or too few of its movies are here.</string>
+    <string name="boxSets_unavailableMessage">This collection isn\'t available. Collections may be turned off for this library, or too few of its movies are here.</string>
     <!-- Roku box set card: watched progress caption. Counts the movies in the box set. {played}: how many have been watched; {count}: the total number of movies. Android phone and TV: caption of a box set card once a movie in it is watched. -->
     <plurals name="boxSets_watchedCard">
         <item quantity="one">%1$s / %2$d watched</item>
@@ -4872,7 +4872,7 @@
     <!-- Roku and Android phone home and library rows, and Android TV rows: label on the final card of a row that opens the row's full page. On the phone also the action name of the row's tappable header. Apple iOS, tvOS and macOS: label of the last card in Home and library rows, the start of that card's spoken label (Explore all, then the row's title), and the spoken hint of a row's header. -->
     <string name="rows_exploreAll">Explore all</string>
     <!-- Android phone: heading of the box set results at the top of search results. -->
-    <string name="search_boxSets">Box sets</string>
+    <string name="search_boxSets">Collections</string>
     <!-- Android phone and TV: accessibility label of the button that empties the search field. -->
     <string name="search_clear">Clear search</string>
     <!-- Shown when a search finds nothing. -->
@@ -6390,7 +6390,7 @@
     <!-- First of three short numbered steps on Roku and Android TV for setting up with a phone: open the Silo app on the phone. Apple TV: same first step on the set-up-with-a-phone screen. -->
     <string name="setup_step_open">Open Silo on your phone</string>
     <!-- Android phone: pill in the corner of a box set's poster card (a group of related movies), setting it apart from a single movie. -->
-    <string name="shell_card_boxSet">Box set</string>
+    <string name="shell_card_boxSet">Collection</string>
     <!-- Android TV: second sentence of the watched/unwatched failure toast when the server gave no error message (fills shell.card.markWatchedFailed / markUnwatchedFailed). -->
     <string name="shell_card_markFailedRetry">Try again.</string>
     <!-- Android TV: toast after marking a card as unwatched from its long-press menu fails; the card's state rolls back. 1: the server's error message, or "Try again." (shell.card.markFailedRetry). -->

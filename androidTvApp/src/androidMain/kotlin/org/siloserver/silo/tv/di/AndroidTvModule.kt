@@ -555,7 +555,13 @@ val androidTvModule = module {
     }
 
     viewModel { params ->
-        org.siloserver.silo.viewmodel.RequestDetailViewModel(get(), params.get(), params.get(), featureStore = get())
+        org.siloserver.silo.viewmodel.RequestDetailViewModel(
+            repository = get(),
+            mediaType = params.get(),
+            tmdbId = params.get(),
+            featureStore = get(),
+            fanartPluginApi = getOrNull(),
+        )
     }
     viewModel { params ->
         val args = params.get<Pair<String?, String?>>()
@@ -595,6 +601,11 @@ val androidTvModule = module {
             showAudiobooksProvider = {
                 get<TvLibraryScopeStore>().getShowAudiobooksTab()
             },
+            externalFilmographyLoader = org.siloserver.silo.tv.ui.screens.people.FilmographyPluginLoader(
+                fanartPluginApi = get(),
+            ),
+            requestsRepository = getOrNull(),
+            fanartPluginApi = getOrNull(),
         )
     }
     viewModel {

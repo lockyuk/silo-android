@@ -47,10 +47,12 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import org.siloserver.silo.common.cards.LocalCardPresentation
 import org.siloserver.silo.common.requests.color
-import org.siloserver.silo.common.ui.components.ThumbhashImage
+import org.siloserver.silo.common.ui.components.DefaultArtworkKind
+import org.siloserver.silo.common.ui.components.SpoilerImage
 import org.siloserver.silo.model.request.MediaRequest
 import org.siloserver.silo.model.request.RequestDisplayState
 import org.siloserver.silo.model.request.RequestMediaResult
+import org.siloserver.silo.model.request.RequestMediaType
 import org.siloserver.silo.model.request.RequestProgress
 import org.siloserver.silo.model.request.RequestStatusTint
 import org.siloserver.silo.model.request.requestPosterUrl
@@ -86,6 +88,7 @@ fun TvRequestCard(
         title = result.title,
         year = result.year,
         posterPath = result.posterPath,
+        mediaType = result.mediaType,
         progress = RequestProgress.of(result.availability, result.request),
         showsStatusInCaption = false,
         onClick = onClick,
@@ -111,6 +114,7 @@ fun TvRequestRecordCard(
         title = record.title,
         year = record.year,
         posterPath = record.posterPath,
+        mediaType = record.mediaType,
         progress = RequestProgress.of(record),
         showsStatusInCaption = true,
         onClick = onClick,
@@ -127,6 +131,7 @@ private fun TvRequestPosterCard(
     title: String,
     year: Int?,
     posterPath: String?,
+    mediaType: String = RequestMediaType.Movie,
     progress: RequestProgress?,
     showsStatusInCaption: Boolean,
     onClick: () -> Unit,
@@ -155,13 +160,15 @@ private fun TvRequestPosterCard(
                 .size(width, width * 1.5f)
                 .semantics { contentDescription = label },
         ) {
-            Box(modifier = Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.06f))) {
-                ThumbhashImage(
+            Box(modifier = Modifier.fillMaxSize()) {
+                SpoilerImage(
+                    hidden = false,
                     url = requestPosterUrl(posterPath),
                     thumbhash = null,
-                    contentDescription = null,
+                    contentDescription = title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
+                    defaultArtwork = DefaultArtworkKind.forItemType(mediaType),
                 )
                 if (!showsStatusInCaption && progress != null) {
                     val badgeSize = (width * RowDimens.WatchedBadgeSizeFraction)

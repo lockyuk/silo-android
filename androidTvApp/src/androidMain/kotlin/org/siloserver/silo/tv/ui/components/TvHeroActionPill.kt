@@ -38,9 +38,14 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import org.siloserver.silo.tv.ui.theme.DarkBackground
 import org.siloserver.silo.tv.ui.theme.DarkOnPrimary
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
 import org.siloserver.silo.tv.ui.theme.SelectedContainer
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
+import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeachBright
+import org.siloserver.silo.tv.ui.theme.SiloPeachGlow
 import org.siloserver.silo.tv.ui.theme.navRailLabel
 
 /** Visual variant of a hero/action pill. */
@@ -89,23 +94,24 @@ fun TvHeroActionPill(
     val isFocused by interactionSource.collectIsFocusedAsState()
     val (baseRestBg, restFg, baseRestBorder) = when (variant) {
         TvPillVariant.Filled -> Triple(
-            Color.White.copy(alpha = 0.92f),
+            SiloPeach,
             DarkOnPrimary,
-            Color.White.copy(alpha = 0.42f),
+            Color.White.copy(alpha = 0.24f),
         )
         TvPillVariant.Hollow -> Triple(
-            DarkBackground.copy(alpha = 0.42f),
-            Color.White,
-            Color.White.copy(alpha = 0.24f),
+            DarkSurfaceElevated.copy(alpha = 0.72f),
+            SiloOnSurface,
+            Color.White.copy(alpha = 0.16f),
         )
         TvPillVariant.Ghost -> Triple(
             SelectedContainer,
-            Color.White.copy(alpha = 0.85f),
+            SiloOnSurface.copy(alpha = 0.88f),
             Color.Transparent,
         )
     }
-    val restBg = if (selected) Color.White.copy(alpha = 0.14f) else baseRestBg
-    val restBorder = if (selected) Color.White.copy(alpha = 0.70f) else baseRestBorder
+    val restBg = if (selected) SiloPeach.copy(alpha = 0.20f) else baseRestBg
+    val restBorder = if (selected) SiloPeach.copy(alpha = 0.72f) else baseRestBorder
+    val effectiveRestFg = if (selected && variant != TvPillVariant.Filled) SiloPeach else restFg
 
     val pillShape = RoundedCornerShape(100.dp)
     val controlHeight = heightOverride ?: when (variant) {
@@ -118,6 +124,7 @@ fun TvHeroActionPill(
         TvPillVariant.Hollow -> 28.dp
         TvPillVariant.Ghost -> 16.dp
     }
+    val focusedBg = if (variant == TvPillVariant.Filled) SiloPeachBright else FocusedContainer
     val focusedBorderColor = DarkBackground.copy(alpha = 0.86f)
     val focusedBorderWidth = focusedBorderWidthOverride ?: 2.2.dp
 
@@ -128,10 +135,10 @@ fun TvHeroActionPill(
         shape = ClickableSurfaceDefaults.shape(shape = pillShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = restBg,
-            contentColor = restFg,
-            focusedContainerColor = FocusedContainer,
+            contentColor = effectiveRestFg,
+            focusedContainerColor = focusedBg,
             focusedContentColor = FocusedContent,
-            pressedContainerColor = FocusedContainer,
+            pressedContainerColor = focusedBg,
             pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScaleOverride ?: 1.05f),
@@ -154,7 +161,7 @@ fun TvHeroActionPill(
         ),
         glow = ClickableSurfaceDefaults.glow(
             focusedGlow = Glow(
-                elevationColor = Color.White.copy(alpha = 0.20f),
+                elevationColor = SiloPeachGlow,
                 elevation = focusedGlowElevationOverride ?: 20.dp,
             ),
         ),
@@ -163,7 +170,7 @@ fun TvHeroActionPill(
                 if (isFocused) {
                     Modifier.border(
                         width = focusedBorderWidth,
-                        color = Color.White.copy(alpha = 0.98f),
+                        color = SiloPeachBright,
                         shape = pillShape,
                     )
                 } else {
@@ -218,7 +225,7 @@ fun TvHeroActionPill(
                 Text(
                     text = label,
                     style = labelStyle,
-                    color = (if (isFocused) FocusedContent else restFg).copy(alpha = if (enabled) 1f else 0.48f),
+                    color = (if (isFocused) FocusedContent else effectiveRestFg).copy(alpha = if (enabled) 1f else 0.48f),
                     maxLines = 1,
                 )
             }

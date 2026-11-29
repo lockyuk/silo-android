@@ -23,6 +23,7 @@ import org.siloserver.silo.model.section.LibraryCollectionsResponse
 import org.siloserver.silo.model.section.ResolvedSection
 import org.siloserver.silo.network.ApiResult
 import org.siloserver.silo.network.apiv2.CatalogContinuationV2
+import org.siloserver.silo.network.apiv2.CatalogLettersV2
 import org.siloserver.silo.repository.CatalogRepository
 import org.siloserver.silo.repository.SectionRepository
 import org.siloserver.silo.tv.ui.util.tvCatalogMediaTypeFor
@@ -216,6 +217,12 @@ data class TvLibraryBrowseFilter(
     val facetSelection: TvCatalogFacetSelection = TvCatalogFacetSelection(),
 )
 
+data class TvAlphabetJumpTarget(
+    val nonce: Int,
+    val itemIndex: Int,
+    val letter: String?,
+)
+
 class TvLibraryDetailViewModel(
     private val sectionRepository: SectionRepository,
     private val catalogRepository: CatalogRepository,
@@ -262,6 +269,10 @@ class TvLibraryDetailViewModel(
         val collectionsError: UiText? = null,
         /** "Preserve sort & filters" for this library's Browse grid (default ON). */
         val preserveFilters: Boolean = true,
+        /** Letter currently highlighted on the right-edge A–Z jump rail (non-filtering). */
+        val activeAlphabetLetter: String? = null,
+        /** Pending scroll + focus jump target emitted when a user selects a letter in the A–Z rail. */
+        val alphabetJumpTarget: TvAlphabetJumpTarget? = null,
     )
 
     private val _uiState = MutableStateFlow(
@@ -290,6 +301,10 @@ class TvLibraryDetailViewModel(
     // TV-hidden entries, or stall the offset forever if a whole page is hidden.
     // Mirrors the rawLoaded counter in TvBrowseViewModel.
     private var browseRawLoaded = 0
+    private var cachedLettersIndex: CatalogLettersV2? = null
+    private var lettersIndexJob: Job? = null
+    private var alphabetJumpJob: Job? = null
+    private var alphabetJumpNonce = 0
     private var loadedAudiobookGroupBy: String? = null
     private var audiobookGroupsGeneration = 0
     // Declared before init, which starts the first Recommended load: an
@@ -406,6 +421,254 @@ class TvLibraryDetailViewModel(
         updateBrowseFilter(
             _uiState.value.browseFilter.copy(namePrefix = prefix),
         )
+    }
+
+    /**
+     * Jumps down (or up) to the first item of [letter] in the full unfiltered
+     * library list without filtering out the rest of the catalog. Selecting
+     * `"All"` (null) jumps back to the top of the list.
+     */
+    fun onJumpToAlphabetLetter(letter: String?) {
+        val state = _uiState.value
+        val filter = state.browseFilter
+        // If a legacy namePrefix filter was somehow active, clear it first.
+        if (filter.namePrefix != null) {
+            updateBrowseFilter(filter.copy(namePrefix = null))
+        }
+        alphabetJumpJob?.cancel()
+        if (letter == null) {
+            _uiState.update {
+                it.copy(
+                    activeAlphabetLetter = null,
+                    alphabetJumpTarget = TvAlphabetJumpTarget(
+                        nonce = ++alphabetJumpNonce,
+                        itemIndex = 0,
+                        letter = null,
+                    ),
+                )
+            }
+            return
+        }
+
+        val normalizedLetter = letter.trim().uppercase()
+        val generation = browseGeneration
+        val facetGroups = filter.facetSelection.toQueryGroups()
+        val browseMediaType = mediaScope ?: mediaTypeFor(libraryType)
+        val match = if (facetGroups.isNotEmpty()) {
+            if (filter.facetSelection.matchAll) "all" else "any"
+        } else {
+            null
+        }
+        val queryGroups = filter.queryGroups + facetGroups
+
+        alphabetJumpJob = viewModelScope.launch {
+            val index = cachedLettersIndex ?: run {
+                val cached = catalogRepository.cachedCatalogLetters(
+                    libraryId = libraryId,
+                    mediaType = browseMediaType,
+                    order = filter.order,
+                    queryGroups = queryGroups,
+                    match = match,
+                )
+                if (cached != null) {
+                    cachedLettersIndex = cached
+                    cached
+                } else {
+                    when (
+                        val res = catalogRepository.catalogLetters(
+                            libraryId = libraryId,
+                            mediaType = browseMediaType,
+                            order = filter.order,
+                            queryGroups = queryGroups,
+                            match = match,
+                        )
+                    ) {
+                        is ApiResult.Success -> {
+                            cachedLettersIndex = res.data
+                            res.data
+                        }
+                        else -> null
+                    }
+                }
+            }
+            if (generation != browseGeneration) return@launch
+
+            val serverTargetPosition: Int? = index?.let { letters ->
+                resolveNearestLetterPosition(
+                    letters = letters,
+                    requestedLetter = normalizedLetter,
+                    descending = filter.order.equals("desc", ignoreCase = true),
+                )
+            }
+
+            // Load additional pages sequentially until the target letter is in the grid,
+            // preserving every preceding item so scrolling up/down stays completely unfiltered.
+            val maxItemsToBuffer = 4_000
+            if (serverTargetPosition != null) {
+                while (
+                    generation == browseGeneration &&
+                    _uiState.value.browseItems.size <= serverTargetPosition &&
+                    _uiState.value.browseHasMore &&
+                    browseContinuation != null &&
+                    _uiState.value.browseItems.size < maxItemsToBuffer
+                ) {
+                    if (!appendNextBrowsePage(generation, filter, facetGroups, browseMediaType, limit = 250)) {
+                        break
+                    }
+                }
+            } else {
+                // Fallback when the server does not expose /api/v2/catalog/letters:
+                // scan forward in the continuous list until we reach the first item for this letter.
+                val descending = filter.order.equals("desc", ignoreCase = true)
+                while (
+                    generation == browseGeneration &&
+                    findLocalLetterIndex(_uiState.value.browseItems, normalizedLetter, descending) == null &&
+                    _uiState.value.browseHasMore &&
+                    browseContinuation != null &&
+                    _uiState.value.browseItems.size < maxItemsToBuffer
+                ) {
+                    if (!appendNextBrowsePage(generation, filter, facetGroups, browseMediaType, limit = 250)) {
+                        break
+                    }
+                }
+            }
+
+            if (generation != browseGeneration) return@launch
+            val items = _uiState.value.browseItems
+            if (items.isEmpty()) return@launch
+
+            val descending = filter.order.equals("desc", ignoreCase = true)
+            val resolvedIndex = when {
+                serverTargetPosition != null -> serverTargetPosition.coerceIn(0, items.lastIndex)
+                else -> findLocalLetterIndex(items, normalizedLetter, descending)
+                    ?: items.lastIndex
+            }
+            _uiState.update {
+                it.copy(
+                    activeAlphabetLetter = normalizedLetter,
+                    alphabetJumpTarget = TvAlphabetJumpTarget(
+                        nonce = ++alphabetJumpNonce,
+                        itemIndex = resolvedIndex,
+                        letter = normalizedLetter,
+                    ),
+                )
+            }
+        }
+    }
+
+    /** Updates the right-edge A–Z highlight as the viewer moves through the title-sorted grid. */
+    fun onBrowseItemFocused(index: Int) {
+        val state = _uiState.value
+        if (state.browseFilter.sort != TvLibrarySortOption.Title.wireValue) return
+        val letter = cachedLettersIndex?.letterAt(index)
+            ?: state.browseItems.getOrNull(index)?.title?.let(::sortTitleInitialLetter)
+        if (letter != null && letter != state.activeAlphabetLetter) {
+            _uiState.update { it.copy(activeAlphabetLetter = letter) }
+        }
+    }
+
+    private suspend fun appendNextBrowsePage(
+        generation: Int,
+        filter: TvLibraryBrowseFilter,
+        facetGroups: List<CatalogQueryGroup>,
+        browseMediaType: String?,
+        limit: Int,
+    ): Boolean {
+        val cont = browseContinuation ?: return false
+        _uiState.update { it.copy(browseLoadingMore = true) }
+        val result = catalogRepository.browse(
+            source = "query",
+            mediaType = browseMediaType,
+            libraryId = libraryId,
+            genre = filter.genre,
+            sort = filter.sort,
+            order = filter.order,
+            continuation = cont,
+            limit = limit,
+            namePrefix = null,
+            yearMin = filter.yearMin,
+            yearMax = filter.yearMax,
+            queryGroups = filter.queryGroups + facetGroups,
+            match = if (facetGroups.isNotEmpty()) {
+                if (filter.facetSelection.matchAll) "all" else "any"
+            } else {
+                null
+            },
+        )
+        if (generation != browseGeneration) return false
+        return when (result) {
+            is ApiResult.Success -> {
+                val response = result.data
+                val visibleItems = response.items.visibleOnTv()
+                browseContinuation = response.continuation
+                browseRawLoaded += response.items.size
+                _uiState.update {
+                    it.copy(
+                        browseItems = (it.browseItems + visibleItems).distinctBy { item -> item.contentId },
+                        browseHasMore = response.hasMore,
+                        browseLoadingMore = false,
+                    )
+                }
+                response.items.isNotEmpty()
+            }
+            else -> {
+                _uiState.update { it.copy(browseLoadingMore = false) }
+                false
+            }
+        }
+    }
+
+    private fun resolveNearestLetterPosition(
+        letters: CatalogLettersV2,
+        requestedLetter: String,
+        descending: Boolean,
+    ): Int? {
+        letters.position(requestedLetter)?.let { return it }
+        val orderedKeys = buildList {
+            add("#")
+            ('A'..'Z').forEach { add(it.toString()) }
+        }.let { if (descending) it.reversed() else it }
+        val startPos = orderedKeys.indexOf(requestedLetter)
+        if (startPos >= 0) {
+            for (i in (startPos + 1) until orderedKeys.size) {
+                letters.position(orderedKeys[i])?.let { return it }
+            }
+            for (i in (startPos - 1) downTo 0) {
+                letters.position(orderedKeys[i])?.let { return it }
+            }
+        }
+        return letters.letters.firstOrNull()?.position
+    }
+
+    private fun findLocalLetterIndex(
+        items: List<BrowseItem>,
+        requestedLetter: String,
+        descending: Boolean,
+    ): Int? {
+        val targetRank = alphabetBucketRank(requestedLetter)
+        items.forEachIndexed { idx, item ->
+            val rank = alphabetBucketRank(sortTitleInitialLetter(item.title))
+            val reached = if (descending) rank <= targetRank else rank >= targetRank
+            if (reached) return idx
+        }
+        return null
+    }
+
+    private fun sortTitleInitialLetter(rawTitle: String): String {
+        val trimmed = rawTitle.trim()
+        val stripped = when {
+            trimmed.startsWith("The ", ignoreCase = true) && trimmed.length > 4 -> trimmed.substring(4)
+            trimmed.startsWith("An ", ignoreCase = true) && trimmed.length > 3 -> trimmed.substring(3)
+            trimmed.startsWith("A ", ignoreCase = true) && trimmed.length > 2 -> trimmed.substring(2)
+            else -> trimmed
+        }.trimStart()
+        val ch = stripped.firstOrNull()?.uppercaseChar() ?: return "#"
+        return if (ch in 'A'..'Z') ch.toString() else "#"
+    }
+
+    private fun alphabetBucketRank(letter: String): Int {
+        val ch = letter.firstOrNull()?.uppercaseChar() ?: return 0
+        return if (ch in 'A'..'Z') (ch - 'A') + 1 else 0
     }
 
     fun loadMoreBrowse() {
@@ -735,6 +998,9 @@ class TvLibraryDetailViewModel(
         if (reset) {
             browseSnapshot = null
             browseRawLoaded = 0
+            alphabetJumpJob?.cancel()
+            lettersIndexJob?.cancel()
+            cachedLettersIndex = null
         }
 
         viewModelScope.launch {
@@ -750,6 +1016,8 @@ class TvLibraryDetailViewModel(
                         browseLoading = true,
                         browseLoadingMore = false,
                         browseError = null,
+                        activeAlphabetLetter = null,
+                        alphabetJumpTarget = null,
                     )
                 } else {
                     it.copy(browseLoadingMore = true)
@@ -758,6 +1026,25 @@ class TvLibraryDetailViewModel(
 
             val facetGroups = filter.facetSelection.toQueryGroups()
             val browseMediaType = mediaScope ?: mediaTypeFor(libraryType)
+            val match = if (facetGroups.isNotEmpty()) {
+                if (filter.facetSelection.matchAll) "all" else "any"
+            } else {
+                null
+            }
+            if (reset && filter.sort == TvLibrarySortOption.Title.wireValue && filter.namePrefix == null) {
+                lettersIndexJob = viewModelScope.launch {
+                    val res = catalogRepository.catalogLetters(
+                        libraryId = libraryId,
+                        mediaType = browseMediaType,
+                        order = filter.order,
+                        queryGroups = filter.queryGroups + facetGroups,
+                        match = match,
+                    )
+                    if (generation == browseGeneration && res is ApiResult.Success) {
+                        cachedLettersIndex = res.data
+                    }
+                }
+            }
             val result = catalogRepository.browse(
                 source = "query",
                 mediaType = browseMediaType,
@@ -771,11 +1058,7 @@ class TvLibraryDetailViewModel(
                 yearMin = filter.yearMin,
                 yearMax = filter.yearMax,
                 queryGroups = filter.queryGroups + facetGroups,
-                match = if (facetGroups.isNotEmpty()) {
-                    if (filter.facetSelection.matchAll) "all" else "any"
-                } else {
-                    null
-                },
+                match = match,
             )
 
             if (generation != browseGeneration) return@launch

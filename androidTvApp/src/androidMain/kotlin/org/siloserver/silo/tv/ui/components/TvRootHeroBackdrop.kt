@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
@@ -133,18 +134,21 @@ fun TvRootHeroBackdrop(
             .fillMaxSize()
             .background(background),
     ) {
-        // Diagonal sampled-tint wash: richest in the top-right behind the art,
-        // carried dimmed to the bottom-left (tvOS stops 1.0 / 0.5 / 0.18).
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawRect(
-                ShaderBrush(
-                    washShader(
-                        stops = washStops(),
-                        from = Offset(size.width, 0f),
-                        to = Offset(0f, size.height),
+        // Diagonal sampled-tint wash: only needed when there is no full-bleed
+        // hero artwork covering the canvas (avoids a full-screen 1080p shader
+        // overdraw pass on tile-based TV GPUs like Fire TV PowerVR).
+        if (content?.heroBackdropUrl == null) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawRect(
+                    ShaderBrush(
+                        washShader(
+                            stops = washStops(),
+                            from = Offset(size.width, 0f),
+                            to = Offset(0f, size.height),
+                        ),
                     ),
-                ),
-            )
+                )
+            }
         }
 
         if (animateTransition) {
@@ -181,12 +185,15 @@ fun TvRootHeroBackdrop(
             )
         }
 
-        // Once over every art slot, so a crossfade blends the raw art as
-        // before and an incoming slot whose image hasn't loaded doesn't
-        // paint wash over the outgoing one. Pages that never show art
-        // (Calendar) skip it.
+        // Directional full-bleed cinema vignette over the artwork: deep obsidian
+        // on the left for editorial legibility, transparent on the right so the
+        // cinema frame stays rich and vibrant, and a smooth bottom blend into
+        // the thumbnail dock / rows.
         if (content != null || hasDisplayedArtwork) {
-            CornerFade(washStops = washStops)
+            CinemaHeroVignette(
+                background = background,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
 
         // From Android 9 the wash is dithered in its shader; this white grain
@@ -214,8 +221,7 @@ private fun CornerAnchoredArt(
         val artHeight = maxHeight * ArtHeightFraction
 
         Box(
-            modifier = Modifier
-                .fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopEnd,
         ) {
             Box(modifier = Modifier.size(artWidth, artHeight)) {
@@ -225,15 +231,62 @@ private fun CornerAnchoredArt(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     transparent = true,
-                    // The Skyline feed preloads this frame and owns the one
-                    // shared art + copy crossfade. A second Coil fade would
-                    // make the image visibly lag behind the text.
                     crossfadeMillis = 0,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         }
     }
+}
+
+@Composable
+private fun CinemaHeroVignette(
+    background: Color,
+    modifier: Modifier = Modifier,
+) {
+    // Draw only the non-transparent sub-regions with cached brushes so mobile
+    // TV GPUs (e.g. Fire TV PowerVR) don't alpha-blend transparent middle pixels
+    // across multiple full-screen 1080p passes.
+    Box(
+        modifier = modifier.drawWithCache {
+            val leftWidth = size.width * 0.78f
+            val leftBrush = Brush.horizontalGradient(
+                0.00f to background.copy(alpha = 0.84f),
+                0.23f to background.copy(alpha = 0.64f),
+                0.49f to background.copy(alpha = 0.36f),
+                0.74f to background.copy(alpha = 0.12f),
+                1.00f to Color.Transparent,
+                startX = 0f,
+                endX = leftWidth,
+            )
+            val topHeight = size.height * 0.15f
+            val topBrush = Brush.verticalGradient(
+                0.00f to background.copy(alpha = 0.42f),
+                1.00f to Color.Transparent,
+                startY = 0f,
+                endY = topHeight,
+            )
+            val bottomStart = size.height * 0.54f
+            val bottomBrush = Brush.verticalGradient(
+                0.00f to Color.Transparent,
+                0.39f to background.copy(alpha = 0.50f),
+                0.65f to background.copy(alpha = 0.90f),
+                0.87f to background,
+                1.00f to background,
+                startY = bottomStart,
+                endY = size.height,
+            )
+            onDrawBehind {
+                drawRect(brush = leftBrush, topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(leftWidth, size.height))
+                drawRect(brush = topBrush, topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(size.width, topHeight))
+                drawRect(
+                    brush = bottomBrush,
+                    topLeft = Offset(0f, bottomStart),
+                    size = androidx.compose.ui.geometry.Size(size.width, size.height - bottomStart),
+                )
+            }
+        },
+    )
 }
 
 /**
@@ -484,8 +537,8 @@ fun TvRootHeroBackdrop(
     TvRootHeroBackdrop(content = content, modifier = modifier)
 }
 
-private const val ArtWidthFraction = 0.64f
-private const val ArtHeightFraction = 0.70f
+private const val ArtWidthFraction = 1.00f
+private const val ArtHeightFraction = 0.92f
 private const val TintOnlyDitherAlpha = 0.28f
 private const val EmptyWashDitherAlpha = 0.34f
 

@@ -462,12 +462,12 @@ private fun ConnectedSelectorTrigger(
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val foreground by animateColorAsState(
-        targetValue = if (focused) Color.Black else Color.White,
+        targetValue = if (focused) org.siloserver.silo.tv.ui.theme.FocusedContent else Color.White,
         animationSpec = tween(120),
         label = "selectorSegmentForeground",
     )
     val fill by animateColorAsState(
-        targetValue = if (focused) Color.White else Color.Transparent,
+        targetValue = if (focused) org.siloserver.silo.tv.ui.theme.FocusedContainer else Color.Transparent,
         animationSpec = tween(120),
         label = "selectorSegmentFill",
     )
@@ -484,7 +484,7 @@ private fun ConnectedSelectorTrigger(
             .background(fill)
             .border(
                 width = if (focused) 1.25.dp else 0.dp,
-                color = if (focused) Color.White.copy(alpha = 0.95f) else Color.Transparent,
+                color = if (focused) org.siloserver.silo.tv.ui.theme.SiloPeachBright else Color.Transparent,
                 shape = CircleShape,
             )
             .focusRequester(focusRequester)

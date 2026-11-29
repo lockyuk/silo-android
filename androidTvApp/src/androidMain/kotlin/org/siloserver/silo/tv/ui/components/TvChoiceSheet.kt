@@ -156,7 +156,13 @@ private fun ChoiceRow(
                 modifier = Modifier
                     .size(IconTile)
                     .clip(RoundedCornerShape(9.dp))
-                    .background(if (focused) Color.Black.copy(alpha = 0.08f) else Color(0xFF3A3A3C)),
+                    .background(
+                        if (focused) {
+                            Color.Black.copy(alpha = 0.10f)
+                        } else {
+                            org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(IconGlyph))

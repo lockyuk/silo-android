@@ -19,6 +19,7 @@ import org.siloserver.silo.model.request.MediaRequest
 import org.siloserver.silo.model.request.RequestActionHold
 import org.siloserver.silo.model.request.RequestActionMessage
 import org.siloserver.silo.model.request.RequestAttention
+import org.siloserver.silo.model.request.RequestAvailability
 import org.siloserver.silo.model.request.RequestDisplayState
 import org.siloserver.silo.model.request.RequestFollowEvent
 import org.siloserver.silo.model.request.RequestMediaDetail
@@ -36,6 +37,7 @@ import org.siloserver.silo.model.request.applyingFollow
 import org.siloserver.silo.model.request.applyingFollowUpdate
 import org.siloserver.silo.model.request.toRequestState
 import org.siloserver.silo.network.ApiResult
+import org.siloserver.silo.network.apiv2.FanartPluginV2Api
 import org.siloserver.silo.common.i18n.SharedString
 import org.siloserver.silo.common.i18n.UiText
 import org.siloserver.silo.common.i18n.errorText
@@ -98,6 +100,16 @@ data class RequestDetailUiState(
             if (isSubmissionUnconfirmed) {
                 return RequestPrimaryAction.Status(RequestDisplayState.Unavailable(RequestUnconfirmedToken))
             }
+            // An unannotated recommendation seed has default requestable=false/reason=""
+            // until the live server detail answers; hold in Loading instead of flashing
+            // "Unavailable" before the server confirms status.
+            val unannotatedProvisional = !hasFreshDetail &&
+                detail.availability == RequestAvailability.Missing &&
+                detail.request.status == null &&
+                detail.request.state == null &&
+                !detail.request.requestable &&
+                detail.request.reason.isBlank()
+            if (unannotatedProvisional) return RequestPrimaryAction.Loading
             // A failed or declined request no longer blocks a new one: when the
             // server calls the title requestable, the status shows on the card
             // and progress, and the action stays Request (Again).
@@ -250,10 +262,16 @@ class RequestDetailViewModel(
     private val featureStore: RequestsFeatureStore? = null,
     private val holdLifetime: Duration = RequestActionHold.Lifetime,
     private val timeSource: TimeSource = TimeSource.Monotonic,
+    private val fanartPluginApi: FanartPluginV2Api? = null,
 ) : ViewModel() {
 
+    private val canonicalMediaType: String = when (mediaType.trim().lowercase()) {
+        "tv", "show", "series" -> RequestMediaType.Series
+        "movie", "movies" -> RequestMediaType.Movie
+        else -> mediaType.trim().lowercase()
+    }
     private val cache = repository.cache
-    private val key = RequestDetailCache.Key(mediaType, tmdbId)
+    private val key = RequestDetailCache.Key(canonicalMediaType, tmdbId)
 
     private val _uiState: MutableStateFlow<RequestDetailUiState>
     val uiState: StateFlow<RequestDetailUiState>
@@ -290,7 +308,7 @@ class RequestDetailViewModel(
             repository.lastFollow.drop(1).filterNotNull().collect { event ->
                 _uiState.update { state ->
                     val detail = state.detail ?: return@update state
-                    val own = event.mediaType == mediaType && event.tmdbId == tmdbId
+                    val own = event.mediaType == canonicalMediaType && event.tmdbId == tmdbId
                     state.copy(
                         detail = detail.copy(
                             request = if (own) detail.request.applyingFollow(event) else detail.request,
@@ -309,7 +327,7 @@ class RequestDetailViewModel(
                 if (event.sequence == ownEventSequence) return@collect
                 val record = event.record
                 val state = _uiState.value
-                if (record.mediaType != mediaType || record.tmdbId != tmdbId) return@collect
+                if (record.mediaType != canonicalMediaType || record.tmdbId != tmdbId) return@collect
                 // This page's own action re-reads when it finishes.
                 if (state.isSubmitting || state.isCancelling) return@collect
                 reloadJob?.cancel()
@@ -329,9 +347,33 @@ class RequestDetailViewModel(
      */
     private suspend fun fetch(ownMaxAge: Duration = RequestsRepository.MineFreshness) {
         _uiState.update { it.copy(isLoading = it.detail == null, error = null) }
-        when (val fresh = repository.detail(mediaType, tmdbId)) {
+        when (val fresh = repository.detail(canonicalMediaType, tmdbId)) {
             is ApiResult.Success -> {
-                _uiState.update { it.copy(detail = fresh.data, hasFreshDetail = true) }
+                var detail = fresh.data
+                val needsEnrich = detail.cast.isEmpty() ||
+                    detail.crew.isEmpty() ||
+                    detail.videos.isEmpty() ||
+                    detail.ratings.isEmpty() ||
+                    detail.logoUrl.isNullOrBlank() ||
+                    detail.contentRating.isBlank() ||
+                    detail.genres.isEmpty() ||
+                    detail.recommendations.isEmpty()
+                val api = fanartPluginApi
+                if (needsEnrich && api != null) {
+                    val pluginDet = runCatching {
+                        api.getTitleDetail(
+                            mediaType = detail.mediaType,
+                            tmdbId = detail.tmdbId.takeIf { it > 0 } ?: tmdbId,
+                            tvdbId = detail.tvdbId,
+                            title = detail.title.takeIf { it.isNotBlank() },
+                            year = detail.year,
+                        )
+                    }.getOrNull()
+                    if (pluginDet != null) {
+                        detail = mergeExternalMetadata(primary = detail, fallback = pluginDet)
+                    }
+                }
+                _uiState.update { it.copy(detail = detail, hasFreshDetail = true) }
                 // The user's list keeps its previous value on failure, so a
                 // slow list never blocks the page.
                 val own = loadOwnRecords(ownMaxAge)
@@ -359,14 +401,86 @@ class RequestDetailViewModel(
                     next.copy(isLoading = false)
                 }
             }
-            is ApiResult.Error, is ApiResult.NetworkError -> _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    error = fresh.errorText(SharedString.RequestDetailLoadFailed).takeIf { _ -> it.detail == null },
-                )
+            is ApiResult.Error, is ApiResult.NetworkError -> {
+                // When Requests is disabled or unavailable, pull complete external metadata
+                // (cast, crew, clearlogo, synopsis, genres, runtime, ratings, recommendations)
+                // directly from community.filmography so non-library titles still match library pages.
+                val current = _uiState.value.detail
+                val pluginFallback = fanartPluginApi?.let { api ->
+                    runCatching {
+                        api.getTitleDetail(
+                            mediaType = canonicalMediaType,
+                            tmdbId = tmdbId,
+                            tvdbId = current?.tvdbId,
+                            title = current?.title?.takeIf { it.isNotBlank() },
+                            year = current?.year,
+                        )
+                    }.getOrNull()
+                }
+                if (pluginFallback != null) {
+                    var merged = if (current != null) mergeExternalMetadata(primary = current, fallback = pluginFallback) else pluginFallback
+                    val requestsLive = featureStore?.isEnabled?.value == true && featureStore.isKnownUnavailable.value != true
+                    val hasExplicitStatus = merged.request.status != null || merged.request.state != null
+                    if (
+                        requestsLive &&
+                        merged.availability != RequestAvailability.Available &&
+                        !hasExplicitStatus &&
+                        (merged.request.reason.isBlank() || merged.request.reason == RequestReason.RequestsDisabled)
+                    ) {
+                        merged = merged.copy(request = merged.request.copy(requestable = true, reason = ""))
+                    }
+                    _uiState.update {
+                        it.copy(
+                            detail = merged,
+                            hasFreshDetail = true,
+                            isLoading = false,
+                            error = null,
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = fresh.errorText(SharedString.RequestDetailLoadFailed).takeIf { _ -> it.detail == null },
+                        )
+                    }
+                }
             }
         }
     }
+
+    private fun mergeExternalMetadata(
+        primary: RequestMediaDetail,
+        fallback: RequestMediaDetail,
+    ): RequestMediaDetail = primary.copy(
+        imdbId = primary.imdbId.ifBlank { fallback.imdbId },
+        tvdbId = primary.tvdbId ?: fallback.tvdbId,
+        tagline = primary.tagline.ifBlank { fallback.tagline },
+        overview = primary.overview.ifBlank { fallback.overview },
+        posterPath = primary.posterPath?.takeIf { it.isNotBlank() } ?: fallback.posterPath,
+        backdropPath = primary.backdropPath?.takeIf { it.isNotBlank() } ?: fallback.backdropPath,
+        logoUrl = primary.logoUrl?.takeIf { it.isNotBlank() } ?: fallback.logoUrl,
+        releaseDate = primary.releaseDate?.takeIf { it.isNotBlank() } ?: fallback.releaseDate,
+        firstAirDate = primary.firstAirDate?.takeIf { it.isNotBlank() } ?: fallback.firstAirDate,
+        year = primary.year ?: fallback.year,
+        runtime = primary.runtime ?: fallback.runtime,
+        genres = primary.genres.ifEmpty { fallback.genres },
+        voteAverage = primary.voteAverage ?: fallback.voteAverage,
+        status = primary.status.ifBlank { fallback.status },
+        homepage = primary.homepage.ifBlank { fallback.homepage },
+        contentRating = primary.contentRating.ifBlank { fallback.contentRating },
+        productionCompanies = primary.productionCompanies.ifEmpty { fallback.productionCompanies },
+        numberOfSeasons = primary.numberOfSeasons ?: fallback.numberOfSeasons,
+        numberOfEpisodes = primary.numberOfEpisodes ?: fallback.numberOfEpisodes,
+        networks = primary.networks.ifEmpty { fallback.networks },
+        cast = primary.cast.ifEmpty { fallback.cast },
+        crew = primary.crew.ifEmpty { fallback.crew },
+        videos = primary.videos.ifEmpty { fallback.videos },
+        ratings = primary.ratings.ifEmpty { fallback.ratings },
+        director = primary.director.ifBlank { fallback.director },
+        creators = primary.creators.ifEmpty { fallback.creators },
+        recommendations = primary.recommendations.ifEmpty { fallback.recommendations },
+    )
 
     /**
      * The user's requests for this title, from a read of their list no older
@@ -375,7 +489,7 @@ class RequestDetailViewModel(
      */
     private suspend fun loadOwnRecords(maxAge: Duration): List<MediaRequest>? {
         if (repository.ensureMine(maxAge) !is ApiResult.Success) return null
-        return repository.mine.value.filter { it.mediaType == mediaType && it.tmdbId == tmdbId }
+        return repository.mine.value.filter { it.mediaType == canonicalMediaType && it.tmdbId == tmdbId }
     }
 
     /** One tap, no confirmation dialog: the button is the confirmation. */
@@ -453,11 +567,11 @@ class RequestDetailViewModel(
         val follow = !state.isFollowing
         _uiState.update { it.copy(isFollowPending = true, actionErrorMessage = null, followNotice = null) }
         viewModelScope.launch {
-            val result: ApiResult<*> = if (follow) repository.follow(mediaType, tmdbId) else repository.unfollow(mediaType, tmdbId)
+            val result: ApiResult<*> = if (follow) repository.follow(canonicalMediaType, tmdbId) else repository.unfollow(canonicalMediaType, tmdbId)
             if (result is ApiResult.Success) {
                 // The repository's broadcast patches the page too; applying it
                 // here as well keeps the answer when that broadcast is dropped.
-                val event = RequestFollowEvent(mediaType, tmdbId, following = follow, state = result.data as? RequestState, sequence = 0)
+                val event = RequestFollowEvent(canonicalMediaType, tmdbId, following = follow, state = result.data as? RequestState, sequence = 0)
                 _uiState.update { current ->
                     current.copy(
                         isFollowPending = false,

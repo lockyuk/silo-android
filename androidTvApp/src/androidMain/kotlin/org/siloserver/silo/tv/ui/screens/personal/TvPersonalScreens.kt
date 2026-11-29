@@ -2,6 +2,14 @@ package org.siloserver.silo.tv.ui.screens.personal
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,6 +55,8 @@ import org.siloserver.silo.tv.ui.components.TvCatalogGrid
 import org.siloserver.silo.tv.ui.components.TvErrorScreen
 import org.siloserver.silo.tv.ui.components.TvLoadingScreen
 import org.siloserver.silo.tv.ui.components.TvFilterChip
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset
 import org.siloserver.silo.tv.ui.screens.library.TvBrowseControlRow
 import org.siloserver.silo.tv.ui.screens.library.TvBrowseFilterPanel
 import org.siloserver.silo.tv.ui.screens.library.TvBrowseSortPanel
@@ -325,6 +335,12 @@ private fun PersonalGrid(
     val gridState = rememberLazyGridState()
     val restoreItemFocusRequester = remember { FocusRequester() }
     var openPanel by remember { mutableStateOf<TvPersonalPanel?>(null) }
+    var focusedItem by remember(surfaceKey) { mutableStateOf<org.siloserver.silo.model.catalog.BrowseItem?>(null) }
+    LaunchedEffect(state.items) {
+        if (focusedItem == null || state.items.none { it.contentId == focusedItem?.contentId }) {
+            focusedItem = state.items.firstOrNull()
+        }
+    }
 
     val restoration = rememberTvFlatReturnRestoration(
         itemIds = state.items.map { it.contentId },
@@ -342,20 +358,15 @@ private fun PersonalGrid(
         errorMessage = state.error?.text(),
         surfaceKey = surfaceKey,
         onLoadMore = onLoadMore,
-        // The controls occupy a spanning grid item ahead of the cards, so an
-        // ITEM index is one row-slot short of the grid index.
+        // All personal lists (Watch History, Watchlist, Favorites) share an
+        // identical fixed-height header slot (controls or chronological log bar)
+        // ahead of the cards so thumbnails always start at the exact same Y.
         scrollToItem = { itemIndex ->
-            gridState.scrollToItem(itemIndex + if (controls != null) 1 else 0)
+            gridState.scrollToItem(itemIndex + 1)
         },
         requestFocus = restoreItemFocusRequester::requestFocus,
         onRestored = onInitialContentFocus,
     )
-
-    // No separate first-entry path. On a fresh arrival the restoration already
-    // targets index zero, so the grid gives that slot to the restore requester
-    // and this one was never attached — it requested focus on nothing and then
-    // told the shell content had taken focus. One claimant, reporting only
-    // once focus is confirmed.
 
     Column(
         modifier = Modifier
@@ -366,26 +377,21 @@ private fun PersonalGrid(
             modifier = Modifier.padding(
                 start = startPadding,
                 end = Spacing.safeArea,
-                // Clear the floating top bar — Spacing.xxl left the header
-                // underneath the Silo wordmark (QA 2026-07-08).
-                top = TvTopMenuLayout.contentTopInset,
-                bottom = Spacing.sm,
+                top = TvPageBreadcrumbTopInset,
+                bottom = Spacing.xs,
             ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = stringResource(CommonR.string.catalog_yourLibraryEyebrow),
-                style = sectionEyebrow,
-                color = SiloBlue.copy(alpha = 0.92f),
-            )
+            TvPageBreadcrumb(text = "YOUR LIBRARY  ·  ${title.uppercase()}")
             Row(
+                modifier = Modifier.height(36.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = SiloBlue,
+                    tint = org.siloserver.silo.tv.ui.theme.SiloPeach,
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
@@ -446,21 +452,45 @@ private fun PersonalGrid(
                     onRestoreRequesterAttached = restoration::onRequesterAttached,
                     onItemFocusedAtIndex = { item, index, focused ->
                         if (focused) {
+                            focusedItem = item
                             restoration.onItemFocused(item.contentId, index)
                         } else {
                             restoration.onItemFocusLost(item.contentId)
                         }
                     },
-                    header = controlsState?.let { cs ->
-                        {
-                            PersonalControlHeader(
-                                controlsState = cs,
-                                total = state.total,
-                                isLoading = state.isLoading,
-                                onSort = { openPanel = TvPersonalPanel.Sort },
-                                onFilter = { openPanel = TvPersonalPanel.Filter },
-                                onClearFilters = { controls?.clearFilters() },
-                            )
+                    header = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (controlsState != null) {
+                                PersonalControlHeader(
+                                    controlsState = controlsState,
+                                    total = state.total,
+                                    isLoading = state.isLoading,
+                                    onSort = { openPanel = TvPersonalPanel.Sort },
+                                    onFilter = { openPanel = TvPersonalPanel.Filter },
+                                    onClearFilters = { controls.clearFilters() },
+                                )
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(36.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = if ((state.total ?: 0) > 0) {
+                                            "${state.total} PLAYED  ·  MOST RECENT FIRST"
+                                        } else {
+                                            "CHRONOLOGICAL WATCH LOG"
+                                        },
+                                        style = sectionEyebrow,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            focusedItem?.let { item ->
+                                PersonalFocusedTelemetryStrip(item = item)
+                            }
                         }
                     },
                     emptyState = {
@@ -488,6 +518,72 @@ private fun PersonalGrid(
         openPanel = openPanel,
         onClose = { openPanel = null },
     )
+}
+
+@Composable
+private fun PersonalFocusedTelemetryStrip(
+    item: org.siloserver.silo.model.catalog.BrowseItem,
+) {
+    val shape = RoundedCornerShape(999.dp)
+    val meta = buildList {
+        if (item.year > 0) add(item.year.toString())
+        add(item.type.uppercase())
+        item.runtime?.takeIf { it > 0 }?.let { mins ->
+            add(if (mins >= 60) "${mins / 60}H ${mins % 60}M" else "${mins}M")
+        }
+    }.joinToString(" · ")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(28.dp)
+            .clip(shape)
+            .background(Color(0xC20E141D))
+            .border(1.dp, Color.White.copy(alpha = 0.11f), shape)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = item.title,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (meta.isNotEmpty()) {
+            Text(
+                text = meta,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                letterSpacing = 0.8.sp,
+                color = Color(0xFF9AA7BB),
+                maxLines = 1,
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        item.ratingImdb?.takeIf { it > 0.0 }?.let { imdb ->
+            Text(
+                text = "IMDB ${String.format(java.util.Locale.US, "%.1f", imdb)}",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                color = org.siloserver.silo.tv.ui.theme.SiloPeach,
+                maxLines = 1,
+            )
+        }
+        item.ratingRtCritic?.takeIf { it > 0 }?.let { rt ->
+            Text(
+                text = "RT $rt%",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFB8C4D8),
+                maxLines = 1,
+            )
+        }
+    }
 }
 
 @Composable
@@ -537,9 +633,8 @@ private fun PersonalInlineGrid(
             onItemClick = onItemClick,
             onLoadMore = onLoadMore,
             contentPadding = PaddingValues(
-                // For You's saved-list grid sits directly beneath its
-                // selector pills; share their exact leading edge.
-                start = Spacing.safeArea,
+                // For You's saved-list grid clears the floating left rail.
+                start = org.siloserver.silo.tv.ui.theme.TvSkyline.safeAreaX,
                 end = Spacing.safeArea,
                 top = Spacing.md,
                 bottom = Spacing.xl,

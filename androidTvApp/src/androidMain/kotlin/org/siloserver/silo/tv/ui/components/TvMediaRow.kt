@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -50,7 +51,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 
 /** Visual style of cards inside a [TvMediaRow]. */
 enum class TvRowStyle { Poster, Backdrop }
-enum class TvRowCardLayout { Default, ReferenceShelf }
+enum class TvRowCardLayout { Default, ReferenceShelf, ShowcaseThumb }
 
 private data class TvMediaRowItemModel(
     val item: SectionItem,
@@ -119,6 +120,8 @@ fun TvMediaRow(
     onDirectionUp: (() -> Boolean)? = null,
     firstItemFocusRequester: FocusRequester? = null,
     firstItemFocusRequest: Int = 0,
+    /** Incremented by the showcase hero timer to wrap focus smoothly from the last card back to card 0. */
+    wrapToFirstRequest: Int = 0,
     /** Targets the LazyRow GROUP itself (not a card). Programmatic requests
      *  that cross this row's focusRestorer toward a descendant card are
      *  cancelled by its `enter` interception; a request on the group is
@@ -255,6 +258,15 @@ fun TvMediaRow(
                 "rail restore scroll request=$restoreFocusRequest " +
                     "index=$resolvedRestoreFocusIndex scrolled=$scrolled"
             }
+        }
+    }
+
+    val wrapFirstItemRequester = remember { FocusRequester() }
+    LaunchedEffect(wrapToFirstRequest) {
+        if (wrapToFirstRequest > 0 && rowItems.isNotEmpty()) {
+            runCatching { rowState.animateScrollToItem(0) }
+            withFrameNanos { }
+            runCatching { (firstItemFocusRequester ?: wrapFirstItemRequester).requestFocus() }
         }
     }
 
@@ -401,6 +413,12 @@ fun TvMediaRow(
                 val appliedCardModifier = itemCardModifier.then(
                     if (index == 0) firstItemCardModifier else Modifier,
                 ).then(
+                    if (index == 0 && firstItemFocusRequester == null) {
+                        Modifier.focusRequester(wrapFirstItemRequester)
+                    } else {
+                        Modifier
+                    },
+                ).then(
                     slotFocusModifier(index, isRestoreFocusTarget),
                 )
                 .then(
@@ -433,6 +451,21 @@ fun TvMediaRow(
                     onItemClick(item.contentId)
                 }
                 when (cardLayout) {
+                    TvRowCardLayout.ShowcaseThumb -> TvShowcaseThumbCard(
+                        title = rowItem.shelfTitle,
+                        imageUrl = rowItem.backdropUrl,
+                        imageThumbhash = rowItem.backdropThumbhash,
+                        hideArtwork = rowItem.hidesArtwork,
+                        mediaType = item.type,
+                        progress = rowItem.progress,
+                        onClick = openItem,
+                        focusRequester = itemFocusRequester,
+                        cardModifier = appliedCardModifier,
+                        userState = item.userState,
+                        actions = itemActions,
+                        contentKey = item.contentId,
+                        onLongClick = itemLongClick,
+                    )
                     TvRowCardLayout.ReferenceShelf -> TvReferenceShelfCard(
                         hideArtwork = rowItem.hidesArtwork,
                         title = rowItem.shelfTitle,

@@ -56,6 +56,7 @@ import org.siloserver.silo.tv.ui.screens.profiles.TvEditProfileScreen
 import org.siloserver.silo.tv.ui.screens.collections.TvCollectionDetailScreen
 import org.siloserver.silo.tv.ui.screens.detail.TvItemDetailScreen
 import org.siloserver.silo.tv.ui.screens.people.TvPersonDetailScreen
+import org.siloserver.silo.tv.ui.screens.requests.TvRequestDetailScreen
 import org.siloserver.silo.tv.ui.screens.library.TvLibraryCollectionDetailScreen
 import org.siloserver.silo.tv.ui.screens.library.TvSectionBrowseScreen
 import org.siloserver.silo.viewmodel.SectionBrowseArgs
@@ -418,6 +419,41 @@ private fun NavHostController.navigateToTvRelatedItemDetail(contentId: String) {
         }
     } else {
         navigateToTvItemDetail(contentId)
+    }
+    currentBackStackEntry?.takeIf { it !== current }?.savedStateHandle?.set(OPENED_FROM_RELATED_RAIL_KEY, true)
+}
+
+/**
+ * Same chain-collapsing semantics for out-of-library More Like This hops on
+ * [TvRequestDetailScreen]: the first hop pushes, subsequent hops replace the
+ * current recommendation page with a fresh entry (resetting scroll & ViewModel
+ * cleanly), and picking the origin title pops back to it.
+ */
+private fun NavHostController.navigateToTvRelatedRequestDetail(mediaType: String, tmdbId: Int) {
+    val current = currentBackStackEntry
+    if (current?.destination?.route == TvRoute.RequestDetail.ROUTE &&
+        current.arguments?.getString(TvRoute.RequestDetail.ARG_MEDIA_TYPE) == mediaType &&
+        current.arguments?.getInt(TvRoute.RequestDetail.ARG_TMDB_ID) == tmdbId
+    ) {
+        return
+    }
+    if (current?.savedStateHandle?.get<Boolean>(OPENED_FROM_RELATED_RAIL_KEY) == true &&
+        current.destination.route == TvRoute.RequestDetail.ROUTE
+    ) {
+        val start = previousBackStackEntry?.takeIf { it.destination.route == TvRoute.RequestDetail.ROUTE }
+        if (start?.arguments?.getString(TvRoute.RequestDetail.ARG_MEDIA_TYPE) == mediaType &&
+            start.arguments?.getInt(TvRoute.RequestDetail.ARG_TMDB_ID) == tmdbId
+        ) {
+            popBackStack()
+            return
+        }
+        navigate(TvRoute.RequestDetail(mediaType, tmdbId).route) {
+            popUpTo(TvRoute.RequestDetail.ROUTE) { inclusive = true }
+        }
+    } else {
+        navigate(TvRoute.RequestDetail(mediaType, tmdbId).route) {
+            launchSingleTop = false
+        }
     }
     currentBackStackEntry?.takeIf { it !== current }?.savedStateHandle?.set(OPENED_FROM_RELATED_RAIL_KEY, true)
 }
@@ -1741,7 +1777,37 @@ fun TvAppNavigation(
                 onOpenItemDetail = { itemContentId ->
                     navController.navigateToTvItemDetail(itemContentId)
                 },
+                onOpenRequestDetail = { mediaType, tmdbId ->
+                    navController.navigate(TvRoute.RequestDetail(mediaType, tmdbId).route) {
+                        launchSingleTop = false
+                    }
+                },
                 onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(
+            route = TvRoute.RequestDetail.ROUTE,
+            arguments = listOf(
+                navArgument(TvRoute.RequestDetail.ARG_MEDIA_TYPE) { type = NavType.StringType },
+                navArgument(TvRoute.RequestDetail.ARG_TMDB_ID) { type = NavType.IntType },
+            ),
+        ) { backStack ->
+            val mediaType = backStack.arguments?.getString(TvRoute.RequestDetail.ARG_MEDIA_TYPE).orEmpty()
+            val tmdbId = backStack.arguments?.getInt(TvRoute.RequestDetail.ARG_TMDB_ID) ?: 0
+            TvRequestDetailScreen(
+                mediaType = mediaType,
+                tmdbId = tmdbId,
+                onBack = { navController.popBackStack() },
+                onOpenLibraryItem = { itemContentId ->
+                    navController.navigateToTvItemDetail(itemContentId)
+                },
+                onOpenRequestDetail = { nextMediaType, nextTmdbId ->
+                    navController.navigateToTvRelatedRequestDetail(nextMediaType, nextTmdbId)
+                },
+                onOpenPerson = { personId ->
+                    navController.navigate(TvRoute.PersonDetail(personId).route)
+                },
             )
         }
 

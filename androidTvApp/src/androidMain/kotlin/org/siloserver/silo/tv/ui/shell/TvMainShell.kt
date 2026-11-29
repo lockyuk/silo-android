@@ -37,6 +37,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.SwitchAccount
 import androidx.compose.material.icons.filled.Inbox
@@ -116,6 +120,8 @@ import org.siloserver.silo.common.diagnostics.DiagnosticsFocusLogger
 import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.common.ui.components.ProfileAvatarRef
 import org.siloserver.silo.tv.ui.screens.player.TvPlayerChrome
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.DarkBackground
 import org.siloserver.silo.common.network.ServerReachabilityMonitor
@@ -1130,10 +1136,20 @@ fun TvMainShell(
         }
     }
 
+    var isRailDrilled by remember { mutableStateOf(false) }
+    var railDrillOutRequest by remember { mutableIntStateOf(0) }
+
     fun handleShellBack(): Boolean {
         // Settings owns a two-stage Back model (detail pane -> selected rail
         // category -> Home), so its nested BackHandler must remain in charge.
         if (currentRoute == TvMainRoute.Settings.route) return false
+
+        // When the Claude pill menu is drilled into a section, Back drills out
+        // to the root rail first before leaving the menu.
+        if (isRailDrilled) {
+            railDrillOutRequest++
+            return true
+        }
 
         return when (focusState.onBack(
             onTabRoot = selectedRoot != null,
@@ -1205,20 +1221,22 @@ fun TvMainShell(
         barHandoffAttempted = focusState.barHandoffAttempted,
         onHome = selectedRoot == TvRootDestination.Home,
     )
-    val shellHandlesBack = currentRoute != TvMainRoute.Settings.route && when (pendingShellBackAction) {
-        TvShellBackAction.ClosePanel,
-        TvShellBackAction.ClosePanelPreview,
-        TvShellBackAction.CloseProfileMenu,
-        TvShellBackAction.MoveFocusToMenu -> true
-        TvShellBackAction.MenuBack -> selectedRoot != TvRootDestination.Home
-        TvShellBackAction.DelegateToNav ->
-            (
-                currentRoute == TvMainRoute.Search.route &&
-                    !searchInputHasFocus &&
-                    !searchBackToInputAttempted
-                ) ||
-                nestedNav.previousBackStackEntry != null
-    }
+    val shellHandlesBack = currentRoute != TvMainRoute.Settings.route && (
+        isRailDrilled || when (pendingShellBackAction) {
+            TvShellBackAction.ClosePanel,
+            TvShellBackAction.ClosePanelPreview,
+            TvShellBackAction.CloseProfileMenu,
+            TvShellBackAction.MoveFocusToMenu -> true
+            TvShellBackAction.MenuBack -> selectedRoot != TvRootDestination.Home
+            TvShellBackAction.DelegateToNav ->
+                (
+                    currentRoute == TvMainRoute.Search.route &&
+                        !searchInputHasFocus &&
+                        !searchBackToInputAttempted
+                    ) ||
+                    nestedNav.previousBackStackEntry != null
+        }
+        )
     // NavHost installs its own predictive-back callback before composing the
     // active destination. Put the shell callback inside each destination so
     // it registers after Navigation, but before screen-level dialogs and
@@ -1284,7 +1302,7 @@ fun TvMainShell(
                 // menuFocusRequest++. Intra-content row moves don't hit `exit`.
                 .focusProperties {
                     exit = { direction ->
-                        if (direction == FocusDirection.Up) {
+                        if (direction == FocusDirection.Up || direction == FocusDirection.Left) {
                             FocusRequester.Cancel
                         } else {
                             FocusRequester.Default
@@ -1293,7 +1311,23 @@ fun TvMainShell(
                 }
                 .focusGroup()
                 .onPreviewKeyEvent { ev ->
+                    val railHidden = currentRoute == TvMainRoute.Settings.route ||
+                        currentRoute == TvMainRoute.RequestDetail.ROUTE
                     when {
+                        !railHidden &&
+                            !(currentRoute == TvMainRoute.Search.route && searchInputHasFocus) &&
+                            ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft -> {
+                            val isRepeat = ev.nativeKeyEvent.repeatCount > 0
+                            val moved = focusManager.moveFocus(FocusDirection.Left)
+                            val escapedContent = moved && !contentHasFocus
+                            if (shouldRequestMenuAfterContentUp(moved && !escapedContent, isRepeat)) {
+                                focusState.requestMenuFocusIfAvailable(
+                                    selectedMenuFocusTarget,
+                                    allowNullTarget = currentRoute == TvMainRoute.Search.route,
+                                )
+                            }
+                            true
+                        }
                         ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp -> {
                             val isRepeat = ev.nativeKeyEvent.repeatCount > 0
                             val contentHandledUp = contentUpFallback?.invoke(isRepeat)
@@ -1305,19 +1339,7 @@ fun TvMainShell(
                                     )
                                 }
                             } else {
-                                // Try to move focus up inside content; if that
-                                // fails (we're already on the top row), hand
-                                // focus to the menu bar.
                                 val moved = focusManager.moveFocus(FocusDirection.Up)
-                                // `exit = Cancel` above only guards the level of
-                                // the search that owns the focused row; from a
-                                // control that sits directly in the screen (e.g.
-                                // the Calendar day shelf) the 2D search still
-                                // escapes into the bar and lands on whatever is
-                                // geometrically nearest — the Search icon from
-                                // the left edge. A move that left content is
-                                // therefore treated exactly like a failed move:
-                                // route to the selected tab.
                                 val escapedContent = moved && !contentHasFocus
                                 if (shouldRequestMenuAfterContentUp(moved && !escapedContent, isRepeat)) {
                                     focusState.requestMenuFocusIfAvailable(
@@ -1326,17 +1348,8 @@ fun TvMainShell(
                                     )
                                 }
                             }
-                            // Always consume: we performed the move (or routed
-                            // to the menu) ourselves in the preview phase.
-                            // Returning !moved let the default focus system run
-                            // a second moveFocus(Up), skipping a row.
                             true
                         }
-                        // Back/Escape is handled on the OUTER shell Box (below)
-                        // so it fires regardless of whether focus is on content
-                        // or on the top menu bar (a sibling of this content Box,
-                        // not a descendant — so a handler here never sees Back
-                        // while the menu is focused).
                         else -> false
                     }
                 },
@@ -1690,18 +1703,170 @@ fun TvMainShell(
             }
         }
 
-        // Menu overlay — content remains visible behind the transparent bar.
+        // In-rail sub-menu definitions for the Claude floating pill navigation.
+        val openAccount by serverRegistry.activeAccount.collectAsState()
+        val tokenManager: TokenManager = koinInject()
+        val isHandoffSession by produceState(false) { value = tokenManager.hasTemporaryScope() }
+        val profileRow = openAccount.profileMenuRow(isHandoffSession)
+
+        val buildLibrarySubItems: (TvLibraryTabType) -> List<TvRailSubItem> = { type ->
+            val ofType = libraries.filter { type.matches(it) }
+            val activeLib = activeLibrary(type) ?: ofType.firstOrNull()
+            if (activeLib == null) {
+                emptyList()
+            } else {
+                val activePill = pillSelections[type] ?: TvLibraryPill.Recommended
+                val onThisRoot = selectedRoot == TvRootDestination.LibraryType(type)
+                val pills = TvLibraryPill.set(type).filter { pill ->
+                    pill != TvLibraryPill.Collections || (librariesWithCollections?.contains(activeLib.id) ?: true)
+                }
+                buildList {
+                    pills.forEach { pill ->
+                        add(
+                            TvRailSubItem(
+                                id = "pill_${pill.name}",
+                                label = context.getString(pill.titleRes),
+                                icon = pill.icon,
+                                isActive = onThisRoot && activePill == pill,
+                                onClick = { commitScope(type, activeLib, pill) },
+                            ),
+                        )
+                    }
+                    if (ofType.size > 1) {
+                        ofType.forEachIndexed { libIdx, lib ->
+                            add(
+                                TvRailSubItem(
+                                    id = "lib_${lib.id}",
+                                    label = lib.name,
+                                    icon = Icons.Filled.Folder,
+                                    isActive = lib.id == activeLib.id,
+                                    showDividerAbove = libIdx == 0,
+                                    onClick = { commitScope(type, lib, TvLibraryPill.Recommended) },
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        val forYouSubItems = listOf(
+            TvRailSubItem(
+                id = "fy_recommended",
+                label = stringResource(CommonR.string.forYou_recommendations),
+                icon = Icons.Filled.AutoAwesome,
+                isActive = currentRoute == TvMainRoute.ForYou.route && forYouEntryRequest.selection == null,
+                onClick = { openForYou(null) },
+            ),
+            TvRailSubItem(
+                id = "fy_favorites",
+                label = stringResource(CommonR.string.menu_favorites),
+                icon = Icons.Filled.Favorite,
+                isActive = currentRoute == TvMainRoute.Favorites.route ||
+                    (currentRoute == TvMainRoute.ForYou.route && forYouEntryRequest.selection == SavedListSelection.Favorites),
+                onClick = { openForYou(SavedListSelection.Favorites) },
+            ),
+            TvRailSubItem(
+                id = "fy_watchlist",
+                label = stringResource(CommonR.string.menu_watchlist),
+                icon = Icons.Filled.Bookmark,
+                isActive = currentRoute == TvMainRoute.Watchlist.route ||
+                    (currentRoute == TvMainRoute.ForYou.route && forYouEntryRequest.selection == SavedListSelection.Watchlist),
+                onClick = { openForYou(SavedListSelection.Watchlist) },
+            ),
+        )
+
+        val profileSubItems = buildList {
+            add(
+                TvRailSubItem(
+                    id = "prof_history",
+                    label = stringResource(CommonR.string.menu_history),
+                    icon = Icons.Filled.History,
+                    isActive = currentRoute == TvMainRoute.History.route,
+                    onClick = closeMenuAnd {
+                        navigateToSecondary(TvMainRoute.History.route)
+                        moveFocusToContent(TvMainRoute.History.route)
+                    },
+                ),
+            )
+            if (requestsEnabled) {
+                add(
+                    TvRailSubItem(
+                        id = "prof_requests",
+                        label = stringResource(CommonR.string.menu_requests),
+                        icon = Icons.Filled.Inbox,
+                        isActive = currentRoute == TvMainRoute.Requests.route,
+                        onClick = openRequests,
+                    ),
+                )
+            }
+            if (watchPartyEnabled) {
+                add(
+                    TvRailSubItem(
+                        id = "prof_watch_party",
+                        label = stringResource(CommonR.string.menu_profileMenu_watchParty),
+                        icon = Icons.Filled.People,
+                        onClick = closeMenuAnd(onOpenWatchParty),
+                    ),
+                )
+            }
+            add(
+                TvRailSubItem(
+                    id = "prof_settings",
+                    label = stringResource(CommonR.string.menu_settings),
+                    icon = Icons.Filled.Settings,
+                    showDividerAbove = true,
+                    onClick = { navigateToRoute(TvMainRoute.Settings.route) },
+                ),
+            )
+            when (profileRow) {
+                ProfileMenuRow.SwitchProfile -> add(
+                    TvRailSubItem(
+                        id = "prof_switch",
+                        label = stringResource(CommonR.string.menu_switchProfile),
+                        icon = Icons.Filled.People,
+                        onClick = closeMenuAnd(onSwitchProfile),
+                    ),
+                )
+                ProfileMenuRow.AddProfile -> add(
+                    TvRailSubItem(
+                        id = "prof_add",
+                        label = stringResource(CommonR.string.menu_addProfile),
+                        icon = Icons.Filled.PersonAdd,
+                        onClick = {
+                            focusState.dismissProfileMenu()
+                            onAddProfile()
+                        },
+                    ),
+                )
+                ProfileMenuRow.None -> Unit
+            }
+            add(
+                TvRailSubItem(
+                    id = "prof_change_account",
+                    label = stringResource(CommonR.string.menu_changeAccount),
+                    icon = Icons.Filled.SwitchAccount,
+                    onClick = closeMenuAnd(onChangeAccount),
+                ),
+            )
+            add(
+                TvRailSubItem(
+                    id = "prof_sign_out",
+                    label = stringResource(CommonR.string.menu_signOut),
+                    icon = Icons.AutoMirrored.Filled.Logout,
+                    isDestructive = true,
+                    onClick = closeMenuAnd { showSignOutDialog = true },
+                ),
+            )
+        }
+
+        // Menu overlay — Claude floating pill with in-rail drill-in sub-menus.
         TvTopMenuBar(
             selectedRoot = selectedRoot,
             destinations = visibleRoots,
             accountState = accountSnapshot,
             onSelectRoot = onSelectRoot,
             onSelectTab = { type ->
-                // Enter/Select on a library-type tab jumps straight to that
-                // type's Recommended content. Prefer a full scope commit (so it
-                // lands on Recommended and closes any open preview panel); fall
-                // back to a plain route nav if the active library hasn't
-                // resolved yet.
                 val activeLib = activeLibrary(type)
                 if (activeLib != null) {
                     commitScope(type, activeLib, TvLibraryPill.Recommended)
@@ -1711,20 +1876,12 @@ fun TvMainShell(
             },
             onSearchClick = onSearchPressed,
             onProfileClick = focusState::enterProfileMenu,
-            onProfileDwell = focusState::previewProfileMenu,
-            onProfileBlur = focusState::closeProfilePreview,
+            onProfileDwell = {},
+            onProfileBlur = {},
             onEnterProfileMenu = focusState::enterProfileMenu,
             onMoveDown = { moveFocusToContent(currentRoute) },
             isMenuFocused = focusState.isMenuFocused,
-            // setMenuFocused(true) also clears any stale "entered" flag: focus on
-            // a bar button means we're NOT inside a panel, so a geometric d-pad-Up
-            // escape out of an entered panel can't leave it stuck (which would
-            // freeze dwell preview-switching under the previously-entered tab).
             onMenuFocusChange = focusState::updateMenuFocused,
-            // Settings is a full-screen surface (tvOS parity): the bar is
-            // hidden AND unfocusable there, so Up at the top of the settings
-            // rail simply holds instead of focusing an invisible menu. Back
-            // still pops the route via DelegateToNav.
             isFocusSuppressed = focusState.isMenuFocusSuppressed ||
                 calendarFocusHandoffPending ||
                 requestsFocusHandoffPending ||
@@ -1733,26 +1890,29 @@ fun TvMainShell(
             focusRequest = focusState.menuFocusRequest,
             focusRequestTarget = focusState.menuFocusTarget,
             focusRequestSuppressesDwell = focusState.menuFocusSuppressesDwell,
-            // Lets Back move focus to the anchor tab while the cascade is still
-            // composed — removing it afterwards then has no focus to recover.
             onInstallAnchorFocus = { hook -> focusState.focusBarAnchorNow = hook },
             profileFocusRequest = focusState.profileFocusRequest,
             isSearchActive = currentRoute == TvMainRoute.Search.route,
-            // Request detail is a full detail page like a library title's,
-            // which has no bar either (tvOS pushes it over the tab).
             visibility = if (currentRoute == TvMainRoute.Settings.route || currentRoute == TvMainRoute.RequestDetail.ROUTE) {
                 0f
             } else {
                 menuVisibility.value
             },
-            openPanel = focusState.openPanel,
-            onDwell = focusState::previewPanel,
-            onEnterPanel = focusState::enterPanel,
+            openPanel = null,
+            onDwell = {},
+            onEnterPanel = {},
             onTabAnchor = { panel, coords -> tabAnchors[panel] = coords },
+            librarySubItems = buildLibrarySubItems,
+            forYouSubItems = forYouSubItems,
+            profileSubItems = profileSubItems,
+            isProfileSectionActive = currentRoute == TvMainRoute.History.route ||
+                currentRoute == TvMainRoute.Requests.route ||
+                currentRoute == TvMainRoute.Settings.route,
+            onDrillStateChanged = { isRailDrilled = it },
+            drillOutRequest = railDrillOutRequest,
             modifier = Modifier
-                .fillMaxWidth()
                 .align(Alignment.TopStart)
-                .zIndex(1f),
+                .zIndex(2f),
         )
 
         if (reachabilityState.status == ServerReachabilityStatus.Unreachable) {
@@ -1762,153 +1922,6 @@ fun TvMainShell(
                     .align(Alignment.TopCenter)
                     .padding(top = 92.dp)
                     .zIndex(1.5f),
-            )
-        }
-
-        // Persistent cascade overlays (tvOS `persistentPanels`): one Box per
-        // visible library-type tab, ALWAYS in the tree. Inactive panels are
-        // alpha-0 and focus-blocked; the active one fades in and accepts focus.
-        // Positioned under their tab anchor, clamped to the safe-area X.
-        val density = LocalDensity.current
-        // The panel wraps its content (library column, plus the sections flyout
-        // once revealed) up to this cap, and is left-anchored under its tab — so
-        // a collapsed panel is just the library list and it grows rightward when
-        // the flyout opens, instead of a fixed slab with dead space.
-        val maxPanelWidthDp = TvCascadeSelectorMaxPanelWidth
-        visibleRoots.forEach { dest ->
-            if (dest is TvRootDestination.ForYou) {
-                val panel = TvTopMenuPanel.Root(dest)
-                val active = focusState.openPanel == panel
-                val anchor = tabAnchors[panel]
-                val panelAlpha by animateFloatAsState(
-                    targetValue = if (active) 1f else 0f,
-                    animationSpec = tween(durationMillis = if (active) 90 else 70),
-                    label = "tvTopMenuForYouPanelAlpha",
-                )
-                Box(
-                    modifier = Modifier
-                        .absoluteOffset {
-                            cascadePanelOffset(
-                                anchor = anchor,
-                                level1WidthPx = with(density) { CascadeLibraryColumnWidth.toPx() },
-                                totalPanelWidthPx = with(density) { CascadeLibraryColumnWidth.toPx() },
-                                safeAreaXPx = with(density) { TvSkyline.safeAreaX.toPx() },
-                                panelTopPx = with(density) { TvSkyline.dropdownTopInset.toPx() },
-                            )
-                        }
-                        .alpha(panelAlpha)
-                        .focusProperties { canFocus = active }
-                        .zIndex(2f),
-                ) {
-                    TvForYouSelector(
-                        entersPanel = active && focusState.panelEntersFocus,
-                        focusEntryToken = focusState.panelFocusEntryToken,
-                        onWatchlist = {
-                            openForYou(SavedListSelection.Watchlist)
-                        },
-                        onFavorites = {
-                            openForYou(SavedListSelection.Favorites)
-                        },
-                        onRecommendations = {
-                            openForYou(null)
-                        },
-                    )
-                }
-            }
-            if (dest is TvRootDestination.LibraryType) {
-                val panel = TvTopMenuPanel.Root(dest)
-                val active = focusState.openPanel == panel
-                val anchor = tabAnchors[panel]
-                val panelAlpha by animateFloatAsState(
-                    targetValue = if (active) 1f else 0f,
-                    animationSpec = tween(durationMillis = if (active) 90 else 70),
-                    label = "tvTopMenuCascadePanelAlpha",
-                )
-                Box(
-                    modifier = Modifier
-                        .absoluteOffset {
-                            cascadePanelOffset(
-                                anchor = anchor,
-                                level1WidthPx = with(density) { CascadeLibraryColumnWidth.toPx() },
-                                totalPanelWidthPx = with(density) { TvCascadeSelectorMaxPanelWidth.toPx() },
-                                safeAreaXPx = with(density) { TvSkyline.safeAreaX.toPx() },
-                                panelTopPx = with(density) { TvSkyline.dropdownTopInset.toPx() },
-                            )
-                        }
-                        .widthIn(max = maxPanelWidthDp)
-                        .alpha(panelAlpha)
-                        .focusProperties { canFocus = active }
-                        .zIndex(2f),
-                ) {
-                    TvCascadeSelector(
-                        type = dest.type,
-                        libraries = libraries.filter { dest.type.matches(it) },
-                        currentScopeId = activeLibrary(dest.type)?.id,
-                        libraryHasCollections = { id ->
-                            librariesWithCollections?.contains(id) ?: true
-                        },
-                        selectedPill = pillSelections[dest.type] ?: TvLibraryPill.Recommended,
-                        entersPanel = active && focusState.panelEntersFocus,
-                        focusEntryToken = focusState.panelFocusEntryToken,
-                        onCommitLibrary = { lib -> commitScope(dest.type, lib, TvLibraryPill.Recommended) },
-                        onCommitSection = { lib, pill -> commitScope(dest.type, lib, pill) },
-                        // Where focus actually is, which is what Back routing
-                        // needs — the entry flag only records intent.
-                        onPanelFocusChanged = { focusState.onPanelFocusChanged(it) },
-                        modifier = Modifier,
-                    )
-                }
-            }
-        }
-
-        if (focusState.profileMenuOpen) {
-            // The profile row follows the open account's cached list and
-            // limit, which the picker's loads and the launch and return
-            // refreshes keep current.
-            val openAccount by serverRegistry.activeAccount.collectAsState()
-            val tokenManager: TokenManager = koinInject()
-            // A remote-playback handoff session can neither switch nor add.
-            val isHandoffSession by produceState(false) { value = tokenManager.hasTemporaryScope() }
-            TvProfileDropdown(
-                accountState = accountSnapshot,
-                entersMenu = focusState.profileMenuEntered,
-                focusEntryToken = focusState.profileMenuFocusEntryToken,
-                profileRow = openAccount.profileMenuRow(isHandoffSession),
-                onSwitchProfile = closeMenuAnd(onSwitchProfile),
-                // Closed as Back closes it, with focus back on the avatar:
-                // the primary profile's PIN prompt may be cancelled, which
-                // leaves the viewer on this screen.
-                onAddProfile = {
-                    focusState.dismissProfileMenu()
-                    onAddProfile()
-                },
-                onChangeAccount = closeMenuAnd(onChangeAccount),
-                onHistory = closeMenuAnd {
-                    navigateToSecondary(TvMainRoute.History.route)
-                    moveFocusToContent(TvMainRoute.History.route)
-                },
-                showRequests = requestsEnabled,
-                onRequests = openRequests,
-                showWatchParty = watchPartyEnabled,
-                onWatchParty = closeMenuAnd(onOpenWatchParty),
-                onSettings = {
-                    // Keep focus on the dropdown row through the route fade.
-                    // TvSettingsScreen closes the menu only after its General
-                    // rail requester is composed and ready, avoiding a flash of
-                    // the Home row restored by the shared content container.
-                    navigateToRoute(TvMainRoute.Settings.route)
-                },
-                onSignOut = closeMenuAnd { showSignOutDialog = true },
-                onDismiss = { focusState.dismissProfileMenu() },
-                modifier = Modifier
-                    // The profile avatar now leads the *trailing* cluster, so the
-                    // dropdown anchors at the bar's end edge, under the avatar.
-                    .align(Alignment.TopEnd)
-                    .padding(
-                        top = TvTopMenuLayout.profileMenuTopInset,
-                        end = TvTopMenuLayout.trailingInset,
-                    )
-                    .zIndex(2f),
             )
         }
     }
@@ -2103,14 +2116,13 @@ private fun cascadePanelOffset(
     if (anchor == null || !anchor.isAttached) {
         return IntOffset(-100_000, 0)
     }
-    val rootWidthPx = anchor.findRootCoordinates().size.width.toFloat()
-    // Center the level-1 library column under the tab, then clamp the entire
-    // two-level cascade so the flyout stays inside the safe area.
-    val anchorCenterX = anchor.positionInRoot().x + anchor.size.width / 2f
-    val centeredX = anchorCenterX - level1WidthPx / 2f
-    val maxX = (rootWidthPx - safeAreaXPx - totalPanelWidthPx).coerceAtLeast(safeAreaXPx)
-    val clampedX = centeredX.coerceIn(safeAreaXPx, maxX)
-    return IntOffset(clampedX.roundToInt(), panelTopPx.roundToInt())
+    val rootSize = anchor.findRootCoordinates().size
+    val anchorPos = anchor.positionInRoot()
+    val panelX = (anchorPos.x + anchor.size.width + 16f)
+        .coerceIn(safeAreaXPx, (rootSize.width - totalPanelWidthPx - 16f).coerceAtLeast(safeAreaXPx))
+    val maxY = (rootSize.height - 260f).coerceAtLeast(24f)
+    val panelY = (anchorPos.y - 12f).coerceIn(24f, maxY)
+    return IntOffset(panelX.roundToInt(), panelY.roundToInt())
 }
 
 /**
@@ -2176,8 +2188,8 @@ private fun TvProfileDropdown(
             // arrows can't leak into the bar/content behind it; only Back closes.
             .focusProperties { exit = { FocusRequester.Cancel } }
             .onPreviewKeyEvent { ev ->
-                if (ev.type == KeyEventType.KeyUp &&
-                    (ev.key == Key.Back || ev.key == Key.Escape)
+                if ((ev.type == KeyEventType.KeyUp && (ev.key == Key.Back || ev.key == Key.Escape)) ||
+                    (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft)
                 ) {
                     onDismiss()
                     true
@@ -2380,7 +2392,7 @@ private fun ProfileDropdownRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val contentColor = when {
-        isFocused -> DarkBackground
+        isFocused -> FocusedContent
         destructive -> TvPlayerChrome.StopText
         else -> SiloOnSurface.copy(alpha = 0.9f)
     }
@@ -2398,10 +2410,10 @@ private fun ProfileDropdownRow(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
             contentColor = SiloOnSurface,
-            focusedContainerColor = SiloOnSurface,
-            focusedContentColor = DarkBackground,
-            pressedContainerColor = SiloOnSurface,
-            pressedContentColor = DarkBackground,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = rowShape),

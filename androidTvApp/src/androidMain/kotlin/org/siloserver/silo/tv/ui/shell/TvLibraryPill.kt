@@ -61,17 +61,22 @@ enum class TvLibraryPill {
 
     companion object {
         /**
-         * Sections offered for [type]. Movies/Series mirror tvOS's compact
-         * Recommended / Browse / Collections set; audiobooks expose only
+         * Sections offered for [type]. Movies mirror tvOS's compact
+         * Recommended / Browse / Collections set (Series drop Collections:
+         * collections are movie-only); audiobooks expose only
          * audiobook-safe destinations. Music is intentionally conservative
          * until the server exposes native album/artist/playlist grouping.
          */
         fun set(type: TvLibraryTabType): List<TvLibraryPill> = when (type) {
-            TvLibraryTabType.Movies,
-            TvLibraryTabType.Series -> listOf(
+            TvLibraryTabType.Movies -> listOf(
                 Recommended,
                 Browse,
                 Collections,
+            )
+            // Collections are movie-only.
+            TvLibraryTabType.Series -> listOf(
+                Recommended,
+                Browse,
             )
             TvLibraryTabType.Audiobooks -> listOf(
                 Recommended,

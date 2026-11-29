@@ -99,8 +99,15 @@ import org.siloserver.silo.tv.ui.components.tvOutlinedTextFieldColors
 import org.siloserver.silo.tv.ui.screens.requests.TvRequestCard
 import org.siloserver.silo.tv.ui.screens.requests.filterTvRequestResults
 import org.siloserver.silo.tv.ui.shell.TvTopMenuLayout
+import org.siloserver.silo.tv.ui.theme.DarkSurface
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
 import org.siloserver.silo.tv.ui.theme.ElevatedSurface
+import org.siloserver.silo.tv.ui.theme.GlassBorderTop
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.Spacing
+import org.siloserver.silo.tv.ui.theme.TvSkyline
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import org.siloserver.silo.viewmodel.RequestSearchViewModel
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
@@ -658,8 +665,8 @@ fun TvSearchScreen(
             gridState = searchGridState,
             minCellWidth = 132.dp,
             contentPadding = PaddingValues(
-                start = Spacing.safeArea,
-                top = Spacing.sm,
+                start = TvSkyline.safeAreaX,
+                top = 0.dp,
                 bottom = Spacing.xxxl,
                 end = 24.dp,
             ),
@@ -929,11 +936,11 @@ private fun TvRequestSearchSection(
                     // home rails span the full width — the first card then has
                     // room to grow without being cut off.
                     modifier = Modifier
-                        .bleedStart(Spacing.safeArea)
+                        .bleedStart(TvSkyline.safeAreaX)
                         .focusGroup(),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                     contentPadding = PaddingValues(
-                        start = Spacing.safeArea,
+                        start = TvSkyline.safeAreaX,
                         end = Spacing.safeArea,
                         top = 12.dp,
                         bottom = 12.dp,
@@ -1066,11 +1073,14 @@ private fun SearchStage(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                top = TvTopMenuLayout.contentTopInset - 12.dp,
+                top = TvTopMenuLayout.contentTopInset,
                 bottom = Spacing.sm,
             ),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
+        org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(
+            text = "SEARCH  ·  LIVE SILO CATALOG & PEOPLE",
+        )
         // The mic sits right of the field, not left, so the field keeps its
         // place on the page gutter in line with the chips and cards. It is
         // needed because not every TV keyboard has a mic key, and the remote's
@@ -1188,10 +1198,10 @@ private fun SearchStage(
                     }
                     .focusProperties { down = firstFilterChipFocusRequester },
                 colors = tvOutlinedTextFieldColors(
-                    focusedContainerColor = ElevatedSurface,
-                    unfocusedContainerColor = Color.White.copy(alpha = 0.055f),
-                    focusedBorderColor = Color.White.copy(alpha = 0.94f),
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                    focusedContainerColor = DarkSurfaceElevated.copy(alpha = 0.94f),
+                    unfocusedContainerColor = DarkSurface.copy(alpha = 0.80f),
+                    focusedBorderColor = SiloPeach,
+                    unfocusedBorderColor = GlassBorderTop,
                 ),
             )
             // Hidden outright when nothing can service it: a mic that does

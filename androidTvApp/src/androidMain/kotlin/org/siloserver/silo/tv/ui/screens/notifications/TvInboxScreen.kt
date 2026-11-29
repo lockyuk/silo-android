@@ -1,16 +1,20 @@
 package org.siloserver.silo.tv.ui.screens.notifications
 
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
-import org.siloserver.silo.common.R as CommonR
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,50 +42,70 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import org.siloserver.silo.tv.ui.focus.TvContentInitialFocusMaxAttempts
-import org.siloserver.silo.tv.ui.focus.TvFrameRelocationMaxAttempts
-import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.Glow
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import org.siloserver.silo.common.ui.components.ThumbhashImage
-import org.siloserver.silo.repository.NotificationsRepository
-import org.siloserver.silo.tv.ui.components.TvLoadingScreen
-import org.siloserver.silo.tv.ui.shell.TvTopMenuLayout
-import org.siloserver.silo.tv.ui.theme.SiloBlue
-import org.siloserver.silo.tv.ui.theme.ElevatedSurface
-import org.siloserver.silo.tv.ui.theme.Spacing
-import org.siloserver.silo.tv.ui.theme.sectionEyebrow
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-import java.time.Instant
+import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.i18n.text
+import org.siloserver.silo.common.ui.components.ThumbhashImage
+import org.siloserver.silo.repository.NotificationsRepository
+import org.siloserver.silo.tv.ui.components.TvHeroActionPill
+import org.siloserver.silo.tv.ui.components.TvLoadingScreen
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset
+import org.siloserver.silo.tv.ui.components.TvPillVariant
+import org.siloserver.silo.tv.ui.focus.TvContentInitialFocusMaxAttempts
+import org.siloserver.silo.tv.ui.focus.TvFrameRelocationMaxAttempts
+import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.Spacing
+import org.siloserver.silo.tv.ui.theme.TvSkyline
+import java.time.Instant
+import java.util.Locale
+
+private val InboxBg = Color(0xFF080B10)
+private val InboxGlassPanel = Color(0xE00E141D)
+private val InboxGlassBorder = Color.White.copy(alpha = 0.12f)
+private val InboxMutedMono = Color(0xFF9AA7BB)
+private val InboxDimMono = Color(0xFF8D99AB)
+private val InboxActiveInk = Color(0xFF0A0E14)
+
+private enum class InboxFilterTab(val label: String) {
+    All("All"),
+    Unread("Unread"),
+}
 
 /**
- * TV notifications inbox: a focusable, D-pad-traversable newest-first list of
- * delivery rows. Episode notifications render as rich poster cards; every other
- * (and unrecognized) type renders a posterless fallback card. The first row is a
- * focusable "Mark all read" card shown whenever there are unread notifications.
- *
- * OK on a notification optimistically marks it read (the repository owns the
- * optimistic-with-revert) and deep-links via [onOpenItemDetail]
- * (series → episode → library id). Scrolling near the end pages in the next
- * cursor.
- *
- * Failed reads retain cached rows and expose an explicit retry.
+ * TV Notifications Inbox — split Master-Detail smoked-glass Activity Center
+ * matching the HTML mockup (`index.html`):
+ * - Canonical breadcrumb (`NOTIFICATIONS · ACTIVITY CENTER`) + `Inbox` title
+ * - Segmented filter pills (`All`, `Unread`) + `Mark all read` pill
+ * - Left smoked-glass feed (focused rows invert to warm peach + dark ink)
+ * - Right smoked-glass live preview card with poster artwork + `Open` / `Mark Read` actions
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -97,6 +123,7 @@ fun TvInboxScreen(
 
     var isRefreshing by remember { mutableStateOf(false) }
     var isLoadingMore by remember { mutableStateOf(false) }
+    var activeFilter by remember { mutableStateOf(InboxFilterTab.All) }
 
     LaunchedEffect(Unit) {
         isRefreshing = true
@@ -118,8 +145,6 @@ fun TvInboxScreen(
         val cursor = nextCursor
         if (shouldLoadMore && cursor != null && !isLoadingMore) {
             isLoadingMore = true
-            // try/finally so a key change that cancels this coroutine mid-load
-            // can't strand isLoadingMore=true and permanently wedge pagination.
             try {
                 repository.loadMore(cursor)
             } finally {
@@ -129,28 +154,28 @@ fun TvInboxScreen(
     }
 
     val now = remember(rows) { Instant.now() }
-    val cards = remember(rows, now) { rows.map { tvInboxCardModel(it, now) } }
+    val allCards = remember(rows, now) { rows.map { tvInboxCardModel(it, now) } }
+    val cards = remember(allCards, activeFilter) {
+        when (activeFilter) {
+            InboxFilterTab.All -> allCards
+            InboxFilterTab.Unread -> allCards.filter { it.isUnread }
+        }
+    }
     val hasUnread = unreadCount > 0
 
-    // Focus the first actionable row once data is present. The Mark-all card is
-    // the first focusable when unread; otherwise the first notification card —
-    // both wear [firstRowFocusRequester], so re-requesting it after the Mark-all
-    // card disappears lands focus on the first notification row.
+    var selectedCardId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(cards) {
+        if (selectedCardId == null || cards.none { it.id == selectedCardId }) {
+            selectedCardId = cards.firstOrNull()?.id
+        }
+    }
+    val selectedCard = cards.firstOrNull { it.id == selectedCardId } ?: cards.firstOrNull()
+
     val firstRowFocusRequester = remember { FocusRequester() }
     var initialFocusRequested by remember { mutableStateOf(false) }
-    // Set by the Mark-all card's onClick: clicking it removes the focused card
-    // from composition and drops focus, so we refocus the first notification row
-    // once the unread state clears. An explicit flag — rather than inferring a
-    // hasUnread true→false transition — so an incoming notification being read
-    // elsewhere can't yank focus mid-browse.
     var pendingMarkAllRefocus by remember { mutableStateOf(false) }
     var firstRowHasFocus by remember { mutableStateOf(false) }
 
-    // Both claims are observed rather than fire-and-forget. The first is
-    // acquisition — the inbox has just populated and nothing is focused yet, so
-    // dropping it leaves a dead D-pad on a full screen of notifications. The
-    // second is a relocation after Mark-all removed the focused card from
-    // composition, where focus is already gone and a short budget is right.
     LaunchedEffect(cards.isNotEmpty(), hasUnread) {
         if (cards.isNotEmpty() && !initialFocusRequested) {
             initialFocusRequested = true
@@ -172,61 +197,89 @@ fun TvInboxScreen(
         }
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            // Success is "focus is inside the inbox", not "the first row
-            // specifically" — a claim that lands anywhere in the list leaves a
-            // working D-pad, which is what the retry is protecting.
-            .onFocusChanged { firstRowHasFocus = it.hasFocus }
-            .background(MaterialTheme.colorScheme.background),
+            .background(InboxBg)
+            .onFocusChanged { firstRowHasFocus = it.hasFocus },
     ) {
-        Column(
-            modifier = Modifier.padding(
-                start = Spacing.safeArea,
-                end = Spacing.safeArea,
-                top = TvTopMenuLayout.contentTopInset,
-                bottom = Spacing.lg,
-            ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            Text(
-                text = stringResource(CommonR.string.notifications_inbox_eyebrow),
-                style = sectionEyebrow,
-                color = SiloBlue.copy(alpha = 0.92f),
-            )
-            Text(
-                text = stringResource(CommonR.string.notifications_inbox_tvTitle),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
-
-        if (error != null) {
-            Card(onClick = { scope.launch { repository.refresh() } }) {
-                Text(stringResource(CommonR.string.notifications_inbox_errorRetry, error?.text?.text().orEmpty()), modifier = Modifier.padding(16.dp))
-            }
-        }
-        when {
-            isRefreshing && cards.isEmpty() -> TvLoadingScreen()
-            cards.isEmpty() && error == null -> InboxEmptyState()
-            cards.isEmpty() -> Unit
-            else -> LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .focusGroup(),
-                contentPadding = PaddingValues(
-                    start = Spacing.safeArea,
-                    end = Spacing.safeArea,
-                    bottom = 56.dp,
+        // Subtle ambient glow behind preview panel
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            SiloPeach.copy(alpha = 0.14f),
+                            Color.Transparent,
+                        ),
+                        radius = 700f,
+                    ),
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    start = TvSkyline.safeAreaX,
+                    end = Spacing.safeArea,
+                    top = TvPageBreadcrumbTopInset,
+                    bottom = 24.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TvPageBreadcrumb(text = "NOTIFICATIONS  ·  ACTIVITY CENTER")
+
+            // Header bar: Inbox title + segmented filter track + Mark all read pill
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                if (hasUnread) {
-                    item(key = "mark-all-read") {
-                        MarkAllReadCard(
-                            focusRequester = firstRowFocusRequester,
+                Text(
+                    text = stringResource(CommonR.string.notifications_inbox_tvTitle),
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 26.sp,
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.focusGroup(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        InboxFilterTab.entries.forEach { tab ->
+                            val isSelected = activeFilter == tab
+                            val label = if (tab == InboxFilterTab.Unread && unreadCount > 0) {
+                                "${tab.label} ($unreadCount)"
+                            } else {
+                                tab.label
+                            }
+                            InboxFilterPill(
+                                label = label,
+                                selected = isSelected,
+                                onClick = { activeFilter = tab },
+                            )
+                        }
+                    }
+
+                    if (hasUnread) {
+                        TvHeroActionPill(
+                            label = stringResource(CommonR.string.notifications_inbox_markAllRead),
+                            icon = Icons.Rounded.DoneAll,
+                            variant = TvPillVariant.Hollow,
+                            heightOverride = 32.dp,
+                            horizontalPaddingOverride = 12.dp,
+                            iconSizeOverride = 15.dp,
+                            iconLabelSpacingOverride = 5.dp,
                             onClick = {
                                 pendingMarkAllRefocus = true
                                 scope.launch { repository.markAllRead() }
@@ -234,146 +287,363 @@ fun TvInboxScreen(
                         )
                     }
                 }
-                itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
-                    TvInboxRow(
-                        card = card,
-                        focusRequester = firstRowFocusRequester.takeIf { !hasUnread && index == 0 },
-                        onClick = {
-                            scope.launch { repository.markRead(card.id) }
-                            card.targetContentId?.let(onOpenItemDetail)
-                        },
+            }
+
+            if (error != null) {
+                Card(onClick = { scope.launch { repository.refresh() } }) {
+                    Text(
+                        stringResource(CommonR.string.notifications_inbox_errorRetry, error?.text?.text().orEmpty()),
+                        modifier = Modifier.padding(14.dp),
                     )
+                }
+            }
+
+            when {
+                isRefreshing && allCards.isEmpty() -> TvLoadingScreen()
+                cards.isEmpty() && error == null -> InboxEmptyState()
+                cards.isEmpty() -> Unit
+                else -> {
+                    val panelShape = RoundedCornerShape(22.dp)
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        // Left smoked-glass notification feed
+                        Box(
+                            modifier = Modifier
+                                .weight(1.05f)
+                                .fillMaxHeight()
+                                .clip(panelShape)
+                                .background(InboxGlassPanel)
+                                .border(1.dp, InboxGlassBorder, panelShape),
+                        ) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .focusGroup(),
+                                contentPadding = PaddingValues(vertical = 8.dp),
+                            ) {
+                                itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
+                                    TvInboxFeedRow(
+                                        card = card,
+                                        isSelected = card.id == selectedCard?.id,
+                                        focusRequester = firstRowFocusRequester.takeIf { index == 0 },
+                                        onFocused = { selectedCardId = card.id },
+                                        onClick = {
+                                            scope.launch { repository.markRead(card.id) }
+                                            card.targetContentId?.let(onOpenItemDetail)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        // Right smoked-glass live preview card
+                        selectedCard?.let { preview ->
+                            TvInboxPreviewPane(
+                                card = preview,
+                                onOpen = {
+                                    scope.launch { repository.markRead(preview.id) }
+                                    preview.targetContentId?.let(onOpenItemDetail)
+                                },
+                                onMarkRead = {
+                                    scope.launch { repository.markRead(preview.id) }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-private val cardShape = RoundedCornerShape(14.dp)
-
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun MarkAllReadCard(
-    focusRequester: FocusRequester,
+private fun InboxFilterPill(
+    label: String,
+    selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Card(
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(999.dp)
+    val bg by animateColorAsState(
+        targetValue = when {
+            selected -> SiloPeach
+            isFocused -> Color.White.copy(alpha = 0.16f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(140),
+        label = "inboxFilterBg",
+    )
+    val fg = when {
+        selected -> InboxActiveInk
+        isFocused -> Color.White
+        else -> Color(0xFFC9D3E3)
+    }
+    Surface(
         onClick = onClick,
-        shape = CardDefaults.shape(shape = cardShape),
-        scale = CardDefaults.scale(focusedScale = 1.02f),
-        border = CardDefaults.border(
-            focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = cardShape),
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = bg,
+            contentColor = fg,
+            focusedContainerColor = if (selected) SiloPeach else Color.White.copy(alpha = 0.18f),
+            focusedContentColor = if (selected) InboxActiveInk else Color.White,
         ),
-        glow = CardDefaults.glow(
-            focusedGlow = Glow(elevationColor = Color.White.copy(alpha = 0.25f), elevation = 16.dp),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = shape),
+            focusedBorder = Border(border = BorderStroke(1.5.dp, Color.White), shape = shape),
         ),
-        colors = CardDefaults.colors(containerColor = ElevatedSurface),
-        modifier = Modifier
-            .fillMaxWidth()
-            .focusRequester(focusRequester),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(
-                text = stringResource(CommonR.string.notifications_inbox_markAllRead),
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = fg,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+        )
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun TvInboxRow(
+private fun TvInboxFeedRow(
     card: TvInboxCardModel,
+    isSelected: Boolean,
     focusRequester: FocusRequester?,
+    onFocused: () -> Unit,
     onClick: () -> Unit,
 ) {
     val resources = LocalResources.current
     val title = card.title.resolve(resources)
     val subtitle = card.subtitle?.resolve(resources)
     val relativeTime = card.relativeTime?.resolve(resources).orEmpty()
-    Card(
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    LaunchedEffect(isFocused) { if (isFocused) onFocused() }
+
+    val fg = if (isFocused) InboxActiveInk else Color.White
+    val subFg = if (isFocused) InboxActiveInk.copy(alpha = 0.72f) else InboxDimMono
+    val dotColor = when {
+        isFocused -> InboxActiveInk
+        card.isUnread -> SiloPeach
+        else -> Color.White.copy(alpha = 0.20f)
+    }
+
+    Surface(
         onClick = onClick,
-        shape = CardDefaults.shape(shape = cardShape),
-        scale = CardDefaults.scale(focusedScale = 1.02f),
-        border = CardDefaults.border(
-            focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = cardShape),
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(RectangleShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (isSelected) SiloPeach.copy(alpha = 0.18f) else Color.Transparent,
+            contentColor = Color.White,
+            focusedContainerColor = SiloPeach,
+            focusedContentColor = InboxActiveInk,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = InboxActiveInk,
         ),
-        glow = CardDefaults.glow(
-            focusedGlow = Glow(elevationColor = Color.White.copy(alpha = 0.25f), elevation = 16.dp),
-        ),
-        colors = CardDefaults.colors(
-            containerColor = ElevatedSurface.copy(alpha = if (card.isUnread) 0.92f else 0.6f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = RectangleShape),
+            focusedBorder = Border(border = BorderStroke(0.dp, Color.Transparent), shape = RectangleShape),
         ),
         modifier = Modifier
             .fillMaxWidth()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (card.isRich) {
-                ThumbhashImage(
-                    url = card.posterUrl,
-                    thumbhash = card.posterThumbhash,
-                    contentDescription = title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .width(56.dp)
-                        .height(84.dp)
-                        .clip(RoundedCornerShape(8.dp)),
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    fontWeight = if (card.isUnread) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(dotColor),
                 )
-                subtitle?.takeIf { it.isNotBlank() }?.let { subtitle ->
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.72f),
-                        maxLines = 2,
+                        text = title,
+                        color = fg,
+                        fontWeight = if (card.isUnread || isFocused) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 13.5.sp,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+                        Text(
+                            text = sub,
+                            color = subFg,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-            }
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
                 if (relativeTime.isNotBlank()) {
                     Text(
                         text = relativeTime,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.56f),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.5.sp,
+                        color = subFg,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = 0.06f)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TvInboxPreviewPane(
+    card: TvInboxCardModel,
+    onOpen: () -> Unit,
+    onMarkRead: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val resources = LocalResources.current
+    val title = card.title.resolve(resources)
+    val subtitle = card.subtitle?.resolve(resources).orEmpty()
+    val relativeTime = card.relativeTime?.resolve(resources).orEmpty()
+    val shape = RoundedCornerShape(22.dp)
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(InboxGlassPanel)
+            .border(1.dp, InboxGlassBorder, shape),
+    ) {
+        if (card.isRich && !card.posterUrl.isNullOrBlank()) {
+            ThumbhashImage(
+                url = card.posterUrl,
+                thumbhash = card.posterThumbhash,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(0.24f),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color(0xCC0E141D),
+                            1.0f to Color(0xF5080B10),
+                        ),
+                    ),
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val eyebrow = buildList {
+                add(if (card.isUnread) "UNREAD" else "NOTIFICATION")
+                if (relativeTime.isNotBlank()) add(relativeTime.uppercase(Locale.US))
+            }.joinToString("  ·  ")
+            Text(
+                text = eyebrow,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                letterSpacing = 1.4.sp,
+                fontWeight = FontWeight.Bold,
+                color = SiloPeach,
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                if (card.isRich && !card.posterUrl.isNullOrBlank()) {
+                    ThumbhashImage(
+                        url = card.posterUrl,
+                        thumbhash = card.posterThumbhash,
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .width(72.dp)
+                            .height(108.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp)),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = title,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 22.sp,
+                        lineHeight = 26.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            text = subtitle,
+                            color = Color(0xFFD3DBEA),
+                            fontSize = 13.5.sp,
+                            lineHeight = 19.sp,
+                            maxLines = 5,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (card.targetContentId != null) {
+                    TvHeroActionPill(
+                        label = "Open Details",
+                        icon = Icons.Rounded.PlayArrow,
+                        variant = TvPillVariant.Filled,
+                        heightOverride = 34.dp,
+                        horizontalPaddingOverride = 16.dp,
+                        iconSizeOverride = 16.dp,
+                        onClick = onOpen,
                     )
                 }
                 if (card.isUnread) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(SiloBlue),
+                    TvHeroActionPill(
+                        label = "Mark Read",
+                        variant = TvPillVariant.Hollow,
+                        heightOverride = 34.dp,
+                        horizontalPaddingOverride = 15.dp,
+                        onClick = onMarkRead,
                     )
                 }
             }
@@ -386,12 +656,12 @@ private fun InboxEmptyState() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            androidx.tv.material3.Icon(
+            Icon(
                 imageVector = Icons.Filled.NotificationsNone,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.62f),
+                tint = InboxMutedMono,
                 modifier = Modifier.size(30.dp),
             )
             Text(
@@ -402,7 +672,7 @@ private fun InboxEmptyState() {
             Text(
                 text = stringResource(CommonR.string.notifications_inbox_emptyBody),
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color.White.copy(alpha = 0.62f),
+                color = InboxDimMono,
             )
         }
     }

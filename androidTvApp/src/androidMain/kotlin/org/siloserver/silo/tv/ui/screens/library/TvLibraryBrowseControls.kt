@@ -92,6 +92,11 @@ import org.siloserver.silo.model.catalog.CatalogFiltersResponse
 import org.siloserver.silo.tv.ui.components.tvOutlinedTextFieldColors
 import org.siloserver.silo.tv.ui.components.tvShowImeOnSelect
 import org.siloserver.silo.tv.ui.components.tvSkylinePanelChrome
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
+import org.siloserver.silo.tv.ui.theme.GlassBorderTop
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.i18n.currentNumberLocale
 
@@ -161,8 +166,8 @@ fun TvBrowseControlRow(
             Text(
                 text = sortDirection,
                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, lineHeight = 18.sp),
-                color = if (foreground == Color.Black) {
-                    Color.Black.copy(alpha = 0.55f)
+                color = if (foreground == FocusedContent) {
+                    FocusedContent.copy(alpha = 0.68f)
                 } else {
                     BrowseSecondaryText
                 },
@@ -272,11 +277,15 @@ private fun BrowseControlPill(
     val isFocused by interactionSource.collectIsFocusedAsState()
 
     val container = when {
-        isFocused -> Color.White.copy(alpha = 0.94f)
-        active -> Color.White.copy(alpha = 0.22f)
-        else -> Color.White.copy(alpha = 0.08f)
+        isFocused -> FocusedContainer
+        active -> SiloPeach.copy(alpha = 0.20f)
+        else -> DarkSurfaceElevated.copy(alpha = 0.78f)
     }
-    val foreground = if (isFocused) Color.Black else Color.White
+    val foreground = when {
+        isFocused -> FocusedContent
+        active -> SiloPeach
+        else -> Color.White.copy(alpha = 0.92f)
+    }
 
     Surface(
         onClick = onClick,
@@ -285,15 +294,18 @@ private fun BrowseControlPill(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
             contentColor = foreground,
-            focusedContainerColor = Color.White.copy(alpha = 0.94f),
-            focusedContentColor = Color.Black,
-            pressedContainerColor = Color.White.copy(alpha = 0.94f),
-            pressedContentColor = Color.Black,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (active) SiloPeach.copy(alpha = 0.48f) else GlassBorderTop,
+                ),
                 shape = RoundedCornerShape(999.dp),
             ),
             focusedBorder = Border(
@@ -870,17 +882,17 @@ private fun BrowsePanelMonoHeader(text: String, modifier: Modifier = Modifier) {
         text = text,
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
+        fontSize = 13.sp,
+        lineHeight = 16.sp,
         letterSpacing = 2.sp,
-        color = BrowseSecondaryText,
+        color = SiloPeach.copy(alpha = 0.88f),
         modifier = modifier,
     )
 }
 
 /**
- * A full-width panel list row: transparent at rest, white rounded fill with
- * black content while focused (tvOS `TVBrowsePanelRowStyle`).
+ * A full-width panel list row: transparent at rest, warm-peach rounded fill with
+ * dark ink while focused.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -892,7 +904,7 @@ private fun BrowsePanelRow(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val foreground = (if (isFocused) Color.Black else Color.White).copy(
+    val foreground = (if (isFocused) FocusedContent else Color.White).copy(
         alpha = if (isFocused) 1f else contentAlpha,
     )
 
@@ -903,10 +915,10 @@ private fun BrowsePanelRow(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
             contentColor = foreground,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
-            pressedContainerColor = Color.White,
-            pressedContentColor = Color.Black,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = Modifier

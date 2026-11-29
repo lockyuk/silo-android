@@ -52,5 +52,46 @@ object IsoDate {
     /** The Monday of the week containing [iso]. */
     fun weekStart(iso: String): String = plusDays(iso, -(isoDayOfWeek(iso) - 1).toLong())
 
+    /** First day ("YYYY-MM-01") of the month containing [iso]. */
+    fun monthStart(iso: String): String {
+        val parts = iso.split("-")
+        return "${parts[0]}-${parts[1]}-01"
+    }
+
+    /** Number of calendar days in [year]-[month] (1..12). */
+    fun daysInMonth(year: Int, month: Int): Int = when (month) {
+        1, 3, 5, 7, 8, 10, 12 -> 31
+        4, 6, 9, 11 -> 30
+        2 -> if ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0) 29 else 28
+        else -> 30
+    }
+
+    /** Last day ("YYYY-MM-DD") of the month containing [iso]. */
+    fun monthEnd(iso: String): String {
+        val parts = iso.split("-")
+        val y = parts[0].toInt()
+        val m = parts[1].toInt()
+        return "${pad(y, 4)}-${pad(m, 2)}-${pad(daysInMonth(y, m), 2)}"
+    }
+
+    /** All ISO dates of the month containing [iso], 1st through last day. */
+    fun monthDates(iso: String): List<String> {
+        val parts = iso.split("-")
+        val y = parts[0].toInt()
+        val m = parts[1].toInt()
+        val count = daysInMonth(y, m)
+        val prefix = "${pad(y, 4)}-${pad(m, 2)}-"
+        return (1..count).map { "$prefix${pad(it, 2)}" }
+    }
+
+    /** First day of the month [months] away from the month containing [iso]. */
+    fun plusMonths(iso: String, months: Int): String {
+        val parts = iso.split("-")
+        val totalMonths = parts[0].toInt() * 12 + (parts[1].toInt() - 1) + months
+        val year = if (totalMonths >= 0) totalMonths / 12 else (totalMonths - 11) / 12
+        val month = (totalMonths - year * 12) + 1
+        return "${pad(year, 4)}-${pad(month, 2)}-01"
+    }
+
     private fun pad(value: Int, width: Int): String = value.toString().padStart(width, '0')
 }

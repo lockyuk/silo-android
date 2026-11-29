@@ -6,6 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
+import org.siloserver.silo.tv.ui.theme.DarkSurface
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+import org.siloserver.silo.tv.ui.theme.GlassBorderTop
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 
 /**
  * Canonical control metrics for the TV auth/onboarding forms (server setup,
@@ -19,16 +23,16 @@ object TvAuthFormDefaults {
 
 @Composable
 fun tvOutlinedTextFieldColors(
-    focusedContainerColor: Color = Color.White.copy(alpha = 0.04f),
-    unfocusedContainerColor: Color = Color.White.copy(alpha = 0.03f),
-    focusedBorderColor: Color = Color.White.copy(alpha = 0.92f),
-    unfocusedBorderColor: Color = Color.White.copy(alpha = 0.22f),
+    focusedContainerColor: Color = DarkSurfaceElevated.copy(alpha = 0.92f),
+    unfocusedContainerColor: Color = DarkSurface.copy(alpha = 0.78f),
+    focusedBorderColor: Color = SiloPeach,
+    unfocusedBorderColor: Color = GlassBorderTop,
 ): TextFieldColors = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White,
     unfocusedTextColor = Color.White,
     disabledTextColor = Color.White.copy(alpha = 0.56f),
     errorTextColor = Color.White,
-    focusedLabelColor = Color.White,
+    focusedLabelColor = SiloPeach,
     unfocusedLabelColor = Color.White.copy(alpha = 0.78f),
     disabledLabelColor = Color.White.copy(alpha = 0.46f),
     errorLabelColor = MaterialTheme.colorScheme.error,
@@ -36,7 +40,7 @@ fun tvOutlinedTextFieldColors(
     unfocusedPlaceholderColor = Color.White.copy(alpha = 0.56f),
     disabledPlaceholderColor = Color.White.copy(alpha = 0.38f),
     errorPlaceholderColor = Color.White.copy(alpha = 0.64f),
-    cursorColor = Color.White,
+    cursorColor = SiloPeach,
     errorCursorColor = MaterialTheme.colorScheme.error,
     focusedBorderColor = focusedBorderColor,
     unfocusedBorderColor = unfocusedBorderColor,

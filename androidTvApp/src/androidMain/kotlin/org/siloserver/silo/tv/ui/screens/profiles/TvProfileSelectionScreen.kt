@@ -2,6 +2,7 @@ package org.siloserver.silo.tv.ui.screens.profiles
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.PersonAdd
@@ -38,6 +40,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -226,6 +229,10 @@ fun TvProfileSelectionScreen(
                         .padding(vertical = 30.dp),
                 ) {
                     Spacer(Modifier.weight(1f))
+                    org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(
+                        text = "HOME SILO  ·  PROFILES",
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
                     Text(
                         text = stringResource(CommonR.string.profiles_headline),
                         fontSize = 32.sp,
@@ -568,6 +575,24 @@ private fun TvProfileTile(
                 // Pencil: the tile edits instead of selects.
                 Box(Modifier.size(ProfileAvatarSize), contentAlignment = Alignment.Center) {
                     Icon(Icons.Filled.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                }
+            } else if (profile.hasPin) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(3.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xE00E141D))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp),
+                    )
                 }
             }
         }

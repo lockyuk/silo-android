@@ -64,6 +64,8 @@ import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.model.personal.UserLibrary
 import org.siloserver.silo.tv.ui.shell.TvLibraryPill
 import org.siloserver.silo.tv.ui.shell.TvLibraryTabType
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.DarkBackground
 import kotlinx.coroutines.delay
@@ -741,13 +743,13 @@ private fun CascadeRowChrome(
     onKey: (androidx.compose.ui.input.key.KeyEvent) -> Boolean,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    val contentColor = if (isFocused) DarkBackground else SiloOnSurface.copy(alpha = 0.9f)
+    val contentColor = if (isFocused) FocusedContent else SiloOnSurface.copy(alpha = 0.92f)
 
     var rowModifier = Modifier
         .fillMaxWidth()
         .padding(vertical = 2.dp)
         .clip(shape)
-        .background(if (isFocused) SiloOnSurface else Color.Transparent)
+        .background(if (isFocused) FocusedContainer else Color.Transparent)
 
     if (onTopChanged != null) {
         rowModifier = rowModifier.onGloballyPositioned { onTopChanged(it.positionInParent().y) }

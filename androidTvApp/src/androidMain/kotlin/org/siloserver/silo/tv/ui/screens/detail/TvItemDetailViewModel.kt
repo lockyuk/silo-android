@@ -60,6 +60,10 @@ import org.siloserver.silo.repository.ProfileRepository
 import org.siloserver.silo.repository.port.LocalTrackSelection
 import org.siloserver.silo.repository.port.NoOpUserItemStatePort
 import org.siloserver.silo.repository.port.UserItemStatePort
+import org.siloserver.silo.model.calendar.CalendarItem
+import org.siloserver.silo.tv.ui.screens.calendar.TvCalendarDetailHints
+import org.siloserver.silo.tv.ui.screens.calendar.toNotInLibraryEpisode
+import org.siloserver.silo.tv.ui.screens.calendar.toNotInLibraryItemDetail
 import org.siloserver.silo.tv.ui.util.isTvHiddenMediaType
 import org.siloserver.silo.tv.ui.util.visibleOnTv
 import org.siloserver.silo.tv.ui.util.withTvShownCollections
@@ -756,15 +760,26 @@ class TvItemDetailViewModel(
     }
 
     fun openPerson(member: CastMember, onOpenPerson: (Long) -> Unit) {
-        member.personId?.trim()?.toLongOrNull()?.let(onOpenPerson) ?: viewModelScope.launch {
-            when (val result = catalogRepository.searchPeople(member.name)) {
+        member.personId?.trim()?.toLongOrNull()?.takeIf { it != 0L }?.let {
+            onOpenPerson(it)
+            return
+        }
+        viewModelScope.launch {
+            val found = when (val result = catalogRepository.searchPeople(member.name)) {
                 is ApiResult.Success -> {
                     val resolved = result.data.firstOrNull { it.name.equals(member.name, ignoreCase = true) }
                         ?: result.data.firstOrNull()
-                    resolved?.id?.takeIf { it > 0L }?.let(onOpenPerson)
+                    resolved?.id?.takeIf { it > 0L }
                 }
                 is ApiResult.Error,
-                is ApiResult.NetworkError -> Unit
+                is ApiResult.NetworkError -> null
+            }
+            if (found != null) {
+                onOpenPerson(found)
+            } else {
+                member.tmdbId?.trim()?.toLongOrNull()?.takeIf { it > 0L }?.let { tmdbId ->
+                    onOpenPerson(-tmdbId)
+                }
             }
         }
     }
@@ -961,17 +976,52 @@ class TvItemDetailViewModel(
                     loadBoxSet(detail)
                     loadCollections(detail)
                 }
-                is ApiResult.Error -> _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        // The durable cache still holds a title the server now
-                        // refuses; drop the copy seedCachedDetail painted so the
-                        // screen shows the error, not stale actions. A card
-                        // seed is never kept in place of the error.
-                        detail = if (it.isProvisional || result.isAccessRefusal()) null else it.detail,
-                        isProvisional = false,
-                        error = result.errorText(CommonR.string.detail_error_loadFailed),
-                    )
+                is ApiResult.Error -> {
+                    val calendarFallback = if (result.code != 403) {
+                        TvCalendarDetailHints.peekForContent(contentId)
+                    } else {
+                        null
+                    }
+                    if (calendarFallback != null) {
+                        val syntheticDetail = calendarFallback.toNotInLibraryItemDetail(contentId)
+                        val syntheticEpisode = if (calendarFallback.isEpisode) {
+                            calendarFallback.toNotInLibraryEpisode(calendarFallback.seasonNumber)
+                        } else {
+                            null
+                        }
+                        if (syntheticEpisode != null) {
+                            activeSeriesEpisodeContentId = syntheticEpisode.contentId
+                        }
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                detail = syntheticDetail,
+                                isProvisional = false,
+                                error = null,
+                                seasonsLoading = false,
+                                episodesLoading = false,
+                                nextUpEpisode = syntheticEpisode,
+                                nextUpTargetReady = syntheticEpisode != null,
+                                nextUpPlaybackDetail = null,
+                                isLoadingNextUpPlaybackDetail = false,
+                                didLoadNextUpPlaybackDetail = true,
+                                entryEpisodeSelectionApplied = true,
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                // The durable cache still holds a title the server now
+                                // refuses; drop the copy seedCachedDetail painted so the
+                                // screen shows the error, not stale actions. A card
+                                // seed is never kept in place of the error.
+                                detail = if (it.isProvisional || result.isAccessRefusal()) null else it.detail,
+                                isProvisional = false,
+                                error = result.errorText(CommonR.string.detail_error_loadFailed),
+                            )
+                        }
+                    }
                 }
                 is ApiResult.NetworkError -> _uiState.update {
                     it.copy(
@@ -1908,7 +1958,11 @@ class TvItemDetailViewModel(
      * once. Keeping the latch in the ViewModel survives player round-trips but
      * resets correctly if Android recreates the detail entry after process loss.
      */
-    fun onEntrySeriesEpisodeRequested(contentId: String) {
+    fun onEntrySeriesEpisodeRequested(
+        contentId: String,
+        calendarHint: CalendarItem? = null,
+        fallbackSeasonNumber: Int? = null,
+    ) {
         val state = _uiState.value
         if (state.entryEpisodeSelectionApplied || state.detail?.type?.lowercase() != "series") return
         val active = state.episodes.firstOrNull { it.contentId == contentId }
@@ -1920,6 +1974,21 @@ class TvItemDetailViewModel(
             updateNextUp(active)
             _uiState.update {
                 it.copy(carouselJump = TvEpisodeCarouselJump(active.contentId, ++carouselJumpRevision))
+            }
+        } else if (calendarHint != null) {
+            val upcoming = calendarHint.toNotInLibraryEpisode(fallbackSeasonNumber)
+            invalidateNextUpPlaybackDetailRequest()
+            pendingCarouselSeasonJump = null
+            pendingCarouselEdge = null
+            activeSeriesEpisodeContentId = upcoming.contentId
+            _uiState.update {
+                it.copy(
+                    nextUpEpisode = upcoming,
+                    nextUpTargetReady = true,
+                    nextUpPlaybackDetail = null,
+                    isLoadingNextUpPlaybackDetail = false,
+                    didLoadNextUpPlaybackDetail = true,
+                )
             }
         }
     }
@@ -2405,8 +2474,14 @@ class TvItemDetailViewModel(
         // previous season as a placeholder. That load refreshes next-up when
         // it lands; resolving one now would let Play launch the old season.
         if (loadedSeason != _uiState.value.selectedSeason) return
-        val active = activeSeriesEpisodeContentId
-            ?.let { contentId -> episodes.firstOrNull { it.contentId == contentId } }
+        val activeId = activeSeriesEpisodeContentId
+        val active = activeId?.let { contentId -> episodes.firstOrNull { it.contentId == contentId } }
+        if (active == null && activeId != null) {
+            val currentNextUp = _uiState.value.nextUpEpisode
+            if (currentNextUp?.contentId == activeId && currentNextUp.files.isEmpty()) {
+                return
+            }
+        }
         updateNextUp(active ?: resolveNextUpEpisode(episodes))
     }
 

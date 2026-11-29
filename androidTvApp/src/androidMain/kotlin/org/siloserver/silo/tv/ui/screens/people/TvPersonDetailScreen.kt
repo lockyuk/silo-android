@@ -1,63 +1,75 @@
 package org.siloserver.silo.tv.ui.screens.people
 
-import org.siloserver.silo.common.i18n.text
-import org.siloserver.silo.common.i18n.LocaleFormat
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
-import org.siloserver.silo.tv.ui.focus.TvContentInitialFocusMaxAttempts
-import org.siloserver.silo.tv.ui.focus.TvFrameRelocationMaxAttempts
-import org.siloserver.silo.tv.ui.focus.rememberTvFlatReturnRestoration
-import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
-import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,42 +80,79 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+import org.siloserver.silo.common.R as CommonR
+import org.siloserver.silo.common.i18n.LocaleFormat
+import org.siloserver.silo.common.i18n.text
+import org.siloserver.silo.common.settings.titleLogoUrl
 import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.model.catalog.BrowseItem
 import org.siloserver.silo.model.catalog.Person
 import org.siloserver.silo.model.catalog.personMetadataBadges
-import org.siloserver.silo.tv.ui.components.TvCatalogEmptyState
-import org.siloserver.silo.tv.ui.components.TvCatalogGrid
+import org.siloserver.silo.network.apiv2.FanartPluginLogo
 import org.siloserver.silo.tv.ui.components.TvDialogDefaults
 import org.siloserver.silo.tv.ui.components.TvErrorScreen
 import org.siloserver.silo.tv.ui.components.TvLoadingScreen
+import org.siloserver.silo.tv.ui.components.trimTransparentLogo
 import org.siloserver.silo.tv.ui.components.tvDialogSurface
+import org.siloserver.silo.tv.ui.focus.TvContentInitialFocusMaxAttempts
+import org.siloserver.silo.tv.ui.focus.TvFrameRelocationMaxAttempts
+import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
+import org.siloserver.silo.tv.ui.focus.rememberTvFlatReturnRestoration
+import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
 import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
-import org.siloserver.silo.tv.ui.theme.Spacing
-import org.siloserver.silo.tv.ui.theme.tvPresetGridColumns
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import java.time.LocalDate
-import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.parameter.parametersOf
-import kotlinx.coroutines.launch
-import org.siloserver.silo.common.R as CommonR
+import java.util.Locale
+
+private val FilmographyBg = Color(0xFF080B10)
+private val FilmographyGlassPanel = Color(0xFF0E141D).copy(alpha = 0.88f)
+private val FilmographyGlassBorder = Color.White.copy(alpha = 0.12f)
+private val FilmographyMutedMono = Color(0xFF9AA7BB)
+private val FilmographyDimMono = Color(0xFF8D99AB)
+private val FilmographyBodyText = Color(0xFFD3DBEA)
+private val FilmographyMetaText = Color(0xFFC9D3E3)
+private val FilmographyDivider = Color.White.copy(alpha = 0.14f)
+private val FilmographyActiveInk = Color(0xFF0A0E14)
+
+private sealed class FilmographyEntry(val key: String) {
+    data class YearHeader(val label: String, val position: Int) : FilmographyEntry("yr_${label}_$position")
+    data class CreditRow(
+        val credit: TvFilmographyCredit,
+        val creditIndex: Int,
+        val isFirstCredit: Boolean,
+    ) : FilmographyEntry("${credit.key}_$creditIndex")
+}
 
 /**
- * Android TV person detail surface — the cast/crew profile plus their
- * filmography. Mirrors the phone `PersonDetailScreen`: a header (large portrait
- * + name + birth/death/birthplace badges + bio) over a media-type filter row
- * and a poster grid.
+ * Android TV Filmography / Person Detail surface — split-layout design matching
+ * `silo-final`:
  *
- * TV idioms follow the tvOS person screen: the identity, filters, and
- * filmography form one continuous scrolling surface. `onOpenItemDetail` routes
- * a poster to its detail page.
+ * - **Left column:** `FILMOGRAPHY` mono eyebrow, square portrait beside person
+ *   name + birth/birthplace metadata + library counts, subtle divider, **live
+ *   preview of the currently focused credit** (kicker, clearlogo/title, rating &
+ *   genres, synopsis, library/request status pip), and expandable biography below.
+ * - **Right column:** Floating smoked-glass rounded panel containing segmented
+ *   media-type pill tabs (`All` / `Movies` / `Series` / …) above a scrollable
+ *   year-grouped credit list mixing in-library (`✓`) and external TMDB credits
+ *   (clickable into the Request / Dummy detail page).
  */
 @Composable
 fun TvPersonDetailScreen(
     personId: Long,
     onOpenItemDetail: (contentId: String) -> Unit,
+    onOpenRequestDetail: (mediaType: String, tmdbId: Int) -> Unit = { _, _ -> },
     onBack: () -> Unit,
     viewModel: TvPersonDetailViewModel = koinViewModel(
         key = "person-$personId",
@@ -117,115 +166,169 @@ fun TvPersonDetailScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(FilmographyBg),
     ) {
         when {
             state.isLoading && state.person == null -> TvLoadingScreen(
-                modifier = Modifier.background(MaterialTheme.colorScheme.background),
+                modifier = Modifier.background(FilmographyBg),
             )
             state.error != null && state.person == null -> TvErrorScreen(
                 message = state.error!!.text(),
                 onRetry = viewModel::reload,
-                modifier = Modifier.background(MaterialTheme.colorScheme.background),
+                modifier = Modifier.background(FilmographyBg),
             )
-            state.person != null -> TvPersonDetailContent(
+            state.person != null -> TvPersonDetailSplitContent(
                 person = state.person!!,
                 state = state,
                 onFilterSelected = viewModel::applyFilter,
+                onLibraryFilterSelected = viewModel::applyLibraryFilter,
+                onRoleFilterSelected = viewModel::applyRoleFilter,
                 onLoadMore = viewModel::loadMoreIfNeeded,
                 onRetryItems = viewModel::retryItems,
+                onRequestCreditLogo = viewModel::prefetchCreditLogo,
+                onRequestExternalDetail = viewModel::prefetchExternalDetail,
                 onOpenItemDetail = onOpenItemDetail,
+                onOpenRequestDetail = onOpenRequestDetail,
             )
         }
     }
 }
 
 @Composable
-private fun TvPersonDetailContent(
+private fun TvPersonDetailSplitContent(
     person: Person,
     state: TvPersonDetailUiState,
     onFilterSelected: (TvPersonMediaFilter) -> Unit,
+    onLibraryFilterSelected: (TvPersonLibraryFilter) -> Unit,
+    onRoleFilterSelected: (TvPersonRoleFilter) -> Unit,
     onLoadMore: () -> Unit,
     onRetryItems: () -> Unit,
+    onRequestCreditLogo: (String) -> Unit,
+    onRequestExternalDetail: (String, Int) -> Unit,
     onOpenItemDetail: (contentId: String) -> Unit,
+    onOpenRequestDetail: (mediaType: String, tmdbId: Int) -> Unit,
 ) {
     val selectedFilterFocusRequester = remember { FocusRequester() }
-    var filterRowHasFocus by remember { mutableStateOf(false) }
-    var lastRefocusedFilter by remember { mutableStateOf(state.selectedFilter) }
+    val firstCreditFocusRequester = remember { FocusRequester() }
+    val ctaFocusRequester = remember { FocusRequester() }
     val bioFocusRequester = remember { FocusRequester() }
-    val gridState = rememberLazyGridState()
-    val scope = rememberCoroutineScope()
-    var initialFocusRequested by remember { mutableStateOf(false) }
-
-    val restoreHeaderTop = {
-        scope.launch { gridState.animateScrollToItem(0) }
-        Unit
-    }
-    // Up from the filter chips walks into the bio (a focusable, expandable
-    // stop like the hero synopsis on item detail pages) when one exists;
-    // otherwise it just re-anchors the header like before.
-    val hasBio = remember(person.bio) { cleanPersonBio(person.bio) != null }
-    val focusBio = {
-        bioFocusRequester.claimFocusOrReport(target = "person_bio", action = "focus_bio")
-        scope.launch { gridState.animateScrollToItem(0) }
-        Unit
-    }
-
     val restoreItemFocusRequester = remember { FocusRequester() }
-    // Returns land on the poster the viewer opened. Entry does not: this page
-    // opens on the filter row so the identity header stays visible, so on a
-    // fresh arrival the restoration stands down and the effect below is
-    // untouched.
+
+    var filterRowHasFocus by remember { mutableStateOf(false) }
+    var listHasFocus by remember { mutableStateOf(false) }
+    var lastRefocusedFilter by remember { mutableStateOf(state.selectedFilter) }
+    var initialFocusApplied by remember { mutableStateOf(false) }
+
+    val listState = rememberLazyListState()
+    val hasBio = remember(person.bio) { cleanPersonBio(person.bio) != null }
+
+    val allMergedForMediaTab = remember(
+        state.items,
+        state.externalCredits,
+        state.externalDetails,
+        state.selectedFilter,
+    ) {
+        state.allMergedForMediaTab
+    }
+    val mergedCredits = remember(
+        allMergedForMediaTab,
+        state.selectedLibraryFilter,
+        state.selectedRoleFilter,
+    ) {
+        allMergedForMediaTab.filter { credit ->
+            val libMatch = when (state.selectedLibraryFilter) {
+                TvPersonLibraryFilter.All -> true
+                TvPersonLibraryFilter.InLibrary -> credit.inLibrary
+                TvPersonLibraryFilter.External -> !credit.inLibrary
+            }
+            val roleMatch = when (state.selectedRoleFilter) {
+                TvPersonRoleFilter.All -> true
+                TvPersonRoleFilter.Acting -> credit.isActing
+                TvPersonRoleFilter.Crew -> credit.isCrew
+            }
+            libMatch && roleMatch
+        }
+    }
+
+    // Live focused credit key drives the left-side preview panel & ambient backdrop.
+    var focusedCreditKey by remember(person.id, state.selectedFilter) {
+        mutableStateOf<String?>(null)
+    }
+    LaunchedEffect(mergedCredits) {
+        if (focusedCreditKey == null && mergedCredits.isNotEmpty()) {
+            focusedCreditKey = mergedCredits.first().key
+        } else if (focusedCreditKey != null && mergedCredits.none { it.key == focusedCreditKey }) {
+            focusedCreditKey = mergedCredits.firstOrNull()?.key
+        }
+    }
+
+    // Build year-grouped entries with unique keys even if years are sparse or non-monotonic.
+    val entries = remember(mergedCredits) {
+        buildList {
+            var lastYear: Int? = null
+            mergedCredits.forEachIndexed { idx, credit ->
+                val y = credit.year
+                if (y != lastYear) {
+                    add(FilmographyEntry.YearHeader(if (y > 0) y.toString() else "UPCOMING / TBA", idx))
+                    lastYear = y
+                }
+                add(FilmographyEntry.CreditRow(credit = credit, creditIndex = idx, isFirstCredit = idx == 0))
+            }
+        }
+    }
+    val itemToEntryIndex = remember(entries) {
+        buildMap {
+            entries.forEachIndexed { entryIdx, entry ->
+                if (entry is FilmographyEntry.CreditRow) {
+                    put(entry.creditIndex, entryIdx)
+                }
+            }
+        }
+    }
+
     val restoration = rememberTvFlatReturnRestoration(
-        itemIds = state.items.map { it.contentId },
+        itemIds = mergedCredits.map { it.key },
         hasMore = state.hasMore,
         isLoadingMore = state.isLoadingItems,
         errorMessage = state.pagingError?.text(),
         surfaceKey = "person-${person.id}-${state.selectedFilter.name}",
         onLoadMore = onLoadMore,
-        // The header is one full-span slot ahead of the posters, so the grid's
-        // own index runs one past the item index.
-        scrollToItem = { itemIndex -> gridState.scrollToItem(itemIndex + PersonGridHeaderSlots) },
+        scrollToItem = { itemIndex ->
+            val targetEntry = itemToEntryIndex[itemIndex] ?: 0
+            listState.scrollToItem((targetEntry - 1).coerceAtLeast(0))
+        },
         requestFocus = restoreItemFocusRequester::requestFocus,
         onRestored = {},
         focusFirstItemWithoutTarget = false,
     )
 
-    // Enter on the filter row so the full identity header remains visible.
-    // Moving down into the posters then scrolls the whole header away naturally.
-    // A return owns entry instead, so this stands aside for one.
-    LaunchedEffect(state.availableFilters.isNotEmpty()) {
-        if (initialFocusRequested || state.availableFilters.isEmpty()) return@LaunchedEffect
-        if (restoration.isReturning) return@LaunchedEffect
-        kotlinx.coroutines.delay(120)
-        requestFocusUntilObserved(
-            maxAttempts = TvContentInitialFocusMaxAttempts,
-            awaitAttempt = { withFrameNanos { } },
-            requestFocus = selectedFilterFocusRequester::requestFocus,
-            isFocused = { filterRowHasFocus },
-        )
-        initialFocusRequested = true
+    LaunchedEffect(mergedCredits.isNotEmpty(), state.isLoadingItems, state.availableFilters.isNotEmpty()) {
+        if (initialFocusApplied || restoration.isReturning) return@LaunchedEffect
+        if (mergedCredits.isNotEmpty()) {
+            delay(80)
+            requestFocusUntilObserved(
+                maxAttempts = TvContentInitialFocusMaxAttempts,
+                awaitAttempt = { withFrameNanos { } },
+                requestFocus = firstCreditFocusRequester::requestFocus,
+                isFocused = { listHasFocus },
+            )
+            initialFocusApplied = true
+        } else if (!state.isLoadingItems && !state.isLoadingExternal && state.availableFilters.isNotEmpty()) {
+            delay(80)
+            requestFocusUntilObserved(
+                maxAttempts = TvContentInitialFocusMaxAttempts,
+                awaitAttempt = { withFrameNanos { } },
+                requestFocus = selectedFilterFocusRequester::requestFocus,
+                isFocused = { filterRowHasFocus },
+            )
+            initialFocusApplied = true
+        }
     }
 
-    // key() below disposes the whole grid on a filter change, filter row and
-    // all — including the chip the viewer just pressed. Nothing else would put
-    // focus back on it.
-    //
-    // Every change refocuses, whether a press caused it or an async gate fell
-    // back to All on its own. Distinguishing the two was the earlier design and
-    // it was wrong: it existed to avoid yanking focus off a poster the viewer
-    // was reading, but the key change has already destroyed that poster by the
-    // time this runs. There is no focus left to preserve — only focus to lose.
-    //
-    // The first composition is not a change. Seeding from the current value is
-    // what makes that true even on a return, where entry belongs to the
-    // restoration rather than to the chips.
     LaunchedEffect(state.selectedFilter) {
         if (state.selectedFilter == lastRefocusedFilter) return@LaunchedEffect
         lastRefocusedFilter = state.selectedFilter
-        // key() disposes the whole grid on a filter change, including the chip
-        // the viewer just pressed, so this is a relocation onto a node being
-        // recreated — short budget, and observed rather than assumed.
+        listState.scrollToItem(0)
         requestFocusUntilObserved(
             maxAttempts = TvFrameRelocationMaxAttempts,
             awaitAttempt = { withFrameNanos { } },
@@ -234,192 +337,1276 @@ private fun TvPersonDetailContent(
         )
     }
 
-    // The surface key includes the filter, and the helper requires item
-    // content to be recreated when it changes. applyFilter usually empties
-    // the list first, which disposes the cards anyway — but not on every
-    // path: an asynchronous filter gate can fall back to All without
-    // clearing. Keying it here makes the precondition hold by construction
-    // rather than by timing.
-    key(state.selectedFilter) {
-        TvCatalogGrid(
-            items = state.items,
-            isLoading = state.isLoadingItems,
-            hasMore = state.hasMore,
-            onItemClick = { contentId ->
-                restoration.onItemClicked(
-                    itemId = contentId,
-                    index = state.items.indexOfFirst { it.contentId == contentId },
+    val previewCredit = mergedCredits.firstOrNull { it.key == focusedCreditKey }
+        ?: mergedCredits.firstOrNull()
+    val previewExtKey = (previewCredit as? TvFilmographyCredit.External)?.let {
+        externalDetailKey(it.credit.mediaType, it.credit.tmdbId)
+    }
+    val previewFanartLogo: FanartPluginLogo? = when (previewCredit) {
+        is TvFilmographyCredit.InLibrary -> state.creditPluginLogos[previewCredit.item.contentId]
+        is TvFilmographyCredit.External -> previewExtKey?.let { state.externalLogos[it] }
+        null -> null
+    }
+    val previewLogoKnown = when (previewCredit) {
+        is TvFilmographyCredit.InLibrary -> state.creditLogos.containsKey(previewCredit.item.contentId)
+        is TvFilmographyCredit.External -> {
+            val extKey = externalDetailKey(previewCredit.credit.mediaType, previewCredit.credit.tmdbId)
+            state.externalLogos.containsKey(extKey) || state.externalDetails.containsKey(extKey)
+        }
+        null -> false
+    }
+    val previewLogoUrl = when (previewCredit) {
+        is TvFilmographyCredit.InLibrary -> state.creditLogos[previewCredit.item.contentId]
+        is TvFilmographyCredit.External -> previewCredit.detail?.logoUrl?.takeIf { it.isNotBlank() }
+            ?: previewFanartLogo?.fallbackUrl
+        null -> null
+    }
+    LaunchedEffect(previewCredit?.key) {
+        when (previewCredit) {
+            is TvFilmographyCredit.InLibrary -> onRequestCreditLogo(previewCredit.item.contentId)
+            is TvFilmographyCredit.External -> onRequestExternalDetail(
+                previewCredit.credit.mediaType,
+                previewCredit.credit.tmdbId,
+            )
+            null -> Unit
+        }
+    }
+
+    val context = LocalContext.current
+    val enqueuedLogoUrls = remember(person.id) { mutableSetOf<String>() }
+    LaunchedEffect(state.creditLogos, state.externalDetails, state.externalLogos) {
+        val loader = context.imageLoader
+        val urls = buildList {
+            addAll(state.creditLogos.values)
+            addAll(state.externalDetails.values.map { it?.logoUrl })
+            addAll(state.externalLogos.values.map { it?.fallbackUrl })
+        }
+        urls.forEach { url ->
+            if (!url.isNullOrBlank() && enqueuedLogoUrls.add(url)) {
+                loader.enqueue(
+                    ImageRequest.Builder(context)
+                        .data(url)
+                        .trimTransparentLogo()
+                        .build(),
                 )
-                onOpenItemDetail(contentId)
-            },
-            onLoadMore = onLoadMore,
-            restoreItemIndex = restoration.requesterItemIndex,
-            restoreItemFocusRequester = restoreItemFocusRequester,
-            onRestoreRequesterAttached = restoration::onRequesterAttached,
-            onItemFocusedAtIndex = { item, index, focused ->
-                if (focused) {
-                    restoration.onItemFocused(item.contentId, index)
+            }
+        }
+    }
+
+    val displayedTotal = allMergedForMediaTab.size.coerceAtLeast(state.totalItems)
+    val inLibraryCount = allMergedForMediaTab.count { it.inLibrary }.coerceAtLeast(state.libraryCreditCount)
+    val externalCount = (displayedTotal - inLibraryCount).coerceAtLeast(0)
+    val showLibraryFilter = remember(allMergedForMediaTab) {
+        allMergedForMediaTab.any { it.inLibrary } && allMergedForMediaTab.any { !it.inLibrary }
+    }
+    val showRoleFilter = remember(allMergedForMediaTab) {
+        allMergedForMediaTab.any { it.isActing } && allMergedForMediaTab.any { it.isCrew }
+    }
+
+    val openCreditAction: (TvFilmographyCredit) -> Unit = { credit ->
+        when (credit) {
+            is TvFilmographyCredit.InLibrary -> onOpenItemDetail(credit.item.contentId)
+            is TvFilmographyCredit.External -> {
+                val libraryId = credit.resolvedLibraryContentId
+                if (libraryId != null) {
+                    onOpenItemDetail(libraryId)
                 } else {
-                    restoration.onItemFocusLost(item.contentId)
+                    onOpenRequestDetail(credit.credit.mediaType, credit.credit.tmdbId)
                 }
-            },
-            modifier = Modifier.fillMaxSize(),
-            gridState = gridState,
-            fixedColumnCount = tvPresetGridColumns(PersonGridColumns),
-            // tvOS `TVPersonDetailContent`: 48pt page top, 72pt bottom, 40pt grid
-            // column spacing, 48pt header → filmography gap (all halved to dp).
-            contentPadding = PaddingValues(
-                start = Spacing.safeArea,
-                top = 24.dp,
-                end = Spacing.safeArea,
-                bottom = 36.dp,
-            ),
-            horizontalSpacing = PersonGridItemSpacing,
-            verticalSpacing = Spacing.sectionSpacing,
-            artworkAspectRatioForItem = ::personWorkCardAspectRatio,
-            header = {
-                // The chips live in this header and the flag belongs to the
-                // screen, so observe here: "focus is in the header" is the
-                // criterion the retries above are actually protecting.
-                Column(
-                    modifier = Modifier.onFocusChanged { filterRowHasFocus = it.hasFocus },
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
-                ) {
-                    PersonHeader(person = person, bioFocusRequester = bioFocusRequester)
-                    FilmographyHeader(
-                        selected = state.selectedFilter,
-                        availableFilters = state.availableFilters,
-                        totalLoaded = state.items.size,
-                        totalItems = state.totalItems,
-                        hasMore = state.hasMore,
-                        selectedFilterFocusRequester = selectedFilterFocusRequester,
-                        onMoveUp = if (hasBio) focusBio else restoreHeaderTop,
-                        onSelect = onFilterSelected,
+            }
+        }
+    }
+    val hasPreviewAction = previewCredit != null && (
+        previewCredit is TvFilmographyCredit.InLibrary ||
+            (previewCredit is TvFilmographyCredit.External && previewCredit.credit.tmdbId > 0)
+        )
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 1. Subtle ambient backdrop of the focused credit + obsidian-peach scrim
+        FilmographyAmbientBackdrop(credit = previewCredit)
+
+        // 2. Two-column split layout
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    start = org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset,
+                    end = 40.dp,
+                    top = org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset,
+                    bottom = 24.dp,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            // ---- LEFT COLUMN: Person identity + live credit preview + bio ----
+            Column(
+                modifier = Modifier
+                    .weight(0.48f)
+                    .fillMaxHeight(),
+            ) {
+                org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(
+                    text = "${stringResource(CommonR.string.person_filmography)}  ·  ${person.name.uppercase(Locale.getDefault())}",
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                PersonIdentityBlock(
+                    person = person,
+                    department = state.department,
+                    totalCredits = displayedTotal,
+                    inLibraryCount = inLibraryCount,
+                    externalCount = externalCount,
+                    hasMore = state.hasMore,
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(FilmographyDivider),
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                FocusedCreditPreviewBlock(
+                    credit = previewCredit,
+                    logoUrl = previewLogoUrl,
+                    fanartLogo = previewFanartLogo,
+                    logoKnown = previewLogoKnown,
+                    isLoading = state.isLoadingItems && mergedCredits.isEmpty(),
+                    ctaFocusRequester = ctaFocusRequester,
+                    onOpenCredit = { previewCredit?.let(openCreditAction) },
+                    onMoveRightFromCta = {
+                        if (mergedCredits.isNotEmpty()) {
+                            runCatching { firstCreditFocusRequester.requestFocus() }
+                        } else {
+                            runCatching { selectedFilterFocusRequester.requestFocus() }
+                        }
+                    },
+                    onMoveDownFromCta = if (hasBio) {
+                        { bioFocusRequester.claimFocusOrReport("person_bio", "cta_down") }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(modifier = Modifier.weight(1f, fill = true))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                val bio = remember(person.bio) { cleanPersonBio(person.bio) }
+                if (bio != null) {
+                    TvExpandablePersonBio(
+                        bio = bio,
+                        focusRequester = bioFocusRequester,
+                        onMoveUp = if (hasPreviewAction) {
+                            { runCatching { ctaFocusRequester.requestFocus() } }
+                        } else null,
+                        onMoveRight = {
+                            if (mergedCredits.isNotEmpty()) {
+                                runCatching { firstCreditFocusRequester.requestFocus() }
+                            } else {
+                                runCatching { selectedFilterFocusRequester.requestFocus() }
+                            }
+                        },
                     )
-                    state.pagingError?.let { error ->
-                        Text(
-                            text = error.text(),
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 14.sp,
-                                lineHeight = 17.sp,
-                            ),
-                            color = Color.White.copy(alpha = 0.62f),
-                        )
-                        // A failed page-0 load leaves the grid with nothing
-                        // focusable below the chips. Keep retry in the scrolling
-                        // header instead of dead-ending on the empty state.
-                        run {
-                            Button(
-                                onClick = onRetryItems,
-                                contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp),
+                }
+            }
+
+            // ---- RIGHT COLUMN: Smoked-glass rounded panel (.fpanel) ----
+            val panelShape = RoundedCornerShape(24.dp)
+            Column(
+                modifier = Modifier
+                    .weight(0.52f)
+                    .fillMaxHeight()
+                    .shadow(
+                        elevation = 22.dp,
+                        shape = panelShape,
+                        clip = false,
+                        ambientColor = Color.Black.copy(alpha = 0.65f),
+                        spotColor = Color.Black.copy(alpha = 0.70f),
+                    )
+                    .clip(panelShape)
+                    .background(FilmographyGlassPanel)
+                    .border(width = 1.dp, color = FilmographyGlassBorder, shape = panelShape),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp)
+                        .onFocusChanged { filterRowHasFocus = it.hasFocus }
+                        .focusGroup(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        state.availableFilters.forEachIndexed { index, filter ->
+                            val isSelected = filter == state.selectedFilter
+                            val attachRequester = isSelected ||
+                                (index == 0 && state.selectedFilter !in state.availableFilters)
+                            FilmographySegmentedTab(
+                                label = stringResource(filter.title),
+                                selected = isSelected,
+                                onClick = { onFilterSelected(filter) },
+                                onMoveDown = {
+                                    if (mergedCredits.isNotEmpty()) {
+                                        runCatching { firstCreditFocusRequester.requestFocus() }
+                                    }
+                                },
+                                onMoveLeftAtStart = if (index == 0) {
+                                    {
+                                        when {
+                                            hasPreviewAction -> runCatching { ctaFocusRequester.requestFocus() }
+                                            hasBio -> bioFocusRequester.claimFocusOrReport("person_bio", "filter_left")
+                                        }
+                                    }
+                                } else null,
+                                modifier = if (attachRequester) {
+                                    Modifier.focusRequester(selectedFilterFocusRequester)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                        }
+                    }
+
+                    if (showLibraryFilter) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .padding(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            listOf(
+                                TvPersonLibraryFilter.All to "All",
+                                TvPersonLibraryFilter.InLibrary to "In Lib",
+                                TvPersonLibraryFilter.External to "External",
+                            ).forEach { (libFilter, lbl) ->
+                                FilmographySegmentedTab(
+                                    label = lbl,
+                                    selected = state.selectedLibraryFilter == libFilter,
+                                    compact = true,
+                                    onClick = { onLibraryFilterSelected(libFilter) },
+                                    onMoveDown = {
+                                        if (mergedCredits.isNotEmpty()) {
+                                            runCatching { firstCreditFocusRequester.requestFocus() }
+                                        }
+                                    },
+                                    onMoveLeftAtStart = null,
+                                )
+                            }
+                        }
+                    }
+
+                    if (showRoleFilter) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .padding(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            listOf(
+                                TvPersonRoleFilter.All to "All",
+                                TvPersonRoleFilter.Acting to "Acting",
+                                TvPersonRoleFilter.Crew to "Crew",
+                            ).forEach { (roleFilter, lbl) ->
+                                FilmographySegmentedTab(
+                                    label = lbl,
+                                    selected = state.selectedRoleFilter == roleFilter,
+                                    compact = true,
+                                    onClick = { onRoleFilterSelected(roleFilter) },
+                                    onMoveDown = {
+                                        if (mergedCredits.isNotEmpty()) {
+                                            runCatching { firstCreditFocusRequester.requestFocus() }
+                                        }
+                                    },
+                                    onMoveLeftAtStart = null,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    if (!showLibraryFilter && !showRoleFilter) {
+                        tvPersonFilmographyCountLabel(
+                            total = displayedTotal,
+                            loaded = mergedCredits.size,
+                            hasMore = state.hasMore,
+                        )?.let { countLabel ->
+                            Text(
+                                text = countLabel.uppercase(Locale.getDefault()),
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 10.sp,
+                                letterSpacing = 1.1.sp,
+                                color = FilmographyDimMono,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(Color.White.copy(alpha = 0.07f)),
+                )
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .onFocusChanged { listHasFocus = it.hasFocus },
+                ) {
+                    when {
+                        state.isLoadingItems && mergedCredits.isEmpty() -> {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Text(stringResource(CommonR.string.common_retry), style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    text = stringResource(CommonR.string.person_filmography).uppercase(Locale.getDefault()) + "…",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp,
+                                    letterSpacing = 1.4.sp,
+                                    color = FilmographyDimMono,
+                                )
+                            }
+                        }
+
+                        state.pagingError != null && mergedCredits.isEmpty() -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(24.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = state.pagingError.text(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = FilmographyMutedMono,
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Button(
+                                    onClick = onRetryItems,
+                                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(CommonR.string.common_retry),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                            }
+                        }
+
+                        entries.isEmpty() -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.TopStart,
+                            ) {
+                                Text(
+                                    text = stringResource(CommonR.string.person_emptyGrid).uppercase(Locale.getDefault()),
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp,
+                                    letterSpacing = 1.4.sp,
+                                    color = FilmographyDimMono,
+                                )
+                            }
+                        }
+
+                        else -> {
+                            key(state.selectedFilter, state.selectedLibraryFilter, state.selectedRoleFilter) {
+                                LazyColumn(
+                                    state = listState,
+                                    contentPadding = PaddingValues(top = 6.dp, bottom = 20.dp),
+                                    modifier = Modifier.fillMaxSize(),
+                                ) {
+                                    items(
+                                        items = entries,
+                                        key = { it.key },
+                                    ) { entry ->
+                                        when (entry) {
+                                            is FilmographyEntry.YearHeader -> {
+                                                FilmographyYearDivider(yearLabel = entry.label)
+                                            }
+                                            is FilmographyEntry.CreditRow -> {
+                                                val isRestoreTarget =
+                                                    restoration.requesterItemIndex == entry.creditIndex
+                                                if (isRestoreTarget) {
+                                                    DisposableEffect(entry.credit.key) {
+                                                        restoration.onRequesterAttached(entry.credit.key)
+                                                        onDispose { restoration.onRequesterAttached(null) }
+                                                    }
+                                                }
+                                                val rowModifier = Modifier
+                                                    .then(
+                                                        if (entry.isFirstCredit) {
+                                                            Modifier.focusRequester(firstCreditFocusRequester)
+                                                        } else {
+                                                            Modifier
+                                                        },
+                                                    )
+                                                    .then(
+                                                        if (isRestoreTarget) {
+                                                            Modifier.focusRequester(restoreItemFocusRequester)
+                                                        } else {
+                                                            Modifier
+                                                        },
+                                                    )
+
+                                                FilmographyCreditRow(
+                                                    credit = entry.credit,
+                                                    showMediaTypeTag = state.selectedFilter == TvPersonMediaFilter.All,
+                                                    isFirstCredit = entry.isFirstCredit,
+                                                    onFocused = { focused ->
+                                                        if (focused) {
+                                                            focusedCreditKey = entry.credit.key
+                                                            restoration.onItemFocused(entry.credit.key, entry.creditIndex)
+                                                            if (state.hasMore && entry.creditIndex >= mergedCredits.lastIndex - 8) {
+                                                                onLoadMore()
+                                                            }
+                                                        } else {
+                                                            restoration.onItemFocusLost(entry.credit.key)
+                                                        }
+                                                    },
+                                                    onMoveUpFromFirst = {
+                                                        runCatching { selectedFilterFocusRequester.requestFocus() }
+                                                    },
+                                                    onMoveLeft = when {
+                                                        hasPreviewAction -> {
+                                                            { runCatching { ctaFocusRequester.requestFocus() } }
+                                                        }
+                                                        hasBio -> {
+                                                            { bioFocusRequester.claimFocusOrReport("person_bio", "row_left") }
+                                                        }
+                                                        else -> null
+                                                    },
+                                                    onClick = {
+                                                        restoration.onItemClicked(
+                                                            itemId = entry.credit.key,
+                                                            index = entry.creditIndex,
+                                                        )
+                                                        openCreditAction(entry.credit)
+                                                    },
+                                                    modifier = rowModifier,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            },
-            emptyState = {
-                TvCatalogEmptyState(message = stringResource(CommonR.string.person_emptyGrid))
-            },
+            }
+        }
+    }
+}
+
+// ============================================================================
+// Ambient Backdrop + Gradient Scrim (.fbd + .fscrim)
+// ============================================================================
+
+@Composable
+private fun FilmographyAmbientBackdrop(credit: TvFilmographyCredit?) {
+    // Gradient-only background while browsing filmography (backdrop appears once an item is selected/opened)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(FilmographyBg),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            SiloPeach.copy(alpha = 0.20f),
+                            SiloPeach.copy(alpha = 0.06f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(140f, 40f),
+                        radius = 820f,
+                    ),
+                ),
         )
     }
 }
 
 // ============================================================================
-// Header (portrait + name + metadata badges + bio)
+// Left Column — Identity + Focused Credit Preview + Bio
 // ============================================================================
 
-// tvOS `TVPersonDetailContent.header` at half scale: 300pt portrait, 48pt
-// portrait↔text gap, 72pt bold name, 22pt column spacing, 10pt column top
-// inset, secondary-gray bio capped at 7 lines / 920pt width.
 @Composable
-private fun PersonHeader(person: Person, bioFocusRequester: FocusRequester) {
+private fun PersonIdentityBlock(
+    person: Person,
+    department: String? = null,
+    totalCredits: Int,
+    inLibraryCount: Int,
+    externalCount: Int = 0,
+    hasMore: Boolean,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        PersonPortrait(person = person)
+        PersonSquarePortrait(person = person)
+
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(top = 5.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp),
+                .padding(top = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
                 text = person.name,
                 color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 36.sp,
-                lineHeight = 40.sp,
-                letterSpacing = 0.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 26.sp,
+                lineHeight = 29.sp,
+                letterSpacing = (-0.4).sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+
             val badges = personMetadataBadges(person, todayIso = LocalDate.now().toString())
-            if (badges.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    badges.forEach { badge -> MetadataBadge(text = badge.text()) }
-                }
+            val metaBits = buildList {
+                department?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it.uppercase(Locale.getDefault())) }
+                badges.forEach { add(it.text().uppercase(Locale.getDefault())) }
             }
-            val bio = cleanPersonBio(person.bio)
-            if (bio != null) {
-                TvExpandablePersonBio(bio = bio, focusRequester = bioFocusRequester)
-            } else {
+            if (metaBits.isNotEmpty()) {
                 Text(
-                    text = stringResource(CommonR.string.person_noBio),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
-                    color = Color.White.copy(alpha = 0.48f),
-                    modifier = Modifier.widthIn(max = 530.dp),
+                    text = metaBits.joinToString(" · "),
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    letterSpacing = 1.1.sp,
+                    color = FilmographyMutedMono,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            tvPersonFilmographyCountLabel(
+                total = totalCredits,
+                loaded = totalCredits,
+                hasMore = hasMore,
+            )?.let { countText ->
+                val summary = when {
+                    externalCount > 0 && inLibraryCount > 0 ->
+                        "${countText.uppercase(Locale.getDefault())} · $inLibraryCount IN LIBRARY · $externalCount EXTERNAL"
+                    inLibraryCount > 0 ->
+                        "${countText.uppercase(Locale.getDefault())} · IN YOUR LIBRARY"
+                    else ->
+                        countText.uppercase(Locale.getDefault())
+                }
+                Text(
+                    text = summary,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.1.sp,
+                    color = SiloPeach.copy(alpha = 0.88f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
     }
 }
 
-/**
- * The person bio as a focus stop: reachable by pressing Up from the filter
- * chips, clamped to 7 lines at rest with the [TvExpandableSynopsis]-style
- * focus fill. OK/Select opens the full bio in a scrollable modal overlay
- * ([TvPersonBioDialog]) instead of expanding in place — long bios (which
- * push the whole page down when inlined) scroll inside the modal.
- */
+@Composable
+private fun PersonSquarePortrait(person: Person) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = Modifier
+            .size(96.dp)
+            .clip(shape)
+            .background(DarkSurfaceElevated)
+            .border(1.dp, Color.White.copy(alpha = 0.14f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!person.photoUrl.isNullOrBlank()) {
+            ThumbhashImage(
+                url = person.photoUrl,
+                thumbhash = person.photoThumbhash,
+                contentDescription = person.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                text = person.initials(),
+                fontSize = 30.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = FilmographyMutedMono,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun FocusedCreditPreviewBlock(
+    credit: TvFilmographyCredit?,
+    logoUrl: String?,
+    fanartLogo: FanartPluginLogo? = null,
+    logoKnown: Boolean,
+    isLoading: Boolean,
+    ctaFocusRequester: FocusRequester,
+    onOpenCredit: () -> Unit,
+    onMoveRightFromCta: () -> Unit,
+    onMoveDownFromCta: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    if (credit == null) {
+        if (!isLoading) {
+            Text(
+                text = stringResource(CommonR.string.person_emptyGrid),
+                style = MaterialTheme.typography.bodyMedium,
+                color = FilmographyDimMono,
+                modifier = modifier,
+            )
+        }
+        return
+    }
+
+    val mediaLabel = remember(credit.mediaType) {
+        when (credit.mediaType.lowercase(Locale.US)) {
+            "movie" -> "MOVIE"
+            "series", "show", "tv" -> "SERIES"
+            "audiobook" -> "AUDIOBOOK"
+            "music", "album" -> "MUSIC"
+            else -> credit.mediaType.uppercase(Locale.US)
+        }
+    }
+    val contentRating: String?
+    val runtime: Int?
+    val ratingPrimary: Double?
+    val rtCritic: Int?
+    val genres: List<String>
+    val synopsis: String
+    val ctaLabel: String?
+    val isInLibrary: Boolean
+
+    when (credit) {
+        is TvFilmographyCredit.InLibrary -> {
+            val item = credit.item
+            contentRating = item.contentRating
+            runtime = item.runtime
+            ratingPrimary = item.ratingImdb ?: item.ratingTmdb
+            rtCritic = item.ratingRtCritic
+            genres = item.genres
+            synopsis = item.overview?.trim().orEmpty().ifEmpty { "Available in your Silo library." }
+            ctaLabel = if (mediaLabel == "SERIES") "Open Series Page" else "Open Movie Page"
+            isInLibrary = true
+        }
+        is TvFilmographyCredit.External -> {
+            val detail = credit.detail
+            contentRating = detail?.contentRating?.takeIf { it.isNotBlank() }
+            runtime = detail?.runtime
+            ratingPrimary = detail?.voteAverage?.takeIf { it > 0.0 } ?: credit.credit.voteAverage
+            rtCritic = detail?.ratings?.firstOrNull { it.source == "rt_critic" }?.score?.toInt()
+            genres = detail?.genres.orEmpty()
+            synopsis = detail?.overview?.trim()?.takeIf { it.isNotEmpty() }
+                ?: credit.credit.overview.takeIf { it.isNotBlank() }
+                ?: "External TMDB credit — select to view details, trailers, or request."
+            isInLibrary = credit.inLibrary
+            ctaLabel = when {
+                isInLibrary -> if (mediaLabel == "SERIES") "Open Series Page" else "Open Movie Page"
+                credit.credit.tmdbId > 0 -> "Open Details / Request"
+                else -> null
+            }
+        }
+    }
+
+    val kickerParts = buildList {
+        add(mediaLabel)
+        add(if (isInLibrary) "IN LIBRARY" else "NOT IN LIBRARY")
+        contentRating?.takeIf { it.isNotBlank() }?.let { add(it.uppercase(Locale.US)) }
+        if (credit.year > 0) add(credit.year.toString()) else add("TBA")
+        runtime?.takeIf { it > 0 }?.let { mins ->
+            val h = mins / 60
+            val m = mins % 60
+            add(if (h > 0) "${h}H ${m}M" else "${m}M")
+        }
+        credit.roleText.takeIf { it.isNotBlank() }?.let { add(it) }
+    }
+
+    val titleSize = when {
+        credit.title.length > 42 -> 21.sp
+        credit.title.length > 26 -> 25.sp
+        else -> 29.sp
+    }
+
+    val metaParts = buildList {
+        if (ratingPrimary != null && ratingPrimary > 0.0) {
+            add("★ ${String.format(Locale.US, "%.1f", ratingPrimary)}")
+        }
+        rtCritic?.takeIf { it > 0 }?.let { add("$it% RT") }
+        if (genres.isNotEmpty()) {
+            add(genres.take(2).joinToString(", ").uppercase(Locale.US))
+        }
+    }
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // 1. Fixed 16dp Kicker line (never shifts elements below)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(16.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = kickerParts.joinToString(" · "),
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Medium,
+                fontSize = 10.sp,
+                lineHeight = 14.sp,
+                letterSpacing = 1.1.sp,
+                color = FilmographyMutedMono,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        // 2. Fixed 96dp × 420dp Clearlogo / Title slot (buttons below never move)
+        val shownLogoUrl = titleLogoUrl(logoUrl)
+        val fanartBytes = fanartLogo?.imageBytes
+        val resolvedLogoData: Any? = when {
+            fanartBytes != null && fanartBytes.isNotEmpty() -> fanartBytes
+            !shownLogoUrl.isNullOrBlank() -> shownLogoUrl
+            else -> null
+        }
+        val logoDataKey: String = when {
+            fanartBytes != null && fanartBytes.isNotEmpty() && fanartLogo != null -> fanartLogo.cacheKey
+            !shownLogoUrl.isNullOrBlank() -> shownLogoUrl
+            else -> ""
+        }
+        var logoReady by remember(credit.key, logoDataKey) { mutableStateOf(false) }
+        var logoFailed by remember(credit.key, logoDataKey) { mutableStateOf(false) }
+        var fallbackGraceElapsed by remember(credit.key) { mutableStateOf(false) }
+        LaunchedEffect(credit.key, logoKnown, logoDataKey) {
+            fallbackGraceElapsed = false
+            if (logoKnown && resolvedLogoData == null) {
+                fallbackGraceElapsed = true
+            } else {
+                delay(240)
+                fallbackGraceElapsed = true
+            }
+        }
+        val showTextFallback = when {
+            logoFailed -> true
+            logoKnown && resolvedLogoData == null -> true
+            !logoReady && fallbackGraceElapsed -> true
+            else -> false
+        }
+        Box(
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .height(96.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (showTextFallback) {
+                Text(
+                    text = credit.title,
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = titleSize,
+                    lineHeight = (titleSize.value + 4f).sp,
+                    letterSpacing = (-0.5).sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (resolvedLogoData != null && !logoFailed) {
+                val logoContext = LocalContext.current
+                val logoRequest = remember(logoDataKey) {
+                    ImageRequest.Builder(logoContext)
+                        .data(resolvedLogoData)
+                        .apply {
+                            if (resolvedLogoData is ByteArray && fanartLogo != null) {
+                                memoryCacheKey(fanartLogo.cacheKey)
+                            }
+                        }
+                        .trimTransparentLogo()
+                        .build()
+                }
+                AsyncImage(
+                    model = logoRequest,
+                    contentDescription = credit.title,
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.CenterStart,
+                    onSuccess = { logoReady = true },
+                    onError = { logoFailed = true },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .alpha(if (logoReady) 1f else 0f),
+                )
+            }
+        }
+
+        // 3. Fixed 18dp Rating / Genres line
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(18.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (metaParts.isNotEmpty()) {
+                Text(
+                    text = metaParts.joinToString("  ·  "),
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.9.sp,
+                    color = FilmographyMetaText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        // 4. Fixed 60dp 3-line Synopsis slot
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp),
+            contentAlignment = Alignment.TopStart,
+        ) {
+            Text(
+                text = synopsis,
+                color = FilmographyBodyText,
+                fontSize = 13.5.sp,
+                lineHeight = 19.5.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        // 5. Fixed 36dp Interactive CTA slot (never jumps as credits change)
+        Box(
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .fillMaxWidth()
+                .height(36.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (ctaLabel != null) {
+                val pillShape = RoundedCornerShape(999.dp)
+                Surface(
+                    onClick = onOpenCredit,
+                    shape = ClickableSurfaceDefaults.shape(pillShape),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = SiloPeach,
+                        contentColor = FilmographyActiveInk,
+                        focusedContainerColor = Color.White,
+                        focusedContentColor = FilmographyActiveInk,
+                        pressedContainerColor = SiloPeach,
+                        pressedContentColor = FilmographyActiveInk,
+                    ),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+                    border = ClickableSurfaceDefaults.border(
+                        border = Border(border = BorderStroke(1.dp, SiloPeach), shape = pillShape),
+                        focusedBorder = Border(border = BorderStroke(2.dp, SiloPeach), shape = pillShape),
+                    ),
+                    modifier = Modifier
+                        .height(34.dp)
+                        .focusRequester(ctaFocusRequester)
+                        .onPreviewKeyEvent { ev ->
+                            when {
+                                ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionRight -> {
+                                    onMoveRightFromCta()
+                                    true
+                                }
+                                ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionDown && onMoveDownFromCta != null -> {
+                                    onMoveDownFromCta()
+                                    true
+                                }
+                                else -> false
+                            }
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isInLibrary) Icons.Filled.PlayArrow else Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = ctaLabel,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ============================================================================
+// Right Column — Segmented Pill Tabs + Year Dividers + Edge-to-Edge Rows
+// ============================================================================
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun FilmographySegmentedTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onMoveDown: () -> Unit,
+    onMoveLeftAtStart: (() -> Unit)?,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val pillShape = RoundedCornerShape(999.dp)
+
+    val bg by animateColorAsState(
+        targetValue = when {
+            selected -> SiloPeach
+            isFocused -> Color.White.copy(alpha = 0.14f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(140),
+        label = "filmTabBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = when {
+            selected -> FilmographyActiveInk
+            isFocused -> Color.White
+            else -> FilmographyMetaText
+        },
+        animationSpec = tween(140),
+        label = "filmTabFg",
+    )
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(pillShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = bg,
+            contentColor = fg,
+            focusedContainerColor = if (selected) SiloPeach else Color.White.copy(alpha = 0.16f),
+            focusedContentColor = if (selected) FilmographyActiveInk else Color.White,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = FilmographyActiveInk,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = pillShape),
+            focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = pillShape),
+        ),
+        modifier = modifier.onPreviewKeyEvent { ev ->
+            when {
+                ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionDown -> {
+                    onMoveDown()
+                    true
+                }
+                ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft && onMoveLeftAtStart != null -> {
+                    onMoveLeftAtStart()
+                    true
+                }
+                else -> false
+            }
+        },
+    ) {
+        Text(
+            text = label,
+            fontSize = if (compact) 11.sp else 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = fg,
+            maxLines = 1,
+            modifier = Modifier.padding(
+                horizontal = if (compact) 10.dp else 12.dp,
+                vertical = if (compact) 5.dp else 5.5.dp,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun FilmographyYearDivider(yearLabel: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = yearLabel,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Medium,
+            fontSize = 11.5.sp,
+            letterSpacing = 1.6.sp,
+            color = FilmographyDimMono,
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.12f)),
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun FilmographyCreditRow(
+    credit: TvFilmographyCredit,
+    showMediaTypeTag: Boolean,
+    isFirstCredit: Boolean,
+    onFocused: (Boolean) -> Unit,
+    onMoveUpFromFirst: () -> Unit,
+    onMoveLeft: (() -> Unit)?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    LaunchedEffect(isFocused) { onFocused(isFocused) }
+
+    val trailingLabel = remember(credit, showMediaTypeTag) {
+        buildList {
+            if (showMediaTypeTag) {
+                add(
+                    when (credit.mediaType.lowercase(Locale.US)) {
+                        "movie" -> "MOVIE"
+                        "series", "show", "tv" -> "TV"
+                        else -> credit.mediaType.uppercase(Locale.US)
+                    },
+                )
+            }
+            when (credit) {
+                is TvFilmographyCredit.InLibrary -> {
+                    val rating = credit.item.ratingImdb ?: credit.item.ratingTmdb
+                    if (rating != null && rating > 0.0) {
+                        add("★ ${String.format(Locale.US, "%.1f", rating)}")
+                    } else if (!showMediaTypeTag && credit.item.genres.isNotEmpty()) {
+                        add(credit.item.genres.first().uppercase(Locale.US))
+                    }
+                }
+                is TvFilmographyCredit.External -> {
+                    val rating = credit.detail?.voteAverage ?: credit.credit.voteAverage
+                    if (rating != null && rating > 0.0) {
+                        add("★ ${String.format(Locale.US, "%.1f", rating)}")
+                    }
+                }
+            }
+        }.joinToString(" · ")
+    }
+
+    val titleColor = when {
+        isFocused -> FilmographyActiveInk
+        credit.inLibrary -> Color.White
+        else -> Color.White.copy(alpha = 0.88f)
+    }
+    val roleSubColor = if (isFocused) FilmographyActiveInk.copy(alpha = 0.72f) else Color(0xFF8D9AB0)
+    val subColor = if (isFocused) FilmographyActiveInk.copy(alpha = 0.72f) else FilmographyDimMono
+    val badgeColor = when {
+        isFocused -> FilmographyActiveInk
+        credit.inLibrary -> SiloPeach
+        else -> SiloPeach.copy(alpha = 0.90f)
+    }
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(RectangleShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = Color.White,
+            focusedContainerColor = SiloPeach,
+            focusedContentColor = FilmographyActiveInk,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = FilmographyActiveInk,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = RectangleShape),
+            focusedBorder = Border(border = BorderStroke(0.dp, Color.Transparent), shape = RectangleShape),
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = if (credit.roleText.isNotBlank()) 46.dp else 40.dp)
+            .onPreviewKeyEvent { ev ->
+                when {
+                    isFirstCredit && ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp -> {
+                        onMoveUpFromFirst()
+                        true
+                    }
+                    ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft && onMoveLeft != null -> {
+                        onMoveLeft()
+                        true
+                    }
+                    else -> false
+                }
+            },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                Text(
+                    text = credit.title,
+                    color = titleColor,
+                    fontWeight = if (credit.inLibrary || isFocused) FontWeight.SemiBold else FontWeight.Medium,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (credit.roleText.isNotBlank()) {
+                    Text(
+                        text = credit.roleText,
+                        color = roleSubColor,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (trailingLabel.isNotEmpty()) {
+                Text(
+                    text = trailingLabel,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.0.sp,
+                    color = subColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(
+                modifier = Modifier.width(48.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                if (credit.inLibrary) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = badgeColor,
+                        modifier = Modifier.size(16.dp),
+                    )
+                } else {
+                    val pillBorder = if (isFocused) FilmographyActiveInk.copy(alpha = 0.35f) else SiloPeach.copy(alpha = 0.50f)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .border(1.dp, pillBorder, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "TMDB",
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 8.5.sp,
+                            letterSpacing = 0.8.sp,
+                            color = badgeColor,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ============================================================================
+// Expandable Bio + Modal Dialog
+// ============================================================================
+
 @Composable
 private fun TvExpandablePersonBio(
     bio: String,
     focusRequester: FocusRequester,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveRight: () -> Unit,
 ) {
     var showFullBio by remember(bio) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(10.dp)
 
     Column(
         modifier = Modifier
-            .widthIn(max = 530.dp)
-            .then(
-                if (isFocused) {
-                    Modifier.background(
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                        shape = shape,
-                    )
-                } else {
-                    Modifier
-                },
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (isFocused) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .border(
+                width = if (isFocused) 1.5.dp else 0.dp,
+                color = if (isFocused) Color.White else Color.Transparent,
+                shape = shape,
             )
             .focusRequester(focusRequester)
+            .onPreviewKeyEvent { ev ->
+                when {
+                    ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionRight -> {
+                        onMoveRight()
+                        true
+                    }
+                    ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp && onMoveUp != null -> {
+                        onMoveUp()
+                        true
+                    }
+                    else -> false
+                }
+            }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
             ) { showFullBio = true }
-            .padding(vertical = 4.dp),
+            .padding(horizontal = if (isFocused) 10.dp else 0.dp, vertical = 6.dp),
     ) {
         Text(
             text = bio,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
-            color = PersonSecondaryText,
-            maxLines = 7,
+            fontSize = 12.5.sp,
+            lineHeight = 17.5.sp,
+            color = if (isFocused) Color.White.copy(alpha = 0.92f) else FilmographyDimMono,
+            maxLines = 4,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -429,12 +1616,8 @@ private fun TvExpandablePersonBio(
             bio = bio,
             onDismiss = { showFullBio = false },
         )
-        // Dismissing the focusable Popup drops window focus back on the page
-        // with no saved target; put it back on the bio the user launched from.
         DisposableEffect(Unit) {
             onDispose {
-                // Teardown: no scope left to retry in, but a dropped claim here
-                // leaves the page with nothing focused after the popup closes.
                 focusRequester.claimFocusOrReport(
                     target = "person_bio",
                     action = "popup_dismissed",
@@ -444,11 +1627,6 @@ private fun TvExpandablePersonBio(
     }
 }
 
-/**
- * Full-bio modal for TV, following the [TvMediaInfoDialog] idiom: a
- * window-level focusable Popup over a dimmed scrim, D-pad Up/Down scrolls
- * the text, Back or OK dismisses.
- */
 @Composable
 private fun TvPersonBioDialog(
     bio: String,
@@ -459,7 +1637,7 @@ private fun TvPersonBioDialog(
     val scrollState = rememberScrollState()
     val scrollScope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(50)
+        delay(50)
         requestFocusUntilObserved(
             maxAttempts = TvContentInitialFocusMaxAttempts,
             awaitAttempt = { withFrameNanos { } },
@@ -524,44 +1702,10 @@ private fun TvPersonBioDialog(
                             fontSize = 16.sp,
                             lineHeight = 23.sp,
                         ),
-                        color = Color.White.copy(alpha = 0.82f),
+                        color = Color.White.copy(alpha = 0.85f),
                     )
                 }
             }
-        }
-    }
-}
-
-// tvOS `PersonPortrait(width: 300)` at half scale: 150×225dp, 12pt corner
-// radius → 6dp, hairline white stroke, initials fallback at width × 0.28.
-@Composable
-private fun PersonPortrait(person: Person) {
-    val width = 150.dp
-    val height = (width.value * 1.5f).dp
-    val shape = RoundedCornerShape(6.dp)
-    Box(
-        modifier = Modifier
-            .size(width = width, height = height)
-            .clip(shape)
-            .background(DarkSurfaceElevated)
-            .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!person.photoUrl.isNullOrBlank()) {
-            ThumbhashImage(
-                url = person.photoUrl,
-                thumbhash = person.photoThumbhash,
-                contentDescription = person.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Text(
-                text = person.initials(),
-                fontSize = 42.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = PersonSecondaryText,
-            )
         }
     }
 }
@@ -577,209 +1721,8 @@ private fun Person.initials(): String {
     return letters.ifEmpty { "?" }
 }
 
-// tvOS metadata badge (20pt small font, 16×8 capsule padding), sized up from
-// the strict halving for readability alongside the bio and filter pills.
-@Composable
-private fun MetadataBadge(text: String) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-            ),
-            color = Color.White.copy(alpha = 0.85f),
-            fontWeight = FontWeight.Medium,
-        )
-    }
-}
-
-// ============================================================================
-// Filmography header (title + count + media-type filter chips)
-// ============================================================================
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FilmographyHeader(
-    selected: TvPersonMediaFilter,
-    availableFilters: List<TvPersonMediaFilter>,
-    totalLoaded: Int,
-    totalItems: Int,
-    hasMore: Boolean,
-    /**
-     * Attaches to the SELECTED chip — the entry point on a fresh arrival, and
-     * the chip to restore after a filter change recreates this row.
-     */
-    selectedFilterFocusRequester: FocusRequester,
-    onMoveUp: () -> Unit,
-    onSelect: (TvPersonMediaFilter) -> Unit,
-) {
-    // tvOS `filmographyHeader` at half scale: title-case 36pt semibold
-    // headline with the count label sitting beside it at the baseline,
-    // 20pt gap down to the filter chips.
-    Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(CommonR.string.person_filmography),
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 18.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.sp,
-                ),
-                color = Color.White,
-            )
-            tvPersonFilmographyCountLabel(total = totalItems, loaded = totalLoaded, hasMore = hasMore)?.let { label ->
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
-                    ),
-                    color = PersonSecondaryText,
-                    // Optical baseline alignment against the headline.
-                    modifier = Modifier.padding(bottom = 2.dp),
-                )
-            }
-        }
-        FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .onPreviewKeyEvent { event ->
-                    if (event.key == Key.DirectionUp) {
-                        if (event.type == KeyEventType.KeyDown) onMoveUp()
-                        // The identity header is intentionally non-focusable;
-                        // consume both phases so Compose's geometric search
-                        // cannot dead-end or jump outside the page.
-                        true
-                    } else {
-                        false
-                    }
-                },
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            availableFilters.forEachIndexed { index, filter ->
-                FilterChoiceChip(
-                    label = stringResource(filter.title),
-                    selected = filter == selected,
-                    onClick = { onSelect(filter) },
-                    // Falls back to the first chip when the selection is not
-                    // among the available filters, so the requester is never
-                    // left unattached.
-                    modifier = if (
-                        filter == selected ||
-                        (index == 0 && selected !in availableFilters)
-                    ) {
-                        Modifier.focusRequester(selectedFilterFocusRequester)
-                    } else {
-                        Modifier
-                    },
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun FilterChoiceChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-
-    val container = when {
-        isFocused -> Color.White.copy(alpha = 0.94f)
-        selected -> Color.White.copy(alpha = 0.22f)
-        else -> Color.White.copy(alpha = 0.08f)
-    }
-    val foreground = when {
-        isFocused -> Color.Black
-        selected -> Color.White
-        else -> Color.White.copy(alpha = 0.85f)
-    }
-
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = container,
-            contentColor = foreground,
-            focusedContainerColor = Color.White.copy(alpha = 0.94f),
-            focusedContentColor = Color.Black,
-            pressedContainerColor = Color.White.copy(alpha = 0.94f),
-            pressedContentColor = Color.Black,
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (selected) Color.White.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f),
-                ),
-                shape = RoundedCornerShape(999.dp),
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(0.dp, Color.Transparent),
-                shape = RoundedCornerShape(999.dp),
-            ),
-        ),
-        modifier = modifier,
-    ) {
-        Text(
-            text = label,
-            // Sized up from the strict tvOS halving (22pt caption → 11sp)
-            // for readability, padding scaled with it.
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-            ),
-            color = foreground,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
-        )
-    }
-}
-
-// Matches BrowseGridColumns — the person grid used 7 columns, so its cards
-// rendered smaller than every other grid in the app (QA 2026-07-08). tvOS
-// `TVCatalogGrid` runs 6 columns with 40pt column spacing.
-private const val PersonGridColumns = 6
-private val PersonGridItemSpacing = 20.dp
-
-/** tvOS `continuumSecondaryText` (#99EDEDED). */
-private val PersonSecondaryText = Color(0x99EDEDED)
-
-// Server bios often arrive with a dangling "..."/"…" truncation marker —
-// on its own line (any Unicode line break) or stacked straight after the
-// sentence period ("career...."). Strip the whole trailing dot/whitespace
-// run and restore a single period, so the bio ends cleanly; genuinely long
-// bios still get Compose's own overflow ellipsis at the 7-line cap.
 private fun cleanPersonBio(raw: String?): String? {
     var text = raw?.trim().orEmpty()
-    // TMDB bios sourced from Wikipedia carry a trailing attribution
-    // paragraph ("Description above from the Wikipedia article …, licensed
-    // under CC-BY-SA, full list of contributors on Wikipedia."). The 7-line
-    // clamp truncated at the BLANK separator line before it, rendering a
-    // lone "…" on its own line. Drop the paragraph — the same net content
-    // tvOS displays after its own line clamp, minus the artifact.
     val attributionIndex = text.indexOf(
         "Description above from the Wikipedia",
         ignoreCase = true,
@@ -789,17 +1732,13 @@ private fun cleanPersonBio(raw: String?): String? {
     }
     if (text.endsWith("…") || text.endsWith("...")) {
         text = text.trimEnd { it == '.' || it == '…' || it.isWhitespace() }
-        if (text.isNotEmpty() && !text.last().isLetterOrDigit()) {
-            // Ends in other punctuation ("?!,\"") — leave it as-is.
-        } else if (text.isNotEmpty()) {
+        if (text.isNotEmpty() && text.last().isLetterOrDigit()) {
             text += "."
         }
     }
     return text.takeIf { it.isNotBlank() }
 }
 
-// tvOS `personFilmographyCountLabel`: the known total wins ("72 titles"),
-// otherwise the loaded count with a "+" while more pages remain.
 @Composable
 private fun tvPersonFilmographyCountLabel(total: Int, loaded: Int, hasMore: Boolean): String? = when {
     total > 0 -> pluralStringResource(CommonR.plurals.library_titleCount, total, total, LocaleFormat.groupedCount(total))
@@ -807,13 +1746,3 @@ private fun tvPersonFilmographyCountLabel(total: Int, loaded: Int, hasMore: Bool
     hasMore -> pluralStringResource(CommonR.plurals.library_titleCountMore, loaded, loaded, LocaleFormat.groupedCount(loaded))
     else -> pluralStringResource(CommonR.plurals.library_titleCount, loaded, loaded, LocaleFormat.groupedCount(loaded))
 }
-
-private fun personWorkCardAspectRatio(item: BrowseItem): Float? =
-    if (item.type == "audiobook") {
-        1f
-    } else {
-        null
-    }
-
-/** The person header is a single full-span slot ahead of the poster grid. */
-private const val PersonGridHeaderSlots: Int = 1

@@ -149,6 +149,7 @@ internal data class CatalogBoxSetDetailWireV2(
     @SerialName("poster_thumbhash") val posterThumbhash: String? = null,
     @SerialName("backdrop_url") val backdropUrl: String? = null,
     @SerialName("backdrop_thumbhash") val backdropThumbhash: String? = null,
+    @SerialName("logo_url") val logoUrl: String? = null,
     @SerialName("movie_count") val movieCount: Int,
     @SerialName("played_count") val playedCount: Int,
     @SerialName("first_year") val firstYear: Int? = null,
@@ -157,7 +158,7 @@ internal data class CatalogBoxSetDetailWireV2(
 ) {
     fun toDomain() = CatalogBoxSetDetail(
         CatalogBoxSet(id, libraryId, title, overview, posterUrl, posterThumbhash, backdropUrl, backdropThumbhash,
-            movieCount, playedCount, firstYear, lastYear),
+            logoUrl, movieCount, playedCount, firstYear, lastYear),
         items,
     )
 }

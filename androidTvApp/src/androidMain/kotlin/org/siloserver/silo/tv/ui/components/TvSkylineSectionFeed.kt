@@ -2,22 +2,64 @@ package org.siloserver.silo.tv.ui.components
 
 import org.siloserver.silo.common.i18n.sectionTitle
 import org.siloserver.silo.model.catalog.seriesHeroBackdrop
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Text
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
+import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeachBright
+import org.siloserver.silo.tv.ui.theme.SiloPeachGlow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,6 +68,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -193,6 +236,12 @@ fun TvSkylineSectionFeed(
     onCollectionClick: ((SectionCollectionCard) -> Unit)? = null,
     /** Off on a Movies- or Series-scoped library page, where a collection's whole count is wrong. */
     showCollectionCounts: Boolean = true,
+    /** Renders row 0 as the full-bleed cinema showcase fold with Jump In pill and clean thumbnail dock. */
+    showcaseFirstRow: Boolean = false,
+    /** Direct play/resume handler for the showcase Jump In pill. */
+    onShowcasePlay: ((SectionItem) -> Unit)? = null,
+    /** When false, browse menus stay on a clean dark canvas without a focused item's background image. */
+    showBackdropImage: Boolean = true,
 ) {
     val exploresRows = onExploreAllForSection != null
     val opensCollections = onCollectionClick != null
@@ -576,6 +625,7 @@ fun TvSkylineSectionFeed(
                                     ImageRequest.Builder(context)
                                         .data(url)
                                         .size(heroPreload.logoWidth, heroPreload.logoHeight)
+                                        .trimTransparentLogo()
                                         .build(),
                                 )
                             }
@@ -614,18 +664,143 @@ fun TvSkylineSectionFeed(
         }
     }
 
-    LaunchedEffect(focusedRowIndex, rows.size) {
-        if (focusedRowIndex in rows.indices) {
+    var rowRelocationInFlight by remember { mutableStateOf(false) }
+    var showcaseRelocatingDown by remember { mutableStateOf(false) }
+    val rowContainerRequesters = remember { mutableMapOf<String, FocusRequester>() }
+
+    LaunchedEffect(focusedRowIndex, rows.size, rowRelocationInFlight) {
+        if (rowRelocationInFlight) return@LaunchedEffect
+        if (focusedRowIndex in rows.indices &&
+            (rowBandState.firstVisibleItemIndex != focusedRowIndex ||
+                rowBandState.firstVisibleItemScrollOffset != 0)
+        ) {
             rowBandState.animateScrollToItem(focusedRowIndex)
         }
     }
 
-    var rowRelocationInFlight by remember { mutableStateOf(false) }
+    val jumpInFocusRequester = remember { FocusRequester() }
+    var jumpInHasFocus by remember { mutableStateOf(false) }
+    val activeRowIndex = focusedRowIndex.coerceIn(0, rows.lastIndex.coerceAtLeast(0))
+    val activeRow = rows.getOrNull(activeRowIndex)
+    val activeRowIsShowcase = showcaseFirstRow &&
+        activeRow != null &&
+        !activeRow.isCollectionRow &&
+        activeRow.items.isNotEmpty()
+    val inShowcaseFold = activeRowIsShowcase && !showcaseRelocatingDown
+
+    LaunchedEffect(inShowcaseFold) {
+        if (!inShowcaseFold) jumpInHasFocus = false
+    }
+
+    val fallbackFirstRowFocusRequester = remember { FocusRequester() }
+    val resolvedFirstRowFocusRequester = firstRowFocusRequester ?: fallbackFirstRowFocusRequester
+    // Attached to the first row's LazyRow group (not a card). A programmatic
+    // focus request that targets a DESCENDANT of a focusRestorer group is
+    // cancelled by the restorer's custom `enter` (it restores, cancels, and
+    // the transaction rolls back), but a request ON the group itself is
+    // honored — so the reset ladder below hops onto the row first.
+    val firstRowContainerFocusRequester = firstRowContainerRequester ?: remember { FocusRequester() }
+    val detailReturnRowContainerFocusRequester = remember { FocusRequester() }
+    val detailReturnItemFocusRequester =
+        detailReturnCardFocusRequester ?: remember { FocusRequester() }
+
+    // Where the launch card is NOW. Resolved against the rows this feed
+    // actually renders — Skyline drops empty rows before layout, so a
+    // projection taken from further upstream would put these indices in a
+    // different coordinate space from the rows they address.
+    val returnSections = remember(rows, exploresRows) {
+        rows.toTvReturnSections(exploreAll = { it.showsExploreAll() })
+    }
+    val returnResolution: TvReturnResolution =
+        remember(returnSections, returnTarget, detailReturnPending) {
+            if (detailReturnPending) {
+                resolveTvReturnTarget(
+                    target = returnTarget,
+                    sections = returnSections,
+                    sectionsComplete = sectionsComplete,
+                )
+            } else {
+                TvReturnResolution.Empty
+            }
+        }
+    val currentResolution by rememberUpdatedState(returnResolution)
+    val locatedReturn = returnResolution as? TvReturnResolution.Located
+
+    fun rowContainerRequesterFor(rowIndex: Int): FocusRequester? {
+        val section = rows.getOrNull(rowIndex) ?: return null
+        return when {
+            rowIndex == 0 -> firstRowContainerFocusRequester
+            locatedReturn?.sectionIndex == rowIndex -> detailReturnRowContainerFocusRequester
+            else -> rowContainerRequesters.getOrPut(section.id) { FocusRequester() }
+        }
+    }
+
+    fun relocateShowcaseRow(targetRow: Int) {
+        if (targetRow !in rows.indices) return
+        rowRelocationInFlight = true
+        val expandingForCollection = inShowcaseFold && rows.getOrNull(targetRow)?.isCollectionRow == true
+        if (expandingForCollection) showcaseRelocatingDown = true
+        rowBandScope.launch {
+            try {
+                // Start scrolling and transfer focus to targetRow as soon as it enters
+                // the viewport (while the departing row is still composed) so focus never
+                // escapes to the sidebar or flickers on the Jump In pill mid-scroll.
+                val scrollJob = launch {
+                    rowBandState.animateScrollToItem(targetRow)
+                }
+                var frames = 0
+                while (
+                    frames < RelocationLayoutFrameBudget &&
+                    rowBandState.layoutInfo.visibleItemsInfo.none { it.index == targetRow }
+                ) {
+                    withFrameNanos { }
+                    frames++
+                }
+                val targetRequester = rowContainerRequesterFor(targetRow)
+                if (rowBandState.layoutInfo.visibleItemsInfo.any { it.index == targetRow }) {
+                    runCatching { targetRequester?.requestFocus() }
+                }
+                scrollJob.join()
+                withFrameNanos { }
+                if (focusedRowIndex != targetRow) {
+                    if (targetRow == 0) {
+                        runCatching { firstRowContainerFocusRequester.requestFocus() }
+                        withFrameNanos { }
+                        if (focusedRowIndex != 0) {
+                            runCatching { resolvedFirstRowFocusRequester.requestFocus() }
+                        }
+                    } else {
+                        repeat(3) {
+                            if (focusedRowIndex == targetRow) return@repeat
+                            runCatching { targetRequester?.requestFocus() }
+                            withFrameNanos { }
+                        }
+                    }
+                }
+                if (focusedRowIndex == targetRow &&
+                    showcaseFirstRow &&
+                    rows.getOrNull(targetRow)?.isCollectionRow != true
+                ) {
+                    // Exact alignment at (targetRow, 0) so the 108dp showcase dock clips
+                    // cleanly to the active row with zero bleed from the next row.
+                    rowBandState.scrollToItem(targetRow)
+                }
+            } finally {
+                showcaseRelocatingDown = false
+                rowRelocationInFlight = false
+            }
+        }
+    }
+
     val currentContentUpFallback = rememberUpdatedState<(Boolean) -> Boolean> { isRepeat ->
         val bandTopRow = rowBandState.firstVisibleItemIndex
-        // See tvSkylineEffectiveRow: the reported focused row can lag or be
-        // clamped; the band's top row is the ground truth it is checked against.
         val currentRow = tvSkylineEffectiveRow(focusedRowIndex, bandTopRow, rows.size)
+        if (inShowcaseFold && currentRow <= 0) {
+            if (!jumpInHasFocus && !isRepeat) {
+                runCatching { jumpInFocusRequester.requestFocus() }
+            }
+            return@rememberUpdatedState true
+        }
         when (
             tvSkylineUpAction(
                 currentRow = focusedRowIndex,
@@ -638,35 +813,30 @@ fun TvSkylineSectionFeed(
             TvSkylineUpAction.EnterMenu -> false
             TvSkylineUpAction.StayInContent -> true
             TvSkylineUpAction.TryPreviousRow -> {
-                if (focusManager.moveFocus(FocusDirection.Up)) {
+                val targetRow = (currentRow - 1).coerceAtLeast(0)
+                if (showcaseFirstRow && rows.getOrNull(targetRow)?.isCollectionRow != true) {
+                    relocateShowcaseRow(targetRow)
                     return@rememberUpdatedState true
                 }
-                // Previous row is scrolled off; bring it on-screen first, then
-                // move once the scroll settles. While this job owns relocation,
-                // key repeats are consumed instead of launching competing jobs.
-                rowRelocationInFlight = true
-                rowBandScope.launch {
-                    try {
-                        val targetRow = (currentRow - 1).coerceAtLeast(0)
-                        rowBandState.animateScrollToItem(targetRow)
-                        // On a slow device the row's cards can take more than one
-                        // frame to lay out after the scroll settles; moving before
-                        // they exist finds nothing and strands focus. Wait for the
-                        // target row to be present (bounded), then move.
-                        var frames = 0
-                        while (
-                            frames < RelocationLayoutFrameBudget &&
-                            rowBandState.layoutInfo.visibleItemsInfo.none { it.index == targetRow }
-                        ) {
-                            withFrameNanos { }
-                            frames++
-                        }
-                        withFrameNanos { }
-                        focusManager.moveFocus(FocusDirection.Up)
-                    } finally {
-                        rowRelocationInFlight = false
+                // Returning to Row 0's showcase fold or to an off-screen row must
+                // scroll first and target that row's focusRestorer container directly;
+                // blind spatial moveFocus(Up) can escape into the left sidebar rail or
+                // leave Row 0 + Row 1 both visible in the expanded band.
+                val targetAlreadyVisible = rowBandState.layoutInfo.visibleItemsInfo.any {
+                    it.index == targetRow && it.offset >= 0
+                }
+                if (targetRow > 0 && targetAlreadyVisible) {
+                    val targetRequester = rowContainerRequesterFor(targetRow)
+                    if (targetRequester != null && runCatching { targetRequester.requestFocus() }.isSuccess) {
+                        return@rememberUpdatedState true
+                    }
+                    if (focusManager.moveFocus(FocusDirection.Up)) {
+                        return@rememberUpdatedState true
                     }
                 }
+                // Bring the target row on-screen first, then focus its row container
+                // so focusRestorer lands cleanly on the exact remembered card.
+                relocateShowcaseRow(targetRow)
                 true
             }
         }
@@ -694,56 +864,12 @@ fun TvSkylineSectionFeed(
         marquee.backdropContent?.let { tintState.set(it.source, it.heroBackdropUrl) }
     }
 
-    val fallbackFirstRowFocusRequester = remember { FocusRequester() }
-    val resolvedFirstRowFocusRequester = firstRowFocusRequester ?: fallbackFirstRowFocusRequester
-    // Attached to the first row's LazyRow group (not a card). A programmatic
-    // focus request that targets a DESCENDANT of a focusRestorer group is
-    // cancelled by the restorer's custom `enter` (it restores, cancels, and
-    // the transaction rolls back), but a request ON the group itself is
-    // honored — so the reset ladder below hops onto the row first.
-    val firstRowContainerFocusRequester = firstRowContainerRequester ?: remember { FocusRequester() }
     // These consumption guards must survive the outer Main → ItemDetail → Main
     // round trip. Plain remember resets when the feed is disposed, replaying
     // both first-card effects after focusRestorer has correctly restored the
     // previously entered card.
     var initialFocusRequested by rememberSaveable { mutableStateOf(false) }
     var firstRowFocusRequest by remember { mutableIntStateOf(0) }
-    // Where the launch card is NOW. Resolved against the rows this feed
-    // actually renders — Skyline drops empty rows before layout, so a
-    // projection taken from further upstream would put these indices in a
-    // different coordinate space from the rows they address.
-    //
-    // Rows are treated as a complete snapshot: an aggregate feed response
-    // arrives whole, and a row trimmed to its item limit is capped rather than
-    // paged, so nothing further will load into it. SameSectionOnly because
-    // Home rows overlap — a title can sit in Continue Watching and Recently
-    // Added at once, and following an id across rows would jump focus to a
-    // copy the viewer never touched.
-    // The section map depends on the rows alone; the return target is re-armed
-    // on every focus move, so building the map inside the resolution remember
-    // copied every content id in the feed per keypress.
-    val returnSections = remember(rows, exploresRows) {
-        rows.toTvReturnSections(exploreAll = { it.showsExploreAll() })
-    }
-    val returnResolution: TvReturnResolution =
-        remember(returnSections, returnTarget, detailReturnPending) {
-            if (detailReturnPending) {
-                resolveTvReturnTarget(
-                    target = returnTarget,
-                    sections = returnSections,
-                    sectionsComplete = sectionsComplete,
-                )
-            } else {
-                TvReturnResolution.Empty
-            }
-        }
-    // Read fresh inside the retry ladders. The resolution is a plain remembered
-    // value, so a coroutine that captured it keeps working from the rows of the
-    // composition it launched in; a quiet refresh would leave it steering by a
-    // map of a feed that is no longer on screen.
-    val currentResolution by rememberUpdatedState(returnResolution)
-    val locatedReturn = returnResolution as? TvReturnResolution.Located
-
 
     // Landing is confirmed by identity, not by coordinates. The card at a
     // given index is not necessarily the card that was resolved, and an
@@ -753,9 +879,6 @@ fun TvSkylineSectionFeed(
         return focusedRowIndex == located.sectionIndex && focusedReturnItemId == located.itemId
     }
 
-    val detailReturnRowContainerFocusRequester = remember { FocusRequester() }
-    val detailReturnItemFocusRequester =
-        detailReturnCardFocusRequester ?: remember { FocusRequester() }
     // Plain remember on purpose: the shell's detail-return counter is also
     // plain remember, so after a round trip both reset and the fresh bump
     // (0 → 1) must not be mistaken for an already-applied one.
@@ -767,6 +890,44 @@ fun TvSkylineSectionFeed(
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val firstRowId = rows.firstOrNull()?.id
+
+    var showcaseFocusedRowIndex by remember { mutableIntStateOf(-1) }
+    var showcaseWrapRequest by remember { mutableIntStateOf(0) }
+    var showcaseWrapTargetRowId by remember { mutableStateOf<String?>(null) }
+    val showcaseTimerProgress = remember { Animatable(0f) }
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
+    val activeShowcaseItems = activeRow?.items.orEmpty()
+    val activeShowcaseIndex = when {
+        focusedItemIndex in activeShowcaseItems.indices -> focusedItemIndex
+        marquee.content != null -> activeShowcaseItems.indexOfFirst { it.contentId == marquee.content?.contentId }.coerceAtLeast(0)
+        else -> 0
+    }
+    val showcaseAutoAdvanceArmed = inShowcaseFold &&
+        activeShowcaseItems.size > 1 &&
+        !jumpInHasFocus &&
+        !rowRelocationInFlight &&
+        restorationsInFlight == 0 &&
+        showcaseFocusedRowIndex == activeRowIndex &&
+        lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+
+    LaunchedEffect(showcaseAutoAdvanceArmed, activeRow?.id, activeShowcaseIndex, activeShowcaseItems.size) {
+        showcaseTimerProgress.snapTo(0f)
+        if (!showcaseAutoAdvanceArmed) return@LaunchedEffect
+        showcaseTimerProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = TvShowcaseAutoAdvanceMs, easing = LinearEasing),
+        )
+        if (activeShowcaseIndex < activeShowcaseItems.lastIndex) {
+            val moved = focusManager.moveFocus(FocusDirection.Right)
+            if (!moved) {
+                showcaseWrapTargetRowId = activeRow?.id
+                showcaseWrapRequest++
+            }
+        } else {
+            showcaseWrapTargetRowId = activeRow?.id
+            showcaseWrapRequest++
+        }
+    }
 
     /**
      * Walk focus back to the resolved launch card, re-reading where that is on
@@ -990,37 +1151,76 @@ fun TvSkylineSectionFeed(
                 .background(MaterialTheme.colorScheme.background),
         ) {
             val presentation = LocalCardPresentation.current
-            val bandHeight = tvSkylineRowBandHeight(presentation)
+            val regularBandHeight = tvSkylineRowBandHeight(presentation)
                 .coerceAtMost(maxHeight * TvSkylineRowBandMaxFraction)
-            val trailingPreviewPadding = (bandHeight - TvSkylineRowBandBottomInset).coerceAtLeast(0.dp)
+            val bandHeight by animateDpAsState(
+                targetValue = if (inShowcaseFold) TvShowcaseBandHeight else regularBandHeight,
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                label = "tvSkylineBandHeight",
+            )
+            val trailingPreviewPadding = (regularBandHeight - TvSkylineRowBandBottomInset).coerceAtLeast(0.dp)
 
-            // Base content changes drive matching 240 ms backdrop and copy
-            // crossfades. Detail enrichment stays independent, mirroring tvOS:
-            // its line fades into reserved space and episode art may upgrade,
-            // but neither event replays/reflows the whole marquee.
             TvRootHeroBackdrop(
-                content = marquee.backdropContent,
+                content = if (showBackdropImage) marquee.backdropContent else null,
                 modifier = Modifier.fillMaxSize(),
             )
             TvFocusMarquee(
                 content = marquee.content,
                 detailLine = marquee.enrichment?.detailLine,
                 airDate = marquee.enrichment?.airDate,
+                runtimeMinutes = marquee.backdropContent?.runtimeMinutes,
                 translation = rememberTvMarqueeTranslation(
                     item = marquee.content?.source,
                     autoTranslate = isFeaturedMarqueeContent(marquee.content, rows),
                     onTranslated = onMarqueeTranslated,
                 ),
+                editorialShowcase = inShowcaseFold,
                 startPadding = TvSkyline.safeAreaX,
-                // Keep the marquee out of the top-menu-bar zone: the block is
-                // bottom-anchored and grows upward, and the raised typography
-                // floors made it tall enough to collide with the bar.
-                topPadding = TvSkyline.barTopInset + TvSkyline.barHeight,
-                bottomPadding = bandHeight + TvSkylineMarqueeBottomGap,
+                topPadding = TvPageBreadcrumbTopInset,
+                bottomPadding = if (inShowcaseFold) {
+                    bandHeight + TvShowcaseActionBarClearance
+                } else {
+                    bandHeight + TvSkylineMarqueeBottomGap
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .offset(y = contentVerticalOffset),
             )
+
+            // Showcase action pill ("Jump In" / "Play" + remaining time) and
+            // right-aligned carousel counter ("02 / 06  ── ━━ ──") above the active showcase row.
+            AnimatedVisibility(
+                visible = inShowcaseFold && marquee.content != null,
+                enter = fadeIn(tween(220)),
+                exit = fadeOut(tween(150)),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(
+                        start = TvSkyline.safeAreaX,
+                        end = 36.dp,
+                        bottom = bandHeight + 18.dp,
+                    ),
+            ) {
+                val activeContent = marquee.backdropContent ?: marquee.content
+                if (activeContent != null) {
+                    TvShowcaseActionDock(
+                        content = activeContent,
+                        activeIndex = activeShowcaseIndex,
+                        totalCount = activeShowcaseItems.size,
+                        timerProgress = showcaseTimerProgress.value,
+                        timerRunning = showcaseAutoAdvanceArmed,
+                        focusRequester = jumpInFocusRequester,
+                        downFocusRequester = rowContainerRequesterFor(activeRowIndex) ?: firstRowContainerFocusRequester,
+                        onFocusChanged = { jumpInHasFocus = it },
+                        onPlay = {
+                            onShowcasePlay?.invoke(activeContent.source)
+                                ?: onItemClick(activeContent.contentId)
+                        },
+                        onDetails = { onItemClick(activeContent.contentId) },
+                    )
+                }
+            }
 
             Box(
                 modifier = Modifier
@@ -1028,7 +1228,55 @@ fun TvSkylineSectionFeed(
                     .height(bandHeight)
                     .align(Alignment.BottomStart)
                     .offset(y = contentVerticalOffset)
-                    .clipToBounds(),
+                    .clipToBounds()
+                    .onPreviewKeyEvent { ev ->
+                        if (ev.type == KeyEventType.KeyDown &&
+                            rowRelocationInFlight &&
+                            (ev.key == Key.DirectionDown || ev.key == Key.DirectionUp)
+                        ) {
+                            // Consume repeats while a row relocation coroutine owns scroll + focus.
+                            true
+                        } else if (ev.type == KeyEventType.KeyDown &&
+                            ev.key == Key.DirectionDown &&
+                            inShowcaseFold
+                        ) {
+                            val currentRow = tvSkylineEffectiveRow(
+                                focusedRowIndex,
+                                rowBandState.firstVisibleItemIndex,
+                                rows.size,
+                            )
+                            if (currentRow < rows.lastIndex) {
+                                relocateShowcaseRow(currentRow + 1)
+                            }
+                            true
+                        } else if (ev.type == KeyEventType.KeyDown &&
+                            ev.key == Key.DirectionUp &&
+                            inShowcaseFold
+                        ) {
+                            val currentRow = tvSkylineEffectiveRow(
+                                focusedRowIndex,
+                                rowBandState.firstVisibleItemIndex,
+                                rows.size,
+                            )
+                            val isRepeat = ev.nativeKeyEvent.repeatCount > 0
+                            if (currentRow > 0) {
+                                relocateShowcaseRow(currentRow - 1)
+                                true
+                            } else {
+                                if (!jumpInHasFocus && !isRepeat) {
+                                    runCatching { jumpInFocusRequester.requestFocus() }
+                                }
+                                true
+                            }
+                        } else if (ev.type == KeyEventType.KeyDown &&
+                            ev.key == Key.DirectionUp &&
+                            onContentUpFallbackChanged == null
+                        ) {
+                            currentContentUpFallback.value(ev.nativeKeyEvent.repeatCount > 0)
+                        } else {
+                            false
+                        }
+                    },
             ) {
                 LazyColumn(
                     state = rowBandState,
@@ -1077,11 +1325,7 @@ fun TvSkylineSectionFeed(
                                 showCounts = showCollectionCounts,
                                 firstItemFocusRequester = resolvedFirstRowFocusRequester
                                     .takeIf { isFirstRow },
-                                rowContainerFocusRequester = when {
-                                    isFirstRow -> firstRowContainerFocusRequester
-                                    isReturnRow -> detailReturnRowContainerFocusRequester
-                                    else -> null
-                                },
+                                rowContainerFocusRequester = rowContainerRequesterFor(rowIndex),
                                 firstItemFocusRequest = if (isFirstRow) firstRowFocusRequest else 0,
                                 restoreFocusIndex = if (isReturnRow) locatedReturn?.itemIndex ?: -1 else -1,
                                 // Gated on a ladder in flight, as for media rows below.
@@ -1096,6 +1340,7 @@ fun TvSkylineSectionFeed(
                             return@itemsIndexed
                         }
                         val showProgress = showProgressForSection(section)
+                        val isShowcaseRow = showcaseFirstRow && rowIndex == 0 && !section.isCollectionRow
                         TvMediaRow(
                             title = sectionTitle(section),
                             items = section.items,
@@ -1117,40 +1362,40 @@ fun TvSkylineSectionFeed(
                             onSeeAllClick = onSeeAllClickForSection(section),
                             showProgress = showProgress,
                             style = styleForSection(section),
+                            cardLayout = if (isShowcaseRow) TvRowCardLayout.ShowcaseThumb else TvRowCardLayout.Default,
+                            showHeader = !isShowcaseRow,
                             startPadding = TvSkyline.safeAreaX,
                             endPadding = Spacing.safeArea,
-                            itemSpacing = TvSkylineItemSpacing,
-                            rowTopPadding = TvSkylineRowCardVerticalPadding,
-                            rowBottomPadding = TvSkylineRowCardVerticalPadding,
+                            itemSpacing = if (isShowcaseRow) 12.dp else TvSkylineItemSpacing,
+                            rowTopPadding = if (isShowcaseRow) 8.dp else TvSkylineRowCardVerticalPadding,
+                            rowBottomPadding = if (isShowcaseRow) 12.dp else TvSkylineRowCardVerticalPadding,
                             posterWidth = RowDimens.DensePosterWidth *
                                 presentation.posterSize.posterScale,
                             firstItemFocusRequester = resolvedFirstRowFocusRequester
                                 .takeIf { isFirstRow },
-                            rowContainerFocusRequester = when {
-                                isFirstRow -> firstRowContainerFocusRequester
-                                isReturnRow -> detailReturnRowContainerFocusRequester
-                                else -> null
-                            },
+                            rowContainerFocusRequester = rowContainerRequesterFor(rowIndex),
                             firstItemFocusRequest = if (isFirstRow) firstRowFocusRequest else 0,
+                            wrapToFirstRequest = if (isShowcaseRow && showcaseWrapTargetRowId == section.id) {
+                                showcaseWrapRequest
+                            } else {
+                                0
+                            },
+                            onRowFocusChanged = if (isShowcaseRow) {
+                                { hasFocus ->
+                                    if (hasFocus) {
+                                        showcaseFocusedRowIndex = rowIndex
+                                    } else if (showcaseFocusedRowIndex == rowIndex) {
+                                        showcaseFocusedRowIndex = -1
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                             restoreFocusIndex = if (isReturnRow) {
                                 locatedReturn?.itemIndex ?: -1
                             } else {
                                 -1
                             },
-                            // Bumped when a ladder starts, so the row scrolls
-                            // its own LazyRow to the resolved card. A card that
-                            // moved horizontally can otherwise sit outside the
-                            // composed window, leaving the requester unattached
-                            // and every retry doomed.
-                            //
-                            // Gated on a ladder being IN FLIGHT, not on the row
-                            // merely being the return row: the pending target is
-                            // re-armed by every focus move and the counter
-                            // outlives its ladder, so an ungated request
-                            // re-fired the row's instant restore scrollToItem on
-                            // every focus move after a detail round trip —
-                            // cancelling the rail pin's animated glide. Ordinary
-                            // row rendering must never move the row.
                             restoreFocusRequest = if (isReturnRow && restorationsInFlight > 0) {
                                 returnRestoreRequest
                             } else {
@@ -1166,7 +1411,7 @@ fun TvSkylineSectionFeed(
                                 longClickActionForSection(section, item)
                             },
                             onExploreAllClick = onExploreAllForSection
-                                ?.takeIf { section.showsExploreAll() }
+                                ?.takeIf { !isShowcaseRow && section.showsExploreAll() }
                                 ?.let { open ->
                                     {
                                         armExploreAllReturn(section, rowIndex)
@@ -1277,3 +1522,210 @@ internal val TvSkylineBringIntoViewSpec: BringIntoViewSpec = object : BringIntoV
 
 /** Frames to wait for a relocated row to lay out before moving focus into it. */
 private const val RelocationLayoutFrameBudget = 12
+
+/** Height of the sleek single-row showcase thumbnail dock on Home's first fold. */
+private val TvShowcaseBandHeight = 108.dp
+
+/** Vertical space reserved above the showcase dock for the Jump In pill + counter bar. */
+private val TvShowcaseActionBarClearance = 68.dp
+
+/** Auto-advance dwell time per slide on the Home / Library showcase hero. */
+private const val TvShowcaseAutoAdvanceMs = 8_000
+
+private fun formatShowcaseMinutes(minutes: Int): String = if (minutes >= 60) {
+    val h = minutes / 60
+    val m = minutes % 60
+    if (m == 0) "${h}H" else "${h}H ${m}M"
+} else {
+    "$minutes MIN"
+}
+
+@Composable
+private fun TvShowcaseActionDock(
+    content: TvMarqueeContent,
+    activeIndex: Int,
+    totalCount: Int,
+    timerProgress: Float,
+    timerRunning: Boolean,
+    focusRequester: FocusRequester,
+    downFocusRequester: FocusRequester,
+    onFocusChanged: (Boolean) -> Unit,
+    onPlay: () -> Unit,
+    onDetails: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val detailsInteraction = remember { MutableInteractionSource() }
+    val isDetailsFocused by detailsInteraction.collectIsFocusedAsState()
+    val pillShape = RoundedCornerShape(100.dp)
+    val pillBg by animateColorAsState(
+        targetValue = if (isFocused) SiloPeachBright else SiloPeach,
+        animationSpec = tween(160),
+        label = "showcaseJumpInBg",
+    )
+    val detailsBg by animateColorAsState(
+        targetValue = if (isDetailsFocused) Color.White else Color(0xCC0E141D),
+        animationSpec = tween(160),
+        label = "showcaseDetailsBg",
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { onFocusChanged(it.hasFocus) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        // Left: warm peach "Jump In" / "Play" CTA + glass "Details" pill + remaining time readout
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .height(34.dp)
+                    .shadow(
+                        elevation = if (isFocused) 16.dp else 8.dp,
+                        shape = pillShape,
+                        clip = false,
+                        ambientColor = SiloPeachGlow,
+                        spotColor = SiloPeachGlow,
+                    )
+                    .clip(pillShape)
+                    .background(pillBg)
+                    .border(
+                        width = if (isFocused) 2.dp else 1.dp,
+                        color = if (isFocused) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.22f),
+                        shape = pillShape,
+                    )
+                    .focusRequester(focusRequester)
+                    .focusProperties { down = downFocusRequester }
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onPlay,
+                    )
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = SiloOnPeach,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = if (content.hasProgress) "Jump In" else "Play Now",
+                    color = SiloOnPeach,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .height(34.dp)
+                    .clip(pillShape)
+                    .background(detailsBg)
+                    .border(
+                        width = if (isDetailsFocused) 2.dp else 1.dp,
+                        color = if (isDetailsFocused) Color.White else Color.White.copy(alpha = 0.18f),
+                        shape = pillShape,
+                    )
+                    .focusProperties { down = downFocusRequester }
+                    .clickable(
+                        interactionSource = detailsInteraction,
+                        indication = null,
+                        onClick = onDetails,
+                    )
+                    .padding(horizontal = 15.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Details",
+                    color = if (isDetailsFocused) SiloOnPeach else Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+
+            val timeLabel = content.remainingMinutes?.takeIf { it > 0 }?.let { "${formatShowcaseMinutes(it)} LEFT" }
+                ?: content.runtimeMinutes?.takeIf { it > 0 }?.let(::formatShowcaseMinutes)
+            if (timeLabel != null) {
+                Text(
+                    text = timeLabel,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.5.sp,
+                    letterSpacing = 1.1.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = SiloOnSurface.copy(alpha = 0.72f),
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
+        }
+
+        // Right: monospace index ("02 / 06") + segmented warm-peach track
+        if (totalCount > 1) {
+            val shownSegments = totalCount.coerceAtMost(8)
+            val activeSegment = if (totalCount <= shownSegments) {
+                activeIndex.coerceIn(0, shownSegments - 1)
+            } else {
+                ((activeIndex.toFloat() / (totalCount - 1).coerceAtLeast(1)) * (shownSegments - 1))
+                    .toInt()
+                    .coerceIn(0, shownSegments - 1)
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "%02d / %02d".format(activeIndex + 1, totalCount),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.2.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = SiloOnSurface.copy(alpha = 0.70f),
+                    maxLines = 1,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(shownSegments) { index ->
+                        val active = index == activeSegment
+                        val segWidth by animateDpAsState(
+                            targetValue = if (active) 22.dp else 9.dp,
+                            animationSpec = tween(220),
+                            label = "showcaseSegWidth",
+                        )
+                        val segTrackColor by animateColorAsState(
+                            targetValue = if (active && !timerRunning) SiloPeach else Color.White.copy(alpha = 0.28f),
+                            animationSpec = tween(220),
+                            label = "showcaseSegColor",
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(segWidth)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(segTrackColor),
+                        ) {
+                            if (active && timerRunning) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(timerProgress.coerceIn(0f, 1f))
+                                        .background(SiloPeach),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -273,9 +273,11 @@ private fun TvHomeContent(
         onMarqueeTranslated = onMarqueeTranslated,
         onCollectionClick = onCollectionClick,
         surfaceKey = "home",
-        // tvOS Home drops the foreground marquee + row band by 56pt while
-        // keeping the ambient art and top navigation fixed (28dp at TV scale).
-        contentVerticalOffset = 28.dp,
+        contentVerticalOffset = 0.dp,
+        showcaseFirstRow = true,
+        onShowcasePlay = { item ->
+            onPlayItem(item.contentId, item.type, item.positionSeconds)
+        },
         sections = sections,
         sectionsComplete = sectionsFullyResolved,
         onItemClick = onItemClick,

@@ -1,5 +1,6 @@
 package org.siloserver.silo.tv.ui.screens.detail
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -7,13 +8,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontStyle
+import org.siloserver.silo.model.catalog.DisplayRating
+import org.siloserver.silo.tv.ui.components.TvInlineReviewsCapsule
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,18 +51,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.LocalTextStyle
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import org.siloserver.silo.tv.ui.components.trimTransparentLogo
 import org.siloserver.silo.common.cards.LocalCardPresentation
 import org.siloserver.silo.model.settings.CardPosterSize
+import org.siloserver.silo.common.i18n.text
 import org.siloserver.silo.common.settings.titleLogoUrl
 import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.tv.R
 import org.siloserver.silo.tv.ui.components.TvFactsRow
 import org.siloserver.silo.tv.ui.components.TvHeroFactToken
-import org.siloserver.silo.tv.ui.components.bidiIsolated
-import org.siloserver.silo.tv.ui.components.hasRightToLeftScript
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 
 /**
  * Approved tvOS detail hero, mapped onto Android TV's half-scale layout
@@ -89,117 +101,96 @@ internal fun TvDetailHero(
     translation: (@Composable () -> Unit)? = null,
     /** The shown synopsis was machine-translated: mark it "Translated by AI". */
     machineTranslated: Boolean = false,
+    /** Shown in the synopsis slot when [overview] is null/blank (omitted when spoiler-hidden). */
+    emptyOverviewPlaceholder: String? = null,
+    /** Optional status badge beside the hero eyebrow (e.g. "NOT IN LIBRARY"). */
+    availabilityBadge: String? = null,
+    /** Optional right-aligned clickable pill in the hero eyebrow row (e.g. Collections pill). */
+    trailingEyebrowBadge: (@Composable () -> Unit)? = null,
+    /** Server-supplied external ratings rendered as a borderless right-edge Critics Telemetry rail. */
+    telemetryRatings: List<DisplayRating> = emptyList(),
+    /** Compact glass codec badges shown beside the mono metadata line (e.g. "4K DV", "ATMOS"). */
+    codecBadges: List<String> = emptyList(),
+    /** Bold white single-line lead directly above the synopsis (e.g. "S14:E9 · Title" or "Directed by …"). */
+    leadLine: String? = null,
+    /** When false, the parent page owns a constant fixed [TvDetailFixedBackdrop] behind the scrolling LazyColumn. */
+    drawBackdrop: Boolean = true,
+    /** Optional pre-fetched clearlogo image bytes (e.g. from community.fanart-tv v0.2.1). */
+    logoBytes: ByteArray? = null,
+    /** Cache key for [logoBytes]. */
+    logoBytesCacheKey: String? = null,
     /** Grows the hero, not the artwork, for a taller summary strip (request
      *  detail's status and stage track) so the actions stay inside its clip. */
     extraHeight: Dp = 0.dp,
 ) {
-    // tvOS 690pt on a 1080pt canvas. Android TV's 1920×1080 emulator reports
-    // a 960×540dp layout canvas, so the same fraction produces 345dp.
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-    // At the Large card size the Series episode rail's two-line caption runs
-    // past the bottom of the pinned first screen, so the Series hero gives up
-    // that much of its empty top inset; the rest of the page moves up with it.
-    val seriesLift = if (compactSeries && LocalCardPresentation.current.posterSize == CardPosterSize.Large) {
-        SERIES_LARGE_CARD_LIFT
-    } else {
-        0.dp
-    }
-    val heroHeight = screenHeight * HERO_HEIGHT_FRACTION + extraHeight - seriesLift
+    val heightFraction = HERO_HEIGHT_FRACTION
+    val heroHeight = screenHeight * heightFraction + extraHeight
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(heroHeight)
-            .then(if (compactSeries) Modifier else Modifier.clipToBounds()),
+            .clipToBounds(),
     ) {
-        val artworkWidth = maxWidth * ARTWORK_WIDTH_FRACTION
-        val artworkHeight = maxWidth * 9f / 16f * ARTWORK_HEIGHT_FRACTION
-
-        // Crisp artwork in the top-right. DstIn multiplies the horizontal and
-        // vertical alpha ramps without painting black over the sampled page.
-        if (!backdropUrl.isNullOrEmpty() || !backdropThumbhash.isNullOrEmpty()) {
-            ThumbhashImage(
-                url = backdropUrl,
-                thumbhash = backdropThumbhash,
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
-                // Keeps the opening card's artwork until the full-size image loads.
-                holdPreviousImage = true,
+        if (drawBackdrop) {
+            val artworkWidth = maxWidth * ARTWORK_WIDTH_FRACTION
+            val artworkHeight = maxOf(heroHeight, maxWidth * 9f / 16f * ARTWORK_HEIGHT_FRACTION)
+            TvDetailBackdropArtwork(
+                title = title,
+                backdropUrl = backdropUrl,
+                backdropThumbhash = backdropThumbhash,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    // Movie and Series artwork share the same top edge. A
-                    // layout offset here exposed the sampled page tint as a
-                    // grey strip above only the Series image.
                     .width(artworkWidth)
-                    .height(artworkHeight)
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                0.00f to Color.Transparent,
-                                0.68f to Color.Black,
-                                1.00f to Color.Black,
-                            ),
-                            blendMode = BlendMode.DstIn,
-                        )
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                0.00f to Color.Black,
-                                0.38f to Color.Black,
-                                0.52f to Color.Black.copy(alpha = 0.88f),
-                                0.68f to Color.Black.copy(alpha = 0.58f),
-                                0.81f to Color.Black.copy(alpha = 0.24f),
-                                0.90f to Color.Transparent,
-                            ),
-                            size = Size(size.width, size.height),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    },
+                    .height(artworkHeight),
             )
         }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = HERO_TOP_INSET - seriesLift, start = TvDetailHorizontalInset, end = TvDetailHorizontalInset),
+                .padding(top = HERO_TOP_INSET, bottom = 8.dp, start = TvDetailHorizontalInset, end = TvDetailHorizontalInset),
             horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(if (compactSeries) 2.dp else HERO_CONTENT_SPACING),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
             EditorialColumn(
                 title = title,
                 seriesTitle = seriesTitle,
                 logoUrl = logoUrl,
+                logoBytes = logoBytes,
+                logoBytesCacheKey = logoBytesCacheKey,
                 sourceTokens = sourceTokens,
                 ratingChip = ratingChip,
                 overview = overview,
                 tagline = tagline,
                 factsLine = factsLine,
                 directorText = directorText,
+                leadLine = leadLine,
+                codecBadges = codecBadges,
                 contentMaxWidth = HERO_CONTENT_MAX_WIDTH,
                 verticalSpacing = EDITORIAL_SPACING,
                 collapsedSynopsisLines = 3,
                 compactSeries = compactSeries,
                 translation = translation.takeUnless { compactSeries },
                 machineTranslated = machineTranslated && !compactSeries,
+                emptyOverviewPlaceholder = emptyOverviewPlaceholder,
+                availabilityBadge = availabilityBadge,
+                trailingEyebrowBadge = trailingEyebrowBadge,
+                telemetryRatings = telemetryRatings,
                 playbackSummary = playbackSummary,
+                modifier = Modifier.weight(1f),
             )
 
             Box(
                 modifier = Modifier
-                    .padding(top = 1.dp)
+                    .padding(top = 4.dp)
                     .fillMaxWidth()
                     .focusGroup(),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                // Keep actions() at one call site: moving it between branches
-                // would recreate the row and drop focus from a focused button
-                // whenever the translation state changes.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { actions() }
-                    // Series reserves fixed editorial slots, so the marker sits
-                    // at the end of the action row where the translate button
-                    // would; it is not focusable and adds no D-pad stop.
                     if (compactSeries && translation != null) {
                         translation()
                     } else if (compactSeries && machineTranslated) {
@@ -216,121 +207,262 @@ private fun EditorialColumn(
     title: String,
     seriesTitle: String?,
     logoUrl: String?,
+    logoBytes: ByteArray? = null,
+    logoBytesCacheKey: String? = null,
     sourceTokens: List<String>,
     ratingChip: String?,
     overview: String?,
     tagline: String?,
     factsLine: List<TvHeroFactToken>,
     directorText: String?,
+    leadLine: String? = null,
+    codecBadges: List<String> = emptyList(),
     contentMaxWidth: androidx.compose.ui.unit.Dp,
     verticalSpacing: androidx.compose.ui.unit.Dp,
     collapsedSynopsisLines: Int,
     compactSeries: Boolean,
     translation: (@Composable () -> Unit)? = null,
     machineTranslated: Boolean = false,
+    emptyOverviewPlaceholder: String? = null,
+    availabilityBadge: String? = null,
+    trailingEyebrowBadge: (@Composable () -> Unit)? = null,
+    telemetryRatings: List<DisplayRating> = emptyList(),
     playbackSummary: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val isCombinedSeriesEpisode = compactSeries && !seriesTitle.isNullOrBlank()
+    val breadcrumbText = remember(sourceTokens) {
+        sourceTokens.filter { it.isNotBlank() }.joinToString("  ·  ").uppercase()
+    }
+    val resolvedLeadLine = remember(leadLine, isCombinedSeriesEpisode, title, directorText) {
+        leadLine?.trim()?.takeIf { it.isNotEmpty() }
+            ?: title.takeIf { isCombinedSeriesEpisode && it.isNotBlank() }
+            ?: directorText?.trim()?.takeIf { it.isNotEmpty() }
+    }
+    val resources = org.siloserver.silo.common.i18n.localizedResources()
+    val monoMetaText = remember(ratingChip, factsLine, resources) {
+        buildList {
+            ratingChip?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it.uppercase()) }
+            factsLine.forEach { token ->
+                when (token) {
+                    is TvHeroFactToken.TextToken -> token.value.trim().takeIf { it.isNotEmpty() }?.let { add(it.uppercase()) }
+                    is TvHeroFactToken.NumberToken -> add(token.value.value.toString())
+                    is TvHeroFactToken.ResToken -> {
+                        val str = if (token.args.isEmpty()) resources.getString(token.id)
+                        else resources.getString(token.id, *token.args.toTypedArray())
+                        str.trim().takeIf { it.isNotEmpty() }?.let { add(it.uppercase()) }
+                    }
+                    is TvHeroFactToken.UiTextToken -> token.text.text(resources).trim().takeIf { it.isNotEmpty() }?.let { add(it.uppercase()) }
+                    is TvHeroFactToken.Rating -> token.value.trim().takeIf { it.isNotEmpty() }?.let { add(it.uppercase()) }
+                    is TvHeroFactToken.Chip, is TvHeroFactToken.ExternalRating -> Unit
+                }
+            }
+        }.joinToString("  ·  ")
+    }
     Column(
-        modifier = Modifier.widthIn(max = contentMaxWidth)
-            // tvOS reserves 435pt for Series editorial content and its disclosure block.
-            .then(if (compactSeries) Modifier.height(217.5.dp) else Modifier),
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(if (compactSeries) 2.dp else verticalSpacing),
     ) {
+        // 1. Canonical top tracked monospace breadcrumb + optional availability pill + right-aligned eyebrow action
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(24.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (breadcrumbText.isNotEmpty() || !availabilityBadge.isNullOrBlank() || trailingEyebrowBadge != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (breadcrumbText.isNotEmpty()) {
+                        org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(text = breadcrumbText)
+                    }
+                    availabilityBadge?.takeIf { it.isNotBlank() }?.let { badge ->
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(Color(0xE60E141D))
+                                .border(
+                                    width = 1.dp,
+                                    color = SiloPeach.copy(alpha = 0.65f),
+                                    shape = RoundedCornerShape(100.dp),
+                                )
+                                .padding(horizontal = 9.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(SiloPeach),
+                            )
+                            Text(
+                                text = badge.uppercase(),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
+                                letterSpacing = 1.3.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SiloPeach,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (trailingEyebrowBadge != null) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        trailingEyebrowBadge()
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+
         Column(
-            modifier = if (compactSeries) Modifier.weight(1f).clipToBounds() else Modifier,
+            modifier = Modifier.widthIn(max = contentMaxWidth),
             verticalArrangement = Arrangement.spacedBy(verticalSpacing),
         ) {
-            TitleBlock(
-                // A focused episode must not shrink or move the Show identity.
-                // Its name belongs to the bounded synopsis slot below instead.
-                title = if (isCombinedSeriesEpisode) seriesTitle!! else title,
-                seriesTitle = seriesTitle.takeUnless { isCombinedSeriesEpisode },
-                logoUrl = logoUrl,
-            )
+            // 2. Fixed-height Clearlogo / Display Title box (top: 48dp, w: 360dp, h: 104dp)
+            Box(
+                modifier = Modifier
+                    .width(360.dp)
+                    .height(104.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                TitleBlock(
+                    title = if (isCombinedSeriesEpisode) seriesTitle!! else title,
+                    seriesTitle = seriesTitle.takeUnless { isCombinedSeriesEpisode },
+                    logoUrl = logoUrl,
+                    logoBytes = logoBytes,
+                    logoBytesCacheKey = logoBytesCacheKey,
+                    compactSeries = compactSeries,
+                )
+            }
 
-            val hasEpisodeHierarchy = !compactSeries && !seriesTitle.isNullOrBlank()
-            if (hasEpisodeHierarchy && sourceTokens.isNotEmpty()) SourceRow(tokens = sourceTokens)
-            val metadataSourceTokens = sourceTokens.takeUnless { hasEpisodeHierarchy }.orEmpty()
-            val hasMetadata = factsLine.isNotEmpty() || !ratingChip.isNullOrBlank() || metadataSourceTokens.isNotEmpty()
-            if (compactSeries || hasMetadata) {
-                Box(
-                    modifier = Modifier.height(SERIES_METADATA_SLOT_HEIGHT).clipToBounds(),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (hasMetadata) {
-                        MetadataRow(
-                            tokens = factsLine,
-                            sourceTokens = metadataSourceTokens,
-                            ratingChip = ratingChip,
-                            compactRating = true,
-                        )
+            // 3. Pixel-locked Monospace Metadata + Obsidian Glass Codec Badges (top: 160dp, h: 20dp)
+            Box(
+                modifier = Modifier
+                    .height(SERIES_METADATA_SLOT_HEIGHT)
+                    .clipToBounds(),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (monoMetaText.isNotEmpty() || codecBadges.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        if (monoMetaText.isNotEmpty()) {
+                            Text(
+                                text = monoMetaText,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 10.sp,
+                                lineHeight = 14.sp,
+                                letterSpacing = 1.5.sp,
+                                color = Color(0xFFB8C4D8),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        codecBadges.take(3).forEach { badge ->
+                            HeroCodecBadge(text = badge)
+                        }
                     }
                 }
             }
 
-            // The synopsis opens its full text without resizing the hero.
-            if (compactSeries) {
-                // Reserve three lines even when the focused episode has no synopsis.
-                Box(
-                    modifier = Modifier
-                        .height(SERIES_EPISODE_SYNOPSIS_HEIGHT)
-                        .clipToBounds(),
-                ) {
-                    overview?.takeIf { it.isNotBlank() }?.let { line ->
-                        TvExpandableSynopsis(
-                            overview = line,
-                            tagline = tagline.takeUnless { isCombinedSeriesEpisode },
-                            collapsedMaxLines = 3,
-                            dialogTitle = title,
-                            // The title is isolated whenever any of it reads right to left,
-                            // so the overview, not the title, sets the paragraph direction.
-                            // Left-to-right text keeps its bytes (D28).
-                            previewText = if (isCombinedSeriesEpisode) {
-                                "${bidiIsolated(title, line.hasRightToLeftScript())} · $line"
-                            } else {
-                                line
-                            },
+            // 4. Inline Obsidian-Peach Reviews Capsule directly underneath metadata (top: 187dp, h: 26dp)
+            if (telemetryRatings.isNotEmpty()) {
+                TvInlineReviewsCapsule(ratings = telemetryRatings)
+            }
+
+            // 5. Bold White Lead Line + 3-Line Synopsis (top: 221dp, h: 86dp)
+            val cleanOverview = overview?.trim()?.takeIf { it.isNotEmpty() }
+            Box(
+                modifier = Modifier
+                    .height(SERIES_EPISODE_SYNOPSIS_HEIGHT)
+                    .clipToBounds(),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (!resolvedLeadLine.isNullOrBlank()) {
+                        Text(
+                            text = resolvedLeadLine,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            lineHeight = 17.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                }
-            } else {
-                overview?.takeIf { it.isNotBlank() }?.let { line ->
-                    TvExpandableSynopsis(
-                        overview = line,
-                        tagline = tagline,
-                        collapsedMaxLines = collapsedSynopsisLines,
-                        dialogTitle = title,
-                    )
+                    if (cleanOverview != null) {
+                        TvExpandableSynopsis(
+                            overview = cleanOverview,
+                            tagline = tagline.takeUnless { isCombinedSeriesEpisode },
+                            collapsedMaxLines = collapsedSynopsisLines,
+                            dialogTitle = title,
+                            previewText = cleanOverview,
+                        )
+                    } else if (!emptyOverviewPlaceholder.isNullOrBlank()) {
+                        EmptySynopsisText(text = emptyOverviewPlaceholder)
+                    }
                 }
             }
             if (machineTranslated && !overview.isNullOrBlank()) TvMachineTranslatedLabel()
             translation?.invoke()
         }
-        // Bottom-lock the credit and playback readout independently of synopsis length.
-        Column(verticalArrangement = Arrangement.spacedBy(if (compactSeries) 4.dp else verticalSpacing)) {
-            if (compactSeries) {
-                // Keep this slot mounted even while episode data changes so the
-                // playback readout and action row remain completely locked.
-                Box(
-                    modifier = Modifier
-                        .height(SERIES_CREDIT_SLOT_HEIGHT)
-                        .clipToBounds(),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    directorText?.takeIf { it.isNotBlank() }?.let { line ->
-                        HeroCreditLine(line)
-                    }
-                }
-            } else {
-                directorText?.takeIf { it.isNotBlank() }?.let { line ->
-                    HeroCreditLine(line)
-                }
-            }
-            playbackSummary?.invoke()
-        }
+
+        // Open cinematic breathing room between editorial copy and the lower action bar.
+        Spacer(modifier = Modifier.weight(1f))
+        playbackSummary?.invoke()
     }
+}
+
+@Composable
+private fun HeroCodecBadge(text: String) {
+    val shape = RoundedCornerShape(5.dp)
+    val isLiveAccent = text.contains("LIVE", ignoreCase = true)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(Color(0xB80E141D))
+            .border(
+                width = 1.dp,
+                color = if (isLiveAccent) SiloPeach.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.18f),
+                shape = shape,
+            )
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text.uppercase(),
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            fontSize = 8.5.sp,
+            lineHeight = 10.sp,
+            letterSpacing = 0.9.sp,
+            color = if (isLiveAccent) SiloPeach else Color(0xFFDCE4F2),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun EmptySynopsisText(text: String) {
+    Text(
+        text = text,
+        fontWeight = FontWeight.Normal,
+        fontStyle = FontStyle.Italic,
+        fontSize = 13.sp,
+        lineHeight = 17.5.sp,
+        color = Color.White.copy(alpha = 0.56f),
+        textAlign = TextAlign.Start,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -351,29 +483,45 @@ private fun TitleBlock(
     title: String,
     seriesTitle: String?,
     logoUrl: String?,
+    logoBytes: ByteArray? = null,
+    logoBytesCacheKey: String? = null,
+    compactSeries: Boolean = false,
 ) {
     val seriesContext = seriesTitle?.trim()?.takeIf { it.isNotEmpty() }
     // "Show title art" off: every title here is text, episodes included.
     val shownLogoUrl = titleLogoUrl(logoUrl)
+    val hasLogoBytes = logoBytes != null && logoBytes.isNotEmpty() && titleLogoUrl("placeholder") != null
 
     when {
-        seriesContext != null -> EpisodeHierarchyTitle(
-            seriesTitle = seriesContext,
-            episodeTitle = title,
-            logoUrl = shownLogoUrl,
-        )
-        !shownLogoUrl.isNullOrBlank() -> AsyncImage(
-            model = shownLogoUrl,
-            contentDescription = title,
-            contentScale = ContentScale.Fit,
-            alignment = Alignment.BottomStart,
-            // Reserve the framed logo area (approved tvOS maxHeight 160pt) so a
-            // loading/failed logo can't measure as 0 and collapse the editorial
-            // stack. Fixed height + Fit keeps the logo's aspect within it.
-            modifier = Modifier
-                .height(80.dp)
-                .widthIn(max = 325.dp),
-        )
+        hasLogoBytes || !shownLogoUrl.isNullOrBlank() -> {
+            val logoContext = LocalContext.current
+            val data: Any = if (hasLogoBytes) logoBytes!! else shownLogoUrl!!
+            val reqKey = if (hasLogoBytes) (logoBytesCacheKey ?: title) else shownLogoUrl!!
+            val logoRequest = remember(reqKey) {
+                ImageRequest.Builder(logoContext)
+                    .data(data)
+                    .apply {
+                        if (hasLogoBytes && !logoBytesCacheKey.isNullOrBlank()) {
+                            memoryCacheKey(logoBytesCacheKey)
+                        }
+                    }
+                    .crossfade(false)
+                    .trimTransparentLogo()
+                    .build()
+            }
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                AsyncImage(
+                    model = logoRequest,
+                    contentDescription = title,
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.CenterStart,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
         else -> HeroTextTitle(title = title)
     }
 }
@@ -421,15 +569,28 @@ private fun EpisodeHierarchyTitle(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (!logoUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = logoUrl,
-                contentDescription = seriesTitle,
-                contentScale = ContentScale.Fit,
-                alignment = Alignment.BottomStart,
+            val logoContext = LocalContext.current
+            val logoRequest = remember(logoUrl) {
+                ImageRequest.Builder(logoContext)
+                    .data(logoUrl)
+                    .crossfade(false)
+                    .trimTransparentLogo()
+                    .build()
+            }
+            Box(
                 modifier = Modifier
-                    .height(64.dp)
-                    .widthIn(max = 325.dp),
-            )
+                    .width(420.dp)
+                    .height(96.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                AsyncImage(
+                    model = logoRequest,
+                    contentDescription = seriesTitle,
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.CenterStart,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         } else {
             Text(
                 text = seriesTitle.uppercase(),
@@ -458,32 +619,6 @@ private fun EpisodeHierarchyTitle(
 }
 
 @Composable
-private fun SourceRow(tokens: List<String>) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        tokens.forEachIndexed { index, token ->
-            if (index > 0) {
-                Text(
-                    text = "·",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = Color.White.copy(alpha = 0.7f),
-                )
-            }
-            Text(
-                text = token,
-                fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
-                color = Color.White.copy(alpha = 0.92f),
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
 private fun MetadataRow(
     tokens: List<TvHeroFactToken>,
     sourceTokens: List<String>,
@@ -498,12 +633,13 @@ private fun MetadataRow(
         style = LocalTextStyle.current.merge(
             TextStyle(
                 fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
+                fontSize = 12.5.sp,
                 lineHeight = 16.sp,
-                color = Color.White.copy(alpha = 0.88f),
+                letterSpacing = 0.6.sp,
+                color = Color.White.copy(alpha = 0.80f),
             ),
         ),
-        dividerColor = Color.White.copy(alpha = 0.45f),
+        dividerColor = Color.White.copy(alpha = 0.42f),
         ratingsDropFirst = true,
         leading = ratingChip?.takeIf { it.isNotBlank() }?.let { rating ->
             { RatingChip(text = rating, compact = compactRating) }
@@ -513,27 +649,26 @@ private fun MetadataRow(
 
 @Composable
 private fun RatingChip(text: String, compact: Boolean) {
+    val shape = RoundedCornerShape(4.dp)
     Box(
         modifier = Modifier
             .border(
                 width = 0.75.dp,
-                color = Color.White.copy(alpha = 0.7f),
-                shape = RoundedCornerShape(2.5.dp),
+                color = SiloOnSurface.copy(alpha = 0.38f),
+                shape = shape,
             )
             .padding(
                 horizontal = if (compact) 6.dp else 8.dp,
                 vertical = if (compact) 2.dp else 3.dp,
             ),
     ) {
-        // Compact detail ratings use the tvOS 20pt badge mapped to Android's
-        // half-scale canvas.
         Text(
             text = text,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.Bold,
             fontSize = if (compact) 10.5.sp else 14.sp,
             lineHeight = if (compact) 12.sp else 16.sp,
-            letterSpacing = if (compact) 0.35.sp else 0.5.sp,
-            color = Color.White,
+            letterSpacing = if (compact) 0.5.sp else 0.7.sp,
+            color = SiloOnSurface,
             maxLines = 1,
         )
     }
@@ -552,18 +687,89 @@ private fun splitDisplayTitle(raw: String): Pair<String, String?> {
     return raw to null
 }
 
-/** Approved tvOS detail geometry mapped onto Android TV's half-scale canvas. */
-private const val HERO_HEIGHT_FRACTION = 690f / 1080f
-private const val ARTWORK_WIDTH_FRACTION = 0.64f
-private const val ARTWORK_HEIGHT_FRACTION = 0.70f
-private val HERO_TOP_INSET = 58.dp
-private val SERIES_LARGE_CARD_LIFT = 16.dp
-private val HERO_CONTENT_MAX_WIDTH = 540.dp
-private val HERO_CONTENT_SPACING = 9.dp
+/**
+ * Constant full-screen hero backdrop pinned behind a scrolling detail page so
+ * the artwork stays stationary while the hero text, episodes, cast, and lower
+ * sections move over it.
+ */
+@Composable
+internal fun TvDetailFixedBackdrop(
+    title: String,
+    backdropUrl: String?,
+    backdropThumbhash: String?,
+    scrimAlpha: Float = 0f,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        TvDetailBackdropArtwork(
+            title = title,
+            backdropUrl = backdropUrl,
+            backdropThumbhash = backdropThumbhash,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (scrimAlpha > 0.001f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF080B10).copy(alpha = scrimAlpha)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TvDetailBackdropArtwork(
+    title: String,
+    backdropUrl: String?,
+    backdropThumbhash: String?,
+    modifier: Modifier = Modifier,
+) {
+    if (!backdropUrl.isNullOrEmpty() || !backdropThumbhash.isNullOrEmpty()) {
+        ThumbhashImage(
+            url = backdropUrl,
+            thumbhash = backdropThumbhash,
+            contentDescription = title,
+            contentScale = ContentScale.Crop,
+            holdPreviousImage = true,
+            modifier = modifier
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            0.00f to Color.Black.copy(alpha = 0.16f),
+                            0.18f to Color.Black.copy(alpha = 0.40f),
+                            0.42f to Color.Black.copy(alpha = 0.78f),
+                            0.66f to Color.Black,
+                            1.00f to Color.Black,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0.00f to Color.Black,
+                            0.54f to Color.Black,
+                            0.76f to Color.Black.copy(alpha = 0.72f),
+                            0.94f to Color.Black.copy(alpha = 0.28f),
+                            1.00f to Color.Black.copy(alpha = 0.14f),
+                        ),
+                        size = Size(size.width, size.height),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+        )
+    }
+}
+
+/** Pixel-locked first-fold hero geometry matching renderDetailFirstFold on 960×540dp canvas. */
+private const val HERO_HEIGHT_FRACTION = 398f / 540f
+private const val ARTWORK_WIDTH_FRACTION = 1.00f
+private const val ARTWORK_HEIGHT_FRACTION = 0.90f
+private val HERO_TOP_INSET = org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset
+private val HERO_CONTENT_MAX_WIDTH = 440.dp
 private val EDITORIAL_SPACING = 7.dp
-private val SERIES_METADATA_SLOT_HEIGHT = 18.dp
-private val SERIES_EPISODE_SYNOPSIS_HEIGHT = 56.dp
-private val SERIES_CREDIT_SLOT_HEIGHT = 14.dp
+private val SERIES_METADATA_SLOT_HEIGHT = 20.dp
+private val SERIES_EPISODE_SYNOPSIS_HEIGHT = 82.dp
 
 /**
  * Condensed family for the hero display title. tvOS renders the title in SF

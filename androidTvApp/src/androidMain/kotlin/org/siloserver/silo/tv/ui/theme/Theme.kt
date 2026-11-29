@@ -11,6 +11,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Shapes
 import androidx.tv.material3.darkColorScheme
 import org.siloserver.silo.common.ui.components.LocalDefaultArtworkMarkMaxSize
+import org.siloserver.silo.common.ui.components.LocalWatchProgressBarFillColor
 
 private val SiloTvDarkColorScheme = darkColorScheme(
     primary = SiloPrimary,
@@ -84,6 +85,7 @@ fun SiloTvTheme(
         CompositionLocalProvider(
             LocalDensity provides tvDensity,
             LocalDefaultArtworkMarkMaxSize provides TvDefaultArtworkMarkMaxSize,
+            LocalWatchProgressBarFillColor provides SiloPeach,
         ) {
             content()
         }

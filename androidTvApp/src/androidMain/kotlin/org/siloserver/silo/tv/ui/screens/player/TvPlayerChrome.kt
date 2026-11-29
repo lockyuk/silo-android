@@ -17,25 +17,26 @@ import org.siloserver.silo.tv.ui.theme.InterFamily
  * Ink content, never a scale, as on tvOS.
  */
 internal object TvPlayerChrome {
-    val Paper = Color(0xFFEDEDED)
-    val Ink = Color(0xFF0B0B0C)
-    val Graphite = Paper.copy(alpha = 0.60f)
-    val Faint = Paper.copy(alpha = 0.38f)
-    val InkMuted = Ink.copy(alpha = 0.58f)
+    val Paper = Color(0xFFF5F3F0)
+    val Accent = Color(0xFFF3AF93)
+    val Ink = Color(0xFF141210)
+    val Graphite = Paper.copy(alpha = 0.64f)
+    val Faint = Paper.copy(alpha = 0.40f)
+    val InkMuted = Ink.copy(alpha = 0.60f)
 
-    /** Panels and menus over the picture. Opaque enough that nothing reads through. */
-    val Smoke = Color(0xFF131417).copy(alpha = 0.955f)
+    /** Panels and menus over the picture. Deep obsidian smoked glass. */
+    val Smoke = Color(0xFF10141E).copy(alpha = 0.955f)
 
-    /** Dialog and anchored-menu cards: fully opaque. */
-    val Card = Color(0xFF17181B)
-    val PanelStroke = Color.White.copy(alpha = 0.10f)
+    /** Dialog and anchored-menu cards: deep obsidian slate. */
+    val Card = Color(0xFF151923)
+    val PanelStroke = Color.White.copy(alpha = 0.14f)
 
-    /** Transport buttons at rest: a dark disc and a ring, so they read on letterbox bars. */
-    val ButtonRest = Color.Black.copy(alpha = 0.38f)
-    val ButtonRing = Color.White.copy(alpha = 0.24f)
+    /** Transport buttons at rest: dark obsidian disc and subtle ring. */
+    val ButtonRest = Color(0xFF121620).copy(alpha = 0.62f)
+    val ButtonRing = Color.White.copy(alpha = 0.22f)
 
     /** A selected row that does not have focus. */
-    val Selected = Color.White.copy(alpha = 0.075f)
+    val Selected = Accent.copy(alpha = 0.14f)
     val Chip = Color.White.copy(alpha = 0.10f)
 
     /** Destructive: bright red text at rest, a red fill on focus. */

@@ -205,9 +205,10 @@ fun TvDialogButton(
     val destructive = style == TvDialogActionStyle.Destructive
     val (fill, textColor) = when {
         isFocused && destructive -> TvPlayerChrome.Stop to Color.White
-        isFocused -> TvPlayerChrome.Paper to TvPlayerChrome.Ink
+        isFocused -> TvPlayerChrome.Accent to TvPlayerChrome.Ink
         destructive -> TvPlayerChrome.StopRest to TvPlayerChrome.StopText
-        else -> Color.White.copy(alpha = 0.08f) to TvPlayerChrome.Paper
+        style == TvDialogActionStyle.Primary -> TvPlayerChrome.Accent.copy(alpha = 0.20f) to TvPlayerChrome.Accent
+        else -> Color.White.copy(alpha = 0.09f) to TvPlayerChrome.Paper
     }
     val shape = RoundedCornerShape(22.dp)
     Box(

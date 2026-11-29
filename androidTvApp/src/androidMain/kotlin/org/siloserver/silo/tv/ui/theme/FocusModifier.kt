@@ -83,13 +83,13 @@ fun Modifier.siloFocus(
  * episode. Mirrors tvOS `TVCardOutline` and `TVCardOutlineButtonStyle`.
  */
 object CardOutline {
-    val width = 2.dp
-    val color = Color.White.copy(alpha = 0.70f)
-    /** A small lift; tvOS uses the same 5% on every card. */
+    val width = 2.5.dp
+    val color = SiloPeach
+    /** Subtle warm lift on focused cards. */
     const val FocusedScale = 1.05f
-    /** The focused card's drop shadow, in place of a light glow. */
-    val shadowColor = Color.Black.copy(alpha = 0.45f)
-    val shadowElevation = 12.dp
+    /** Focused card ambient warm glow shadow. */
+    val shadowColor = SiloPeachGlow
+    val shadowElevation = 14.dp
 }
 
 /** The [CardOutline] lift, or none when the system asks for reduced motion. */

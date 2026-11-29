@@ -23,6 +23,7 @@ data class CatalogBoxSet(
     @SerialName("poster_thumbhash") val posterThumbhash: String? = null,
     @SerialName("backdrop_url") val backdropUrl: String? = null,
     @SerialName("backdrop_thumbhash") val backdropThumbhash: String? = null,
+    @SerialName("logo_url") val logoUrl: String? = null,
     /** The collection's movies in the library that the viewer can see. */
     @SerialName("movie_count") val movieCount: Int = 0,
     /** How many of those movies the profile has played. */

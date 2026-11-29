@@ -26,11 +26,11 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import androidx.compose.ui.unit.Dp
 
-/** Content now lives beside a persistent rail, so page padding is local only. */
+/** Content clears the floating left pill rail, so in-shell pages align to TvSkyline.safeAreaX. */
 @Composable
 fun tvPageStartPadding(
     expandedGap: Dp = Spacing.md,
-): Dp = expandedGap
+): Dp = TvSkyline.safeAreaX
 
 /**
  * `BringIntoViewSpec` tuned for 10-ft D-pad navigation. Compose's default

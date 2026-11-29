@@ -193,6 +193,24 @@ internal object TvDetailMetadata {
             ?: runCatching { Instant.parse(raw).atZone(zone).toLocalDate() }.getOrNull()
             ?: runCatching { OffsetDateTime.parse(raw).atZoneSameInstant(zone).toLocalDate() }.getOrNull()
 
+    internal fun codecBadges(version: FileVersion?): List<String> {
+        version ?: return emptyList()
+        val badges = mutableListOf<String>()
+        val res = resolutionLabel(version.resolution)
+        val hdr = when {
+            TvPlaybackFormatting.isDolbyVision(version) -> "DV"
+            TvPlaybackFormatting.isHdr(version) -> "HDR"
+            else -> null
+        }
+        when {
+            res != null && hdr != null -> badges += "$res $hdr"
+            res != null -> badges += res
+            hdr != null -> badges += hdr
+        }
+        primaryAudioLabel(version)?.let { badges += it }
+        return badges
+    }
+
     private fun qualityTokens(version: FileVersion?): List<TvHeroFactToken> {
         version ?: return emptyList()
         val tokens = mutableListOf<TvHeroFactToken>()

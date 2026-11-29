@@ -26,6 +26,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.i18n.displayUppercase
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.sectionEyebrow
 import org.siloserver.silo.tv.ui.theme.siloFocus
 
@@ -60,7 +62,7 @@ fun TvSectionHeader(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = SiloPeach,
                         modifier = Modifier
                             .size(iconSize)
                             .padding(end = 8.dp),
@@ -72,7 +74,7 @@ fun TvSectionHeader(
                         fontSize = 18.sp,
                         lineHeight = 22.sp,
                     ),
-                    color = Color.White,
+                    color = SiloOnSurface,
                 )
             }
         }

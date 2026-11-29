@@ -102,6 +102,29 @@ class TvPersonDetailViewModelTest {
         assertFalse(viewModel.uiState.value.items.any { it.type == "audiobook" })
     }
 
+    @Test
+    fun externalFilmographyMergesAndDeduplicatesAgainstLibraryItems() = runPersonTest {
+        val loader = TvExternalFilmographyLoader {
+            listOf(
+                ExternalFilmographyCredit("movie", 346698, "Barbie", 2023),
+                ExternalFilmographyCredit("movie", 335984, "Movie 1", 0),
+                ExternalFilmographyCredit("series", 66788, "13 Reasons Why", 2017),
+            )
+        }
+        val viewModel = TvPersonDetailViewModel(
+            catalogRepository = repositoryFor(mutableListOf()),
+            personId = 7,
+            externalFilmographyLoader = loader,
+        ).also { createdViewModels += it }
+        awaitState(viewModel) { !it.isLoading && !it.isLoadingItems && !it.isLoadingExternal && it.externalCredits.isNotEmpty() }
+
+        val merged = viewModel.uiState.value.mergedCredits
+        assertTrue(merged.any { it is TvFilmographyCredit.External && it.credit.tmdbId == 346698 && it.title == "Barbie" })
+        assertTrue(merged.any { it is TvFilmographyCredit.External && it.credit.tmdbId == 66788 && it.mediaType == "series" })
+        assertFalse(merged.any { it is TvFilmographyCredit.External && it.credit.tmdbId == 335984 })
+        assertEquals("Barbie", merged.first().title)
+    }
+
     private val createdViewModels = mutableListOf<androidx.lifecycle.ViewModel>()
 
     private fun createViewModel(

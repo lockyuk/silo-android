@@ -83,8 +83,13 @@ import org.siloserver.silo.tv.ui.components.TvFilterChip
 import org.siloserver.silo.tv.ui.components.TvMediaCard
 import org.siloserver.silo.tv.ui.components.TvSkylineSectionFeed
 import org.siloserver.silo.tv.ui.shell.TvTopMenuLayout
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.Spacing
+import org.siloserver.silo.tv.ui.theme.TvSkyline
 import org.siloserver.silo.tv.ui.theme.SubtleSurface
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import org.siloserver.silo.tv.ui.theme.rememberTvGridBringIntoViewSpec
 import org.siloserver.silo.tv.ui.theme.siloCardDefaults
 import org.siloserver.silo.tv.ui.theme.tvPresetGridColumns
@@ -186,7 +191,8 @@ fun TvLibraryDetailScreen(
             TvLibraryTab.Browse -> LibraryTab(
                 state = state,
                 onItemClick = onItemClick,
-                onNamePrefixChanged = viewModel::onNamePrefixChanged,
+                onJumpToLetter = viewModel::onJumpToAlphabetLetter,
+                onBrowseItemFocused = viewModel::onBrowseItemFocused,
                 onGenreChanged = viewModel::onGenreChanged,
                 onLoadMore = viewModel::loadMoreBrowse,
                 onRetry = viewModel::retryBrowse,
@@ -202,7 +208,8 @@ fun TvLibraryDetailScreen(
             TvLibraryTab.Genres -> LibraryTab(
                 state = state,
                 onItemClick = onItemClick,
-                onNamePrefixChanged = viewModel::onNamePrefixChanged,
+                onJumpToLetter = viewModel::onJumpToAlphabetLetter,
+                onBrowseItemFocused = viewModel::onBrowseItemFocused,
                 onGenreChanged = viewModel::onGenreChanged,
                 onLoadMore = viewModel::loadMoreBrowse,
                 onRetry = viewModel::retryBrowse,
@@ -212,7 +219,8 @@ fun TvLibraryDetailScreen(
             TvLibraryTab.Alphabet -> LibraryTab(
                 state = state,
                 onItemClick = onItemClick,
-                onNamePrefixChanged = viewModel::onNamePrefixChanged,
+                onJumpToLetter = viewModel::onJumpToAlphabetLetter,
+                onBrowseItemFocused = viewModel::onBrowseItemFocused,
                 onGenreChanged = viewModel::onGenreChanged,
                 onLoadMore = viewModel::loadMoreBrowse,
                 onRetry = viewModel::retryBrowse,
@@ -223,7 +231,8 @@ fun TvLibraryDetailScreen(
             TvLibraryTab.RecentlyAdded -> LibraryTab(
                 state = state,
                 onItemClick = onItemClick,
-                onNamePrefixChanged = viewModel::onNamePrefixChanged,
+                onJumpToLetter = viewModel::onJumpToAlphabetLetter,
+                onBrowseItemFocused = viewModel::onBrowseItemFocused,
                 onGenreChanged = viewModel::onGenreChanged,
                 onLoadMore = viewModel::loadMoreBrowse,
                 onRetry = viewModel::retryBrowse,
@@ -243,7 +252,8 @@ fun TvLibraryDetailScreen(
                     LibraryTab(
                         state = state,
                         onItemClick = onItemClick,
-                        onNamePrefixChanged = viewModel::onNamePrefixChanged,
+                        onJumpToLetter = viewModel::onJumpToAlphabetLetter,
+                        onBrowseItemFocused = viewModel::onBrowseItemFocused,
                         onGenreChanged = viewModel::onGenreChanged,
                         onLoadMore = viewModel::loadMoreBrowse,
                         onRetry = viewModel::retryBrowse,
@@ -266,7 +276,8 @@ fun TvLibraryDetailScreen(
                     LibraryTab(
                         state = state,
                         onItemClick = onItemClick,
-                        onNamePrefixChanged = viewModel::onNamePrefixChanged,
+                        onJumpToLetter = viewModel::onJumpToAlphabetLetter,
+                        onBrowseItemFocused = viewModel::onBrowseItemFocused,
                         onGenreChanged = viewModel::onGenreChanged,
                         onLoadMore = viewModel::loadMoreBrowse,
                         onRetry = viewModel::retryBrowse,
@@ -318,7 +329,7 @@ private fun RecommendedTab(
                 message = state.recommendedError.text(),
                 onRetry = onRetry,
                 modifier = Modifier.padding(
-                    start = Spacing.safeArea,
+                    start = TvSkyline.safeAreaX,
                     top = TvTopMenuLayout.contentTopInset,
                     end = Spacing.safeArea,
                 ),
@@ -344,6 +355,7 @@ private fun RecommendedTab(
                     // As the Collections grid: a Movies- or Series-scoped page
                     // would show the whole collection's count.
                     showCollectionCounts = state.mediaScope == null,
+                    showBackdropImage = false,
                 )
                 state.recommendedError?.let { message ->
                     Row(
@@ -378,7 +390,8 @@ internal fun libraryLazyGridIndex(itemIndex: Int, headerCount: Int): Int =
 private fun LibraryTab(
     state: TvLibraryDetailViewModel.UiState,
     onItemClick: (String) -> Unit,
-    onNamePrefixChanged: (String?) -> Unit,
+    onJumpToLetter: (String?) -> Unit,
+    onBrowseItemFocused: (Int) -> Unit,
     onGenreChanged: (String?) -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
@@ -395,13 +408,36 @@ private fun LibraryTab(
     onShuffle: (() -> Unit)? = null,
 ) {
     val restoredGridItemFocusRequester = remember { FocusRequester() }
+    val alphabetJumpFocusRequester = remember { FocusRequester() }
     val gridState = rememberLazyGridState()
     var openPanel by remember { mutableStateOf<TvBrowsePanel?>(null) }
+    var pendingJumpItemIndex by remember { mutableStateOf<Int?>(null) }
+    var lastFocusedGridIndex by remember { mutableStateOf(-1) }
     val gridHeaderCount = listOf(
         showBrowseControls,
         showGenreChips,
         state.selectedAudiobookGroup != null && onClearAudiobookGroup != null,
     ).count { it }
+
+    // Scroll straight to the first item of the selected letter and hand D-pad
+    // focus to that card without filtering out the rest of the catalog.
+    LaunchedEffect(state.alphabetJumpTarget?.nonce) {
+        val target = state.alphabetJumpTarget ?: return@LaunchedEffect
+        val itemIndex = target.itemIndex
+        if (itemIndex !in state.browseItems.indices) return@LaunchedEffect
+        pendingJumpItemIndex = itemIndex
+        gridState.scrollToItem(
+            libraryLazyGridIndex(itemIndex = itemIndex, headerCount = gridHeaderCount),
+        )
+        withFrameNanos { }
+        requestFocusUntilObserved(
+            maxAttempts = TvContentInitialFocusMaxAttempts,
+            awaitAttempt = { withFrameNanos { } },
+            requestFocus = alphabetJumpFocusRequester::requestFocus,
+            isFocused = { lastFocusedGridIndex == itemIndex },
+        )
+        pendingJumpItemIndex = null
+    }
 
     val restoration = rememberTvFlatReturnRestoration(
         itemIds = state.browseItems.map { it.contentId },
@@ -433,7 +469,7 @@ private fun LibraryTab(
             secondaryActionLabel = stringResource(CommonR.string.library_clearFilters).takeIf { canClearFilters },
             onSecondaryAction = { onFacetSelectionApplied(TvCatalogFacetSelection()) }.takeIf { canClearFilters },
             modifier = Modifier.padding(
-                start = Spacing.safeArea,
+                start = TvSkyline.safeAreaX,
                 top = TvTopMenuLayout.contentTopInset,
                 end = Spacing.safeArea,
             ),
@@ -458,8 +494,14 @@ private fun LibraryTab(
                 gridState = gridState,
                 restoredItemFocusRequester = restoredGridItemFocusRequester,
                 restoredItemIndex = restoration.requesterItemIndex,
+                alphabetJumpFocusRequester = alphabetJumpFocusRequester,
+                alphabetJumpItemIndex = pendingJumpItemIndex,
                 onRestoreRequesterAttached = restoration::onRequesterAttached,
                 onItemFocused = { index, focused ->
+                    if (focused) {
+                        lastFocusedGridIndex = index
+                        onBrowseItemFocused(index)
+                    }
                     state.browseItems.getOrNull(index)?.let { item ->
                         if (focused) {
                             restoration.onItemFocused(item.contentId, index)
@@ -483,8 +525,8 @@ private fun LibraryTab(
         // right edge stays plain up/down grid navigation.
         if (showAlphabetRail && state.browseFilter.sort == TvLibrarySortOption.Title.wireValue) {
             TvAlphabetRail(
-                selected = state.browseFilter.namePrefix,
-                onSelect = onNamePrefixChanged,
+                selected = state.activeAlphabetLetter,
+                onSelect = onJumpToLetter,
                 onUpFallbackChanged = onContentUpFallbackChanged,
                 modifier = Modifier.padding(end = Spacing.md),
             )
@@ -528,6 +570,8 @@ private fun LibraryGrid(
     gridState: LazyGridState,
     restoredItemFocusRequester: FocusRequester,
     restoredItemIndex: Int?,
+    alphabetJumpFocusRequester: FocusRequester,
+    alphabetJumpItemIndex: Int?,
     onRestoreRequesterAttached: (String?) -> Unit,
     /**
      * Both edges. Gain alone makes the caller's record of what holds focus
@@ -599,9 +643,7 @@ private fun LibraryGrid(
             horizontalArrangement = Arrangement.spacedBy(LibraryGridColumnSpacing),
             verticalArrangement = Arrangement.spacedBy(LibraryGridRowSpacing),
             contentPadding = PaddingValues(
-                start = Spacing.safeArea,
-                // The control-row embed uses the taller tvOS library inset
-                // (`ContinuumTheme.Skyline.libraryContentTopInset`, 216pt → 108dp).
+                start = TvSkyline.safeAreaX,
                 top = browseTopInset,
                 end = Spacing.md,
                 bottom = Spacing.xxxl,
@@ -631,16 +673,71 @@ private fun LibraryGrid(
                             runCatching { gridState.animateScrollToItem(0) }
                         }
                     }
-                    TvBrowseControlRow(
-                        sortLabel = sortOption.label,
-                        sortDirection = sortOption.directionLabel(state.browseFilter.order),
-                        filterCount = state.browseFilter.facetSelection.activeFacetCount,
-                        onSort = onOpenSortPanel,
-                        onFilter = onOpenFilterPanel,
-                        onClearFilters = onClearFilters,
-                        modifier = Modifier.onFocusChanged { controlsFocused = it.hasFocus },
-                        onShuffle = onShuffle,
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier.weight(1f, fill = false),
+                            ) {
+                                org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(
+                                    text = buildString {
+                                        append("LIBRARY  ·  ")
+                                        append(state.title.uppercase())
+                                        state.browseFilter.namePrefix?.let { prefix ->
+                                            append("  ·  ")
+                                            append(prefix.uppercase())
+                                        }
+                                    },
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text(
+                                        text = state.title,
+                                        style = MaterialTheme.typography.displaySmall.copy(
+                                            fontSize = 28.sp,
+                                            lineHeight = 32.sp,
+                                        ),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (state.browseItems.isNotEmpty()) {
+                                        Text(
+                                            text = "${state.browseItems.size} LOADED",
+                                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                            fontSize = 10.sp,
+                                            letterSpacing = 1.2.sp,
+                                            color = Color(0xFF9AA7BB),
+                                            modifier = Modifier.padding(bottom = 4.dp),
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                            TvBrowseControlRow(
+                                sortLabel = sortOption.label,
+                                sortDirection = sortOption.directionLabel(state.browseFilter.order),
+                                filterCount = state.browseFilter.facetSelection.activeFacetCount,
+                                onSort = onOpenSortPanel,
+                                onFilter = onOpenFilterPanel,
+                                onClearFilters = onClearFilters,
+                                modifier = Modifier.onFocusChanged { controlsFocused = it.hasFocus },
+                                onShuffle = onShuffle,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -723,7 +820,11 @@ private fun LibraryGrid(
                             DetailSeeds.offer(item)
                             onItemClick(item.contentId)
                         },
-                        focusRequester = restoredItemFocusRequester.takeIf { index == restoredItemIndex },
+                        focusRequester = when {
+                            index == alphabetJumpItemIndex -> alphabetJumpFocusRequester
+                            index == restoredItemIndex -> restoredItemFocusRequester
+                            else -> null
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .onFocusChanged { onItemFocused(index, it.hasFocus) },
@@ -811,7 +912,7 @@ private fun AudiobookGroupsTab(
             horizontalArrangement = Arrangement.spacedBy(LibraryGridColumnSpacing),
             verticalArrangement = Arrangement.spacedBy(LibraryGridRowSpacing),
             contentPadding = PaddingValues(
-                start = Spacing.safeArea,
+                start = TvSkyline.safeAreaX,
                 top = TvTopMenuLayout.contentTopInset,
                 end = Spacing.safeArea,
                 bottom = Spacing.xxxl,
@@ -1108,7 +1209,7 @@ private fun CollectionsTab(
             horizontalArrangement = Arrangement.spacedBy(LibraryGridColumnSpacing),
             verticalArrangement = Arrangement.spacedBy(LibraryGridRowSpacing),
             contentPadding = PaddingValues(
-                start = Spacing.safeArea,
+                start = TvSkyline.safeAreaX,
                 top = TvTopMenuLayout.contentTopInset,
                 end = Spacing.safeArea,
                 bottom = Spacing.xxxl,
@@ -1235,7 +1336,7 @@ private fun InlineLoadingState(verticalPadding: androidx.compose.ui.unit.Dp = 48
             .padding(vertical = verticalPadding),
         contentAlignment = Alignment.Center,
     ) {
-        CircularProgressIndicator(color = Color.White)
+        CircularProgressIndicator(color = SiloPeach)
     }
 }
 
@@ -1250,4 +1351,4 @@ private const val LibraryGridLoadMoreRowsThreshold = 8
 
 // tvOS `ContinuumTheme.Skyline.libraryContentTopInset` (216pt) — the taller
 // clearance for the Browse pill's control-row embed.
-private val LibraryBrowseContentTopInset = 108.dp
+private val LibraryBrowseContentTopInset = org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset

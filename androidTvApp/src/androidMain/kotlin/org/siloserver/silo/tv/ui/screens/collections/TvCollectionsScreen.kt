@@ -157,7 +157,7 @@ private fun Header() {
             .padding(
                 start = startPadding,
                 end = Spacing.safeArea,
-                top = Spacing.xxl,
+                top = org.siloserver.silo.tv.ui.shell.TvTopMenuLayout.contentTopInset,
                 bottom = Spacing.lg,
             ),
         verticalAlignment = Alignment.CenterVertically,
@@ -166,7 +166,7 @@ private fun Header() {
             Text(
                 text = stringResource(CommonR.string.catalog_yourLibraryEyebrow),
                 style = sectionEyebrow,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.46f),
+                color = org.siloserver.silo.tv.ui.theme.SiloPeach.copy(alpha = 0.90f),
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -175,8 +175,8 @@ private fun Header() {
                 Icon(
                     imageVector = Icons.Filled.Collections,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.82f),
-                    modifier = Modifier.size(16.dp),
+                    tint = org.siloserver.silo.tv.ui.theme.SiloPeach,
+                    modifier = Modifier.size(18.dp),
                 )
                 Text(
                     text = stringResource(CommonR.string.collections_title),

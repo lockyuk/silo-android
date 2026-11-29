@@ -1,6 +1,10 @@
 package org.siloserver.silo.tv.ui.screens.detail
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -8,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,10 +20,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.runtime.Composable
@@ -30,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -42,23 +50,23 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.model.catalog.CastMember
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.TvRailScrollBehavior
 import org.siloserver.silo.tv.ui.theme.tvRailPinOnFocus
-import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
-import org.siloserver.silo.tv.ui.theme.siloCardDefaults
 import androidx.compose.ui.res.stringResource
 import org.siloserver.silo.common.R as CommonR
 
@@ -156,10 +164,10 @@ fun TvCastCrewSection(
                     },
                 )
                 .focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(22.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             contentPadding = PaddingValues(
                 horizontal = horizontalContentPadding,
-                vertical = 12.dp,
+                vertical = 10.dp,
             ),
         ) {
             itemsIndexed(
@@ -203,6 +211,11 @@ fun TvCastCrewSection(
     }
 }
 
+private val CastPillBg = Color(0xFF0E141D).copy(alpha = 0.90f)
+private val CastPillBorderIdle = Color.White.copy(alpha = 0.14f)
+private val CastPillActiveInk = Color(0xFF0A0E14)
+private val CastPillMutedRole = Color(0xFF9AA7BB)
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun TvCastCard(
@@ -212,30 +225,58 @@ internal fun TvCastCard(
     cardModifier: Modifier,
     onClick: () -> Unit = {},
 ) {
-    val shape = CircleShape
-    val cardFocus = siloCardDefaults(shape = shape)
+    val pillShape = RoundedCornerShape(percent = 50)
+    val avatarSize = 58.dp
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    Column(
-        modifier = Modifier.width(photoSize),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val containerColor by animateColorAsState(
+        targetValue = if (isFocused) SiloPeach else CastPillBg,
+        animationSpec = tween(durationMillis = 140),
+        label = "castPillBg",
+    )
+    val nameColor = if (isFocused) CastPillActiveInk else Color.White
+    val roleColor = if (isFocused) CastPillActiveInk.copy(alpha = 0.72f) else CastPillMutedRole
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(shape = pillShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = containerColor,
+            contentColor = nameColor,
+            focusedContainerColor = SiloPeach,
+            focusedContentColor = CastPillActiveInk,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = CastPillActiveInk,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(border = BorderStroke(1.dp, CastPillBorderIdle), shape = pillShape),
+            focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = pillShape),
+        ),
+        modifier = cardModifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .height(72.dp)
+            .widthIn(min = 218.dp, max = 276.dp),
     ) {
-        Card(
-            onClick = onClick,
-            interactionSource = interactionSource,
-            shape = CardDefaults.shape(shape = shape),
-            scale = cardFocus.scale,
-            border = cardFocus.border,
-            glow = cardFocus.glow,
-            modifier = cardModifier
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-                .size(photoSize),
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 7.dp, end = 22.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(DarkSurfaceElevated),
+                    .size(avatarSize)
+                    .clip(CircleShape)
+                    .background(DarkSurfaceElevated)
+                    .border(
+                        width = 1.dp,
+                        color = if (isFocused) CastPillActiveInk.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.18f),
+                        shape = CircleShape,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (!member.photoUrl.isNullOrBlank()) {
@@ -251,42 +292,40 @@ internal fun TvCastCard(
                         imageVector = Icons.Filled.Person,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.6f),
-                        modifier = Modifier.size(photoSize * 0.4f),
+                        modifier = Modifier.size(26.dp),
                     )
                 }
             }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = member.name,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-            ),
-            color = if (isFocused) Color.White else Color.White.copy(alpha = 0.88f),
-            // Reserve two lines so single- and two-line names bottom-align,
-            // mirroring tvOS `lineLimit(2, reservesSpace: true)`.
-            minLines = 2,
-            maxLines = 2,
-            textAlign = TextAlign.Center,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (!member.character.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = member.character!!,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
-                ),
-                color = Color.White.copy(alpha = 0.7f),
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
-            )
+
+            Column(
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = member.name,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = nameColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!member.character.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = member.character!!,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.5.sp,
+                            lineHeight = 16.sp,
+                        ),
+                        color = roleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
