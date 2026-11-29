@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontFamily
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Add
@@ -318,6 +321,55 @@ fun TvProfileSelectionScreen(
                         )
                     }
                     Spacer(Modifier.weight(1f))
+                    val focusedProfile = state.profiles.firstOrNull { it.id == focusedProfileId }
+                    if (focusedProfile != null) {
+                        val badgeLabel = when {
+                            focusedProfile.isChild -> "KIDS"
+                            focusedProfile.hasPin -> "PIN"
+                            else -> "OPEN"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .padding(bottom = 10.dp)
+                                .align(Alignment.CenterHorizontally)
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(Color(0xD90E141D))
+                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(99.dp))
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = focusedProfile.name,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MarqueeColors.Ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = badgeLabel,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 9.sp,
+                                    letterSpacing = 0.9.sp,
+                                    color = MarqueeColors.InkSecondary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(Color.White.copy(alpha = 0.08f))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                                Text(
+                                    text = "PRESS OK TO ENTER",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 9.sp,
+                                    letterSpacing = 1.0.sp,
+                                    color = SiloPeach,
+                                )
+                            }
+                        }
+                    }
                     // Full width, so Down from any avatar column finds the row.
                     Row(
                         modifier = Modifier.fillMaxWidth().focusGroup(),
@@ -609,6 +661,20 @@ private fun TvProfileTile(
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = if (focused) 22.dp else 13.dp),
+        )
+        val roleLabel = when {
+            profile.isChild -> "KIDS PROFILE"
+            profile.hasPin -> "PIN PROTECTED"
+            else -> "STANDARD PROFILE"
+        }
+        Text(
+            text = roleLabel,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 9.5.sp,
+            letterSpacing = 1.0.sp,
+            color = if (focused) SiloPeach else MarqueeColors.InkTertiary,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 2.dp),
         )
         // The server never deletes the primary profile (409
         // primary_profile_protected), so don't offer it.

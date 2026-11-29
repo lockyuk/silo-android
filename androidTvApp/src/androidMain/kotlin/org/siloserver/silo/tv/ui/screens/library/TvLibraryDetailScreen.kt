@@ -3,6 +3,7 @@ package org.siloserver.silo.tv.ui.screens.library
 import org.siloserver.silo.viewmodel.DetailSeeds
 import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.i18n.text
+import org.siloserver.silo.model.catalog.BrowseItem
 import org.siloserver.silo.model.section.ResolvedSection
 import org.siloserver.silo.model.section.SectionCollectionCard
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -514,9 +515,15 @@ private fun LibraryTab(
                 onGenreChanged = onGenreChanged,
                 onClearAudiobookGroup = onClearAudiobookGroup,
                 showBrowseControls = showBrowseControls,
+                focusedItem = state.browseItems.getOrNull(lastFocusedGridIndex) ?: state.browseItems.firstOrNull(),
                 onOpenSortPanel = { openPanel = TvBrowsePanel.Sort },
                 onOpenFilterPanel = { openPanel = TvBrowsePanel.Filter },
                 onClearFilters = { onFacetSelectionApplied(TvCatalogFacetSelection()) },
+                onToggleUnwatched = {
+                    val cur = state.browseFilter.facetSelection
+                    val nextStatus = if (cur.watchStatus == TvWatchStatusFilter.Unwatched) null else TvWatchStatusFilter.Unwatched
+                    onFacetSelectionApplied(cur.copy(watchStatus = nextStatus))
+                },
                 onShuffle = onShuffle,
             )
         }
@@ -582,9 +589,11 @@ private fun LibraryGrid(
     onGenreChanged: (String?) -> Unit,
     onClearAudiobookGroup: (() -> Unit)?,
     showBrowseControls: Boolean = false,
+    focusedItem: BrowseItem? = null,
     onOpenSortPanel: () -> Unit = {},
     onOpenFilterPanel: () -> Unit = {},
     onClearFilters: () -> Unit = {},
+    onToggleUnwatched: () -> Unit = {},
     onShuffle: (() -> Unit)? = null,
 ) {
     var attachedRestoreItemId by remember { mutableStateOf<String?>(null) }
@@ -735,7 +744,12 @@ private fun LibraryGrid(
                                 onClearFilters = onClearFilters,
                                 modifier = Modifier.onFocusChanged { controlsFocused = it.hasFocus },
                                 onShuffle = onShuffle,
+                                unwatchedOnly = state.browseFilter.facetSelection.watchStatus == TvWatchStatusFilter.Unwatched,
+                                onToggleUnwatched = onToggleUnwatched,
                             )
+                        }
+                        if (focusedItem != null) {
+                            TvBrowseTelemetryStrip(item = focusedItem)
                         }
                     }
                 }
@@ -1345,8 +1359,8 @@ private fun InlineLoadingState(verticalPadding: androidx.compose.ui.unit.Dp = 48
 // column spacing, 60pt→30dp row spacing.
 private const val LibraryGridColumns = 6
 private const val LibraryBrowseGridColumns = 6
-private val LibraryGridColumnSpacing = 20.dp
-private val LibraryGridRowSpacing = 30.dp
+private val LibraryGridColumnSpacing = 12.dp
+private val LibraryGridRowSpacing = 14.dp
 private const val LibraryGridLoadMoreRowsThreshold = 8
 
 // tvOS `ContinuumTheme.Skyline.libraryContentTopInset` (216pt) — the taller

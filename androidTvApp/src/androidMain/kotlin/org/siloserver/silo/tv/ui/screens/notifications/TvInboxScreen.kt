@@ -97,6 +97,8 @@ private val InboxActiveInk = Color(0xFF0A0E14)
 private enum class InboxFilterTab(val label: String) {
     All("All"),
     Unread("Unread"),
+    Releases("Releases"),
+    Requests("Requests"),
 }
 
 /**
@@ -159,6 +161,8 @@ fun TvInboxScreen(
         when (activeFilter) {
             InboxFilterTab.All -> allCards
             InboxFilterTab.Unread -> allCards.filter { it.isUnread }
+            InboxFilterTab.Releases -> allCards.filter { it.isRelease }
+            InboxFilterTab.Requests -> allCards.filter { it.isRequest }
         }
     }
     val hasUnread = unreadCount > 0
@@ -271,21 +275,21 @@ fun TvInboxScreen(
                         }
                     }
 
-                    if (hasUnread) {
-                        TvHeroActionPill(
-                            label = stringResource(CommonR.string.notifications_inbox_markAllRead),
-                            icon = Icons.Rounded.DoneAll,
-                            variant = TvPillVariant.Hollow,
-                            heightOverride = 32.dp,
-                            horizontalPaddingOverride = 12.dp,
-                            iconSizeOverride = 15.dp,
-                            iconLabelSpacingOverride = 5.dp,
-                            onClick = {
+                    TvHeroActionPill(
+                        label = stringResource(CommonR.string.notifications_inbox_markAllRead),
+                        icon = Icons.Rounded.DoneAll,
+                        variant = TvPillVariant.Hollow,
+                        heightOverride = 32.dp,
+                        horizontalPaddingOverride = 12.dp,
+                        iconSizeOverride = 15.dp,
+                        iconLabelSpacingOverride = 5.dp,
+                        onClick = {
+                            if (hasUnread) {
                                 pendingMarkAllRefocus = true
                                 scope.launch { repository.markAllRead() }
-                            },
-                        )
-                    }
+                            }
+                        },
+                    )
                 }
             }
 
@@ -480,6 +484,15 @@ private fun TvInboxFeedRow(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
+                        text = card.categoryLabel,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 8.sp,
+                        letterSpacing = 0.9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isFocused) InboxActiveInk.copy(alpha = 0.72f) else SiloPeach,
+                        maxLines = 1,
+                    )
+                    Text(
                         text = title,
                         color = fg,
                         fontWeight = if (card.isUnread || isFocused) FontWeight.Bold else FontWeight.Medium,
@@ -627,8 +640,13 @@ private fun TvInboxPreviewPane(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (card.targetContentId != null) {
+                    val openLabel = when {
+                        card.isRelease -> "Watch / Open"
+                        card.isRequest -> "View Request Status →"
+                        else -> "Open Details"
+                    }
                     TvHeroActionPill(
-                        label = "Open Details",
+                        label = openLabel,
                         icon = Icons.Rounded.PlayArrow,
                         variant = TvPillVariant.Filled,
                         heightOverride = 34.dp,
@@ -637,15 +655,13 @@ private fun TvInboxPreviewPane(
                         onClick = onOpen,
                     )
                 }
-                if (card.isUnread) {
-                    TvHeroActionPill(
-                        label = "Mark Read",
-                        variant = TvPillVariant.Hollow,
-                        heightOverride = 34.dp,
-                        horizontalPaddingOverride = 15.dp,
-                        onClick = onMarkRead,
-                    )
-                }
+                TvHeroActionPill(
+                    label = if (card.isUnread) "Mark Read" else "Dismiss",
+                    variant = TvPillVariant.Hollow,
+                    heightOverride = 34.dp,
+                    horizontalPaddingOverride = 15.dp,
+                    onClick = onMarkRead,
+                )
             }
         }
     }

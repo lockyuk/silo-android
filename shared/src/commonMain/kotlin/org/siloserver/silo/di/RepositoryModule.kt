@@ -195,7 +195,7 @@ val repositoryModule = module {
     // Eager so the identity-transition privacy gate is installed before any
     // profile/server/token mutation can occur. This process-lifetime scope,
     // rather than a screen scope, owns connection replacement and teardown.
-    single(createdAtStart = true) {
+    single {
         RoomSession(
             repository = get<WatchTogetherRepository>(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),

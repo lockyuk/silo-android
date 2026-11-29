@@ -1,15 +1,24 @@
 package org.siloserver.silo.tv.ui.screens.recommendations
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.runtime.Composable
@@ -287,8 +296,56 @@ fun TvRecommendationsScreen(
                 // progress bars, and the VM exposes no watched/favorite toggles.
                 styleForSection = { TvRowStyle.Poster },
                 showProgressForSection = { false },
-                showBackdropImage = false,
+                showBackdropImage = true,
             )
+        }
+
+        // Top-right segmented switcher: Picked for You | Watchlist | Favorites
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 22.dp, end = Spacing.safeArea)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xC7080B10))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(
+                Triple(null, "Picked for You", savedListSelection == null),
+                Triple(SavedListSelection.Watchlist, "Watchlist", savedListSelection == SavedListSelection.Watchlist),
+                Triple(SavedListSelection.Favorites, "Favorites", savedListSelection == SavedListSelection.Favorites),
+            ).forEach { (target, label, selected) ->
+                val pillShape = RoundedCornerShape(999.dp)
+                Surface(
+                    onClick = {
+                        savedListIsFallback = false
+                        savedListSelection = target
+                        if (target == null) feedEntryFocusRequest++
+                    },
+                    shape = ClickableSurfaceDefaults.shape(pillShape),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = if (selected) org.siloserver.silo.tv.ui.theme.SiloPeach else Color.Transparent,
+                        contentColor = if (selected) org.siloserver.silo.tv.ui.theme.SiloOnPeach else Color(0xFFB8C4D8),
+                        focusedContainerColor = org.siloserver.silo.tv.ui.theme.SiloPeach,
+                        focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
+                    ),
+                    border = ClickableSurfaceDefaults.border(
+                        border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
+                        focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = pillShape),
+                    ),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        maxLines = 1,
+                    )
+                }
+            }
         }
 
         if (showFallbackCaption) {

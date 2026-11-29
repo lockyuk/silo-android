@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Language
@@ -297,13 +303,63 @@ private fun PhoneFirst(
     var enterAddressFocused by remember { mutableStateOf(false) }
     ClaimInitialFocus(enterAddressFocus, { enterAddressFocused }, "serverSetup.phone")
     TvMarqueeScreen(
-        accessory = { TvMarqueeStatusChip(rememberTvName(), icon = Icons.Outlined.Tv) },
+        accessory = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Color(0xFF4FD08A).copy(alpha = 0.14f))
+                        .border(1.dp, Color(0xFF4FD08A).copy(alpha = 0.36f), RoundedCornerShape(99.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "● BROADCASTING",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.0.sp,
+                        color = Color(0xFF4FD08A),
+                    )
+                }
+                TvMarqueeStatusChip(rememberTvName(), icon = Icons.Outlined.Tv)
+            }
+        },
         copy = {
-            TvMarqueeStatusChip(
-                stringResource(CommonR.string.tvSetup_phoneLooking),
-                showsSpinner = true,
-                modifier = Modifier.padding(bottom = 18.dp),
+            Text(
+                text = "FIRST RUN  ·  NEARBY PHONE SETUP",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                letterSpacing = 1.4.sp,
+                color = SiloPeach,
+                modifier = Modifier.padding(bottom = 8.dp),
             )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 16.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Color(0xFF4FD08A).copy(alpha = 0.14f))
+                        .border(1.dp, Color(0xFF4FD08A).copy(alpha = 0.36f), RoundedCornerShape(99.dp))
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "● LAN DISCOVERY ACTIVE",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 8.5.sp,
+                        letterSpacing = 1.0.sp,
+                        color = Color(0xFF4FD08A),
+                    )
+                }
+                TvMarqueeStatusChip(
+                    stringResource(CommonR.string.tvSetup_phoneLooking),
+                    showsSpinner = true,
+                )
+            }
             TvMarqueeHeadline(stringResource(CommonR.string.setup_phone_headline))
             TvMarqueeBody(
                 stringResource(CommonR.string.setup_phone_body),

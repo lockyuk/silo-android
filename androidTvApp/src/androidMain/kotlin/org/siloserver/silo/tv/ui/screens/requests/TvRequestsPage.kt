@@ -6,9 +6,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import org.siloserver.silo.common.requests.rememberRequestRouter
 import org.siloserver.silo.model.request.RequestDiscoverySection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Surface
+import org.siloserver.silo.tv.ui.components.TvHeroActionPill
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset
+import org.siloserver.silo.tv.ui.components.TvPillVariant
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.model.request.RequestStep
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -246,29 +262,89 @@ fun TvRequestsPage(
         )
     }
 
+    var showStatusTimeline by rememberSaveable { mutableStateOf(false) }
+    var statusFilter by rememberSaveable { mutableStateOf("ALL") }
+
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        if (rows.isEmpty()) {
-            TvRequestsPlaceholder(
-                hasLoaded = hasLoaded,
-                error = hubState.error?.text(),
-                focusRequest = focusRequest,
-                onRetry = {
-                    hasLoaded = false
-                    scope.launch { load() }
-                },
-                onInitialContentFocus = onInitialContentFocus,
-                onFocusHandoffFailed = onFocusHandoffFailed,
-            )
-        } else {
-            TvRequestsFeed(
-                rows = rows,
-                focusRequest = focusRequest,
-                onOpen = ::open,
-                // A card with nothing to offer ignores the long-press.
-                onLongPress = { item -> if (actionsFor(item).isNotEmpty()) actionTarget = item },
-                onInitialContentFocus = onInitialContentFocus,
-                onFocusHandoffFailed = onFocusHandoffFailed,
-            )
+        when {
+            showStatusTimeline -> {
+                TvRequestTimelineView(
+                    requests = hubState.myRequests.filterTvMediaRequests(),
+                    statusFilter = statusFilter,
+                    onFilterSelected = { statusFilter = it },
+                    canCancel = mineState::canCancel,
+                    onOpenRecord = { router.openRecord(it) },
+                    onCancelRecord = { mine.cancel(it, refresh = { hub.fetch() }) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            rows.isEmpty() -> {
+                TvRequestsPlaceholder(
+                    hasLoaded = hasLoaded,
+                    error = hubState.error?.text(),
+                    focusRequest = focusRequest,
+                    onRetry = {
+                        hasLoaded = false
+                        scope.launch { load() }
+                    },
+                    onInitialContentFocus = onInitialContentFocus,
+                    onFocusHandoffFailed = onFocusHandoffFailed,
+                )
+            }
+            else -> {
+                TvRequestsFeed(
+                    rows = rows,
+                    focusRequest = focusRequest,
+                    onOpen = ::open,
+                    // A card with nothing to offer ignores the long-press.
+                    onLongPress = { item -> if (actionsFor(item).isNotEmpty()) actionTarget = item },
+                    onInitialContentFocus = onInitialContentFocus,
+                    onFocusHandoffFailed = onFocusHandoffFailed,
+                )
+            }
+        }
+        // Top-right mode switcher (Discover | Request Status)
+        @OptIn(ExperimentalTvMaterial3Api::class)
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 22.dp, end = Spacing.safeArea)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xC7080B10))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(
+                false to "Discover",
+                true to "Request Status (${hubState.myRequests.size})",
+            ).forEach { (timelineMode, label) ->
+                val selected = showStatusTimeline == timelineMode
+                val pillShape = RoundedCornerShape(999.dp)
+                Surface(
+                    onClick = { showStatusTimeline = timelineMode },
+                    shape = ClickableSurfaceDefaults.shape(pillShape),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = if (selected) SiloPeach else Color.Transparent,
+                        contentColor = if (selected) SiloOnPeach else Color(0xFFB8C4D8),
+                        focusedContainerColor = SiloPeach,
+                        focusedContentColor = SiloOnPeach,
+                    ),
+                    border = ClickableSurfaceDefaults.border(
+                        border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
+                        focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = pillShape),
+                    ),
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        maxLines = 1,
+                    )
+                }
+            }
         }
         if (actionMessage != null) {
             Text(
@@ -828,4 +904,148 @@ private fun TvRequestActionDialog(
             )
         },
     )
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun TvRequestTimelineView(
+    requests: List<MediaRequest>,
+    statusFilter: String,
+    onFilterSelected: (String) -> Unit,
+    canCancel: (MediaRequest) -> Boolean,
+    onOpenRecord: (MediaRequest) -> Unit,
+    onCancelRecord: (MediaRequest) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val filtered = remember(requests, statusFilter) {
+        when (statusFilter) {
+            "PENDING" -> requests.filter {
+                val step = RequestProgress.of(it).currentStep
+                step == RequestStep.Requested || step == RequestStep.Approval
+            }
+            "DOWNLOADING" -> requests.filter { RequestProgress.of(it).currentStep == RequestStep.Download }
+            "READY" -> requests.filter { RequestProgress.of(it).currentStep == RequestStep.Library }
+            else -> requests
+        }
+    }
+    Column(
+        modifier = modifier
+            .padding(
+                start = TvSkyline.safeAreaX,
+                end = Spacing.safeArea,
+                top = TvPageBreadcrumbTopInset,
+                bottom = 24.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        TvPageBreadcrumb(text = "REQUESTS  ·  REQUEST STATUS & TIMELINE")
+        Text(
+            text = stringResource(CommonR.string.requests_yourRequests),
+            style = MaterialTheme.typography.displaySmall.copy(fontSize = 26.sp),
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+        )
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xC20E141D))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(
+                "ALL" to "All (${requests.size})",
+                "PENDING" to "Pending",
+                "DOWNLOADING" to "Downloading",
+                "READY" to "Ready",
+            ).forEach { (key, label) ->
+                val selected = statusFilter == key
+                val pillShape = RoundedCornerShape(999.dp)
+                Surface(
+                    onClick = { onFilterSelected(key) },
+                    shape = ClickableSurfaceDefaults.shape(pillShape),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = if (selected) SiloPeach else Color.Transparent,
+                        contentColor = if (selected) SiloOnPeach else Color(0xFFB8C4D8),
+                        focusedContainerColor = SiloPeach,
+                        focusedContentColor = SiloOnPeach,
+                    ),
+                    border = ClickableSurfaceDefaults.border(
+                        border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
+                        focusedBorder = Border(BorderStroke(1.5.dp, Color.White), shape = pillShape),
+                    ),
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(bottom = 28.dp),
+        ) {
+            itemsIndexed(filtered, key = { _, req -> req.id }) { _, record ->
+                val progress = RequestProgress.of(record)
+                val rowShape = RoundedCornerShape(16.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(rowShape)
+                        .background(Color(0xE00E141D))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), rowShape)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = record.title,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = progress.longText.text().uppercase(),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.sp,
+                                letterSpacing = 0.9.sp,
+                                color = SiloPeach,
+                                maxLines = 1,
+                            )
+                        }
+                        TvHeroActionPill(
+                            label = "Open",
+                            variant = TvPillVariant.Filled,
+                            heightOverride = 30.dp,
+                            horizontalPaddingOverride = 14.dp,
+                            onClick = { onOpenRecord(record) },
+                        )
+                        if (canCancel(record)) {
+                            TvHeroActionPill(
+                                label = stringResource(CommonR.string.requests_action_cancel),
+                                variant = TvPillVariant.Hollow,
+                                heightOverride = 30.dp,
+                                horizontalPaddingOverride = 12.dp,
+                                onClick = { onCancelRecord(record) },
+                            )
+                        }
+                    }
+                    RequestStageTrack(progress = progress, height = 3.dp)
+                }
+            }
+        }
+    }
 }

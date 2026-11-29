@@ -273,9 +273,60 @@ fun TvPlayerScrubber(
         label = "scrubberPuckSize",
     )
 
-    // The bar sits above its clock row, as on tvOS: elapsed on the left, time
-    // left and the wall-clock finish on the right.
+    // The clock & chapter row sits directly above the segmented bar so the
+    // preview thumbnail pops cleanly above both without colliding with text.
+    val activeChapterIndex = remember(chapters, labelPositionSec) {
+        chapters.indexOfLast { labelPositionSec >= it.timeSec }
+    }
+    val activeChapter = chapters.getOrNull(activeChapterIndex)
     Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = formatScrubberTime(labelPositionSec),
+                style = TvPlayerType.Time,
+            )
+            if (activeChapter != null) {
+                val chapterLabel = buildString {
+                    append("CH ")
+                    append(activeChapterIndex + 1)
+                    activeChapter.title?.takeIf { it.isNotBlank() }?.let {
+                        append(" · ")
+                        append(it.uppercase())
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(TvPlayerChrome.Accent.copy(alpha = 0.16f))
+                        .border(1.dp, TvPlayerChrome.Accent.copy(alpha = 0.42f), RoundedCornerShape(99.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = chapterLabel,
+                        style = TvPlayerType.Chip.copy(color = TvPlayerChrome.Accent),
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            val remainingSec = (durationSec - labelPositionSec).coerceAtLeast(0.0)
+            val endTimeLabel = rememberPlayerEndTimeLabel(remainingSec, playbackSpeed)
+            val remaining = formatRemainingTime(remainingSec)
+                .let { if (isRightToLeftText()) "\u2066$it\u2069" else it } // i18n-ignore: isolate marks
+            Text(
+                text = listOfNotNull(
+                    remaining,
+                    endTimeLabel,
+                ).joinToString(" · "),
+                style = TvPlayerType.Time.copy(color = TvPlayerChrome.Graphite),
+            )
+        }
         Box(modifier = Modifier.fillMaxWidth().height(28.dp)) {
 
         BoxWithConstraints(
@@ -469,14 +520,41 @@ fun TvPlayerScrubber(
                         .border(1.5.dp, TvPlayerChrome.Accent, cardShape)
                         .padding(5.dp),
                 ) {
-                    Image(
-                        bitmap = previewThumbnail,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(176.dp, 99.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                    )
+                    Box {
+                        Image(
+                            bitmap = previewThumbnail,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(176.dp, 99.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                        )
+                        if (activeChapter != null) {
+                            val cardChapterLabel = buildString {
+                                append("CH ")
+                                append(activeChapterIndex + 1)
+                                activeChapter.title?.takeIf { it.isNotBlank() }?.let {
+                                    append(" · ")
+                                    append(it.uppercase())
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(6.dp)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(Color(0xD90E141D))
+                                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(99.dp))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = cardChapterLabel,
+                                    style = TvPlayerType.Chip.copy(color = TvPlayerChrome.Accent),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = formatScrubberTime(scrubPreviewSec),
                         style = TvPlayerType.Time.copy(color = TvPlayerChrome.Accent),
@@ -503,58 +581,6 @@ fun TvPlayerScrubber(
                 )
             }
         }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = formatScrubberTime(labelPositionSec),
-                style = TvPlayerType.Time,
-            )
-            val activeChapterIndex = remember(chapters, labelPositionSec) {
-                chapters.indexOfLast { labelPositionSec >= it.timeSec }
-            }
-            val activeChapter = chapters.getOrNull(activeChapterIndex)
-            if (activeChapter != null) {
-                val chapterLabel = buildString {
-                    append("CH ")
-                    append(activeChapterIndex + 1)
-                    activeChapter.title?.takeIf { it.isNotBlank() }?.let {
-                        append(" · ")
-                        append(it.uppercase())
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(TvPlayerChrome.Accent.copy(alpha = 0.16f))
-                        .border(1.dp, TvPlayerChrome.Accent.copy(alpha = 0.42f), RoundedCornerShape(99.dp))
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = chapterLabel,
-                        style = TvPlayerType.Chip.copy(color = TvPlayerChrome.Accent),
-                        maxLines = 1,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            val remainingSec = (durationSec - labelPositionSec).coerceAtLeast(0.0)
-            val endTimeLabel = rememberPlayerEndTimeLabel(remainingSec, playbackSpeed)
-            val remaining = formatRemainingTime(remainingSec)
-                .let { if (isRightToLeftText()) "\u2066$it\u2069" else it } // i18n-ignore: isolate marks
-            Text(
-                text = listOfNotNull(
-                    remaining,
-                    endTimeLabel,
-                ).joinToString(" · "),
-                style = TvPlayerType.Time.copy(color = TvPlayerChrome.Graphite),
-            )
         }
     }
 }
@@ -633,7 +659,7 @@ private fun TvScrubberAutoSeekChip(rate: Int, modifier: Modifier = Modifier) {
     }
 }
 
-private fun formatScrubberTime(seconds: Double): String = formatTimelineClock(seconds)
+internal fun formatScrubberTime(seconds: Double): String = formatTimelineClock(seconds)
 
 private fun formatRemainingTime(secondsRemaining: Double): String =
     "−${formatTimelineClock(secondsRemaining.coerceAtLeast(0.0))}"

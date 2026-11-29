@@ -38,12 +38,19 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontFamily
+import coil3.compose.AsyncImage
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Shuffle
@@ -85,6 +92,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
@@ -2579,9 +2587,17 @@ fun TvPlayerScreen(
                             ),
                         )
                     }
+                    val pauseMetadataLine = listOfNotNull(
+                        state.selectedFileResolution?.takeIf { it.isNotBlank() },
+                        state.stats.videoCodec?.takeIf { it.isNotBlank() }?.uppercase(),
+                        activeAudioValue?.takeIf { it.isNotBlank() }?.uppercase(),
+                        state.year?.toString(),
+                    ).joinToString("  ·  ").ifBlank { null }
                     TvPlayerIdleOverlay(
                         title = state.title,
                         eyebrow = tvPlayerEyebrow(state),
+                        clearLogoUrl = null,
+                        metadataLine = pauseMetadataLine,
                         subtitlesValue = subtitlePresentation.rows
                             .firstOrNull { row -> row.checked }
                             ?.let { row -> tvSubtitleRowParts(row.label).title }
@@ -3250,6 +3266,8 @@ private fun TvPlayerIdleOverlay(
     title: String,
     // "MOVIE · 2026" or "SEVERANCE · S2:E4" above the title.
     eyebrow: String?,
+    clearLogoUrl: String? = null,
+    metadataLine: String? = null,
     // What the Subtitles button says ("English", "Off").
     subtitlesValue: String?,
     audioValue: String? = null,
@@ -3444,11 +3462,32 @@ private fun TvPlayerIdleOverlay(
                         append(it.uppercase())
                     }
                 }
-                org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(text = crumbText)
-                if (title.isNotBlank()) {
+                TvPageBreadcrumb(text = crumbText)
+                var logoFailed by remember(clearLogoUrl) { mutableStateOf(false) }
+                if (!clearLogoUrl.isNullOrBlank() && !logoFailed) {
+                    AsyncImage(
+                        model = clearLogoUrl,
+                        contentDescription = title,
+                        contentScale = ContentScale.Fit,
+                        alignment = Alignment.CenterStart,
+                        onError = { logoFailed = true },
+                        modifier = Modifier.heightIn(max = 56.dp),
+                    )
+                } else if (title.isNotBlank()) {
                     androidx.tv.material3.Text(
                         text = title,
                         style = TvPlayerType.Title,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+                metadataLine?.takeIf { it.isNotBlank() }?.let { meta ->
+                    androidx.tv.material3.Text(
+                        text = meta,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.0.sp,
+                        color = TvPlayerChrome.Graphite,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
@@ -3831,6 +3870,18 @@ private fun TvPlayerNextUpOverlay(
         // default focus pivot would scroll it on every move).
         CompositionLocalProvider(LocalBringIntoViewSpec provides TvSmoothBringIntoViewSpec) {
         Column(modifier = Modifier.fillMaxSize()) {
+            val upNextCrumb = remember(nextEpisode?.seriesTitle, nextEpisode?.title, nextEpisode?.seasonNumber) {
+                val targetTitle = nextEpisode?.seriesTitle?.takeIf { it.isNotBlank() } ?: nextEpisode?.title
+                listOfNotNull(
+                    "UP NEXT",
+                    targetTitle?.uppercase(),
+                    nextEpisode?.seasonNumber?.let { "SEASON $it" },
+                ).joinToString("  ·  ")
+            }
+            TvPageBreadcrumb(
+                text = upNextCrumb,
+                modifier = Modifier.padding(start = 80.dp, end = 80.dp, top = TvPageBreadcrumbTopInset),
+            )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3846,6 +3897,7 @@ private fun TvPlayerNextUpOverlay(
                 ) {
                     // The existing PlayerView is measured and placed into this pane.
                     // It stays mounted while the successor prepares.
+                    val pipShape = RoundedCornerShape(16.dp)
                     Box(
                         modifier = Modifier
                             .width(onDeckCardWidth * 2 + cardSpacing)
@@ -3855,23 +3907,51 @@ private fun TvPlayerNextUpOverlay(
                                 paneBoundsInRoot = it.boundsInRoot()
                                 onVideoBoundsChanged(it.videoViewportBounds())
                             }
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(pipShape)
                             .border(
-                                width = 1.dp,
-                                color = Color.White.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(8.dp),
+                                width = 1.5.dp,
+                                color = SiloPeach.copy(alpha = 0.50f),
+                                shape = pipShape,
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
+                        val pipBadge = if (!videoEnded && countdownSeconds != null) {
+                            "CREDITS · ${formatScrubberTime(countdownSeconds.toDouble())}"
+                        } else {
+                            "CREDITS"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(10.dp)
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(Color(0xD90E141D))
+                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(99.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            androidx.tv.material3.Text(
+                                text = pipBadge,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.sp,
+                                letterSpacing = 1.0.sp,
+                                color = SiloPeach,
+                                maxLines = 1,
+                            )
+                        }
                         if (spinnerVisible) TvPlayerLoadingSpinner()
                     }
 
-                    // Next-episode panel. It scrolls on its own when its content
-                    // outgrows the space above On Deck (large font sizes, a
-                    // shuffle's extra rows); the video pane beside it stays put.
+                    // Next-episode panel wrapped in smoked-glass card. It scrolls on
+                    // its own when its content outgrows the space above On Deck; the
+                    // video pane beside it stays put.
+                    val panelShape = RoundedCornerShape(20.dp)
                     Column(
                         modifier = Modifier
                             .weight(1f)
+                            .clip(panelShape)
+                            .background(Color(0xE60E141D))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), panelShape)
+                            .padding(20.dp)
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -3910,26 +3990,52 @@ private fun TvPlayerNextUpOverlay(
                                 else -> CommonR.string.upNext_heading
                             },
                         )
-                        androidx.tv.material3.Text(
-                            text = eyebrow.displayUppercase(),
-                            color = Color.White.copy(alpha = 0.52f),
-                            style = androidx.tv.material3.MaterialTheme.typography.labelLarge,
-                        )
 
                         if (nextEpisode != null) {
+                            val nextEndLabel = if (nextEpisode.runtimeMinutes > 0) {
+                                org.siloserver.silo.common.player.rememberPlayerEndTimeLabel(
+                                    nextEpisode.runtimeMinutes * 60.0,
+                                    1.0,
+                                )
+                            } else null
+
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                // A shuffled movie has no series line; its own title heads the panel.
-                                val heading = nextEpisode.seriesTitle?.takeIf { it.isNotBlank() }
-                                    ?: nextEpisode.title.takeUnless { nextEpisode.isEpisode }
-                                heading?.let { title ->
-                                    androidx.tv.material3.Text(
-                                        text = title,
-                                        color = Color.White,
-                                        style = androidx.tv.material3.MaterialTheme.typography.headlineSmall,
-                                        maxLines = 1,
-                                    )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (countdownSeconds != null) {
+                                        TvCountdownRing(
+                                            seconds = countdownSeconds,
+                                            totalSeconds = countdownTotalSeconds,
+                                        )
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        androidx.tv.material3.Text(
+                                            text = eyebrow.displayUppercase(),
+                                            color = SiloPeach.copy(alpha = 0.85f),
+                                            style = androidx.tv.material3.MaterialTheme.typography.labelLarge,
+                                        )
+                                        // A shuffled movie has no series line; its own title heads the panel.
+                                        val heading = nextEpisode.seriesTitle?.takeIf { it.isNotBlank() }
+                                            ?: nextEpisode.title.takeUnless { nextEpisode.isEpisode }
+                                        heading?.let { title ->
+                                            androidx.tv.material3.Text(
+                                                text = title,
+                                                color = Color.White,
+                                                style = androidx.tv.material3.MaterialTheme.typography.headlineSmall,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
                                 }
-                                if (nextEpisode.isEpisode) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (nextEpisode.isEpisode) Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                     androidx.tv.material3.Text(
                                         text = EpisodeLabel.text(
                                             nextEpisode.seasonNumber,
@@ -3948,29 +4054,35 @@ private fun TvPlayerNextUpOverlay(
                                         maxLines = 1,
                                         modifier = Modifier.weight(1f, fill = false),
                                     )
-                                    // Runtime shares the episode line to keep the panel short.
+                                    // Runtime + projected end time shares the episode line.
                                     if (nextEpisode.runtimeMinutes > 0) {
                                         androidx.tv.material3.Text(
-                                            text = "· ${
-                                                pluralStringResource(
-                                                    CommonR.plurals.upNext_runtime,
-                                                    nextEpisode.runtimeMinutes,
-                                                    nextEpisode.runtimeMinutes,
-                                                )
-                                            }",
-                                            color = Color.White.copy(alpha = 0.46f),
+                                            text = listOfNotNull(
+                                                "· ${
+                                                    pluralStringResource(
+                                                        CommonR.plurals.upNext_runtime,
+                                                        nextEpisode.runtimeMinutes,
+                                                        nextEpisode.runtimeMinutes,
+                                                    )
+                                                }",
+                                                nextEndLabel?.uppercase(),
+                                            ).joinToString(" · "),
+                                            color = Color.White.copy(alpha = 0.56f),
                                             style = androidx.tv.material3.MaterialTheme.typography.titleMedium,
                                         )
                                     }
                                 }
                                 if (!nextEpisode.isEpisode && nextEpisode.runtimeMinutes > 0) {
                                     androidx.tv.material3.Text(
-                                        text = pluralStringResource(
-                                            CommonR.plurals.upNext_runtime,
-                                            nextEpisode.runtimeMinutes,
-                                            nextEpisode.runtimeMinutes,
-                                        ),
-                                        color = Color.White.copy(alpha = 0.46f),
+                                        text = listOfNotNull(
+                                            pluralStringResource(
+                                                CommonR.plurals.upNext_runtime,
+                                                nextEpisode.runtimeMinutes,
+                                                nextEpisode.runtimeMinutes,
+                                            ),
+                                            nextEndLabel?.uppercase(),
+                                        ).joinToString(" · "),
+                                        color = Color.White.copy(alpha = 0.56f),
                                         style = androidx.tv.material3.MaterialTheme.typography.labelMedium,
                                     )
                                 }
@@ -3987,22 +4099,28 @@ private fun TvPlayerNextUpOverlay(
                             }
 
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 TvDialogActionRow(
-                                    title = stringResource(CommonR.string.upNext_playNow),
+                                    title = "▶ ${stringResource(CommonR.string.upNext_playNow)}",
                                     onClick = onPlayNow,
                                     modifier = Modifier
-                                        .width(220.dp)
+                                        .width(190.dp)
                                         .focusRequester(primaryFocus),
                                 )
-                                if (countdownSeconds != null) {
-                                    TvCountdownRing(
-                                        seconds = countdownSeconds,
-                                        totalSeconds = countdownTotalSeconds,
+                                if (!videoEnded) {
+                                    TvDialogActionRow(
+                                        title = stringResource(CommonR.string.upNext_keepWatching),
+                                        onClick = onKeepWatching,
+                                        modifier = Modifier.width(185.dp),
                                     )
                                 }
+                                TvDialogActionRow(
+                                    title = stringResource(CommonR.string.common_back),
+                                    onClick = onBack,
+                                    modifier = Modifier.width(115.dp),
+                                )
                             }
 
                             if (shuffle != null) {
@@ -4010,21 +4128,7 @@ private fun TvPlayerNextUpOverlay(
                                     title = stringResource(CommonR.string.upNext_pickAnother),
                                     onClick = onPickAnother,
                                     enabled = !shuffle.pickingAnother,
-                                    modifier = Modifier.width(260.dp),
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                if (!videoEnded) {
-                                    TvDialogActionRow(
-                                        title = stringResource(CommonR.string.upNext_keepWatching),
-                                        onClick = onKeepWatching,
-                                        modifier = Modifier.width(220.dp),
-                                    )
-                                }
-                                TvDialogActionRow(
-                                    title = stringResource(CommonR.string.common_back),
-                                    onClick = onBack,
-                                    modifier = Modifier.width(140.dp),
+                                    modifier = Modifier.width(240.dp),
                                 )
                             }
                             shuffle?.message?.let { message ->

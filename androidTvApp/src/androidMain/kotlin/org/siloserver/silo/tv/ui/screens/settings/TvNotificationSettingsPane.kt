@@ -164,6 +164,7 @@ internal fun TvNotificationSettingsPane(
     state: TvSettingsViewModel.UiState,
     firstFocusRequester: FocusRequester,
     notificationsApi: NotificationsApi = koinInject(),
+    onOpenInbox: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -255,21 +256,33 @@ internal fun TvNotificationSettingsPane(
                 }
             }
             Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(Color(0xC7080B10))
-                    .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(99.dp))
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                NotificationSettingsTab.entries.forEachIndexed { idx, tab ->
-                    val on = selectedTab == tab
-                    NotifSegPill(
-                        label = tab.label,
-                        selected = on,
-                        onClick = { selectedTab = tab },
-                        modifier = if (idx == 0) Modifier.focusRequester(firstFocusRequester) else Modifier,
+                if (onOpenInbox != null) {
+                    NotifActionPill(
+                        label = "Inbox →",
+                        primary = false,
+                        onClick = onOpenInbox,
                     )
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Color(0xC7080B10))
+                        .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(99.dp))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    NotificationSettingsTab.entries.forEachIndexed { idx, tab ->
+                        val on = selectedTab == tab
+                        NotifSegPill(
+                            label = tab.label,
+                            selected = on,
+                            onClick = { selectedTab = tab },
+                            modifier = if (idx == 0) Modifier.focusRequester(firstFocusRequester) else Modifier,
+                        )
+                    }
                 }
             }
         }
@@ -292,9 +305,15 @@ internal fun TvNotificationSettingsPane(
                         },
                         modifier = Modifier.weight(1f),
                     )
+                    val tvTriggerCount = listOf(
+                        serverPrefs.enabled,
+                        emailPrefs.inAppRequests,
+                        emailPrefs.inAppWatchParty,
+                        emailPrefs.inAppLibraryDigest,
+                    ).count { it }
                     NotifMasterCard(
                         eyebrow = "TV INBOX & BANNERS",
-                        value = if (emailPrefs.inAppEnabled) "Enabled" else "Muted",
+                        value = if (emailPrefs.inAppEnabled) "$tvTriggerCount Triggers" else "Muted",
                         enabled = emailPrefs.inAppEnabled,
                         accent = SiloPeach,
                         onClick = { updateEmailPrefs { it.copy(inAppEnabled = !it.inAppEnabled) } },
@@ -450,35 +469,21 @@ internal fun TvNotificationSettingsPane(
                             }
                         }
                         item {
-                            NotifOptionCycleRow(
+                            NotifSegTrackRow(
                                 title = "Delivery Cadence",
                                 subtitle = "How Email Alert dispatches matched events",
-                                value = when (emailPrefs.cadence) {
-                                    "daily" -> "Daily Digest"
-                                    "weekly" -> "Weekly Roundup"
-                                    else -> "Instant"
-                                },
-                                onClick = {
-                                    val order = listOf("instant", "daily", "weekly")
-                                    val next = order[(order.indexOf(emailPrefs.cadence) + 1) % order.size]
-                                    updateEmailPrefs { it.copy(cadence = next) }
-                                },
+                                options = listOf("instant" to "Instant", "daily" to "Daily", "weekly" to "Weekly"),
+                                selectedKey = emailPrefs.cadence,
+                                onSelect = { next -> updateEmailPrefs { it.copy(cadence = next) } },
                             )
                         }
                         item {
-                            NotifOptionCycleRow(
+                            NotifSegTrackRow(
                                 title = "Email Template Style",
                                 subtitle = "Visual format rendered by the Email Alert plugin",
-                                value = when (emailPrefs.template) {
-                                    "minimal" -> "Minimal Clean"
-                                    "plain" -> "Plain Text"
-                                    else -> "Cinema Dark"
-                                },
-                                onClick = {
-                                    val order = listOf("cinema_dark", "minimal", "plain")
-                                    val next = order[(order.indexOf(emailPrefs.template) + 1) % order.size]
-                                    updateEmailPrefs { it.copy(template = next) }
-                                },
+                                options = listOf("cinema_dark" to "Cinema Dark", "minimal" to "Minimal", "plain" to "Plain"),
+                                selectedKey = emailPrefs.template,
+                                onSelect = { next -> updateEmailPrefs { it.copy(template = next) } },
                             )
                         }
                         item {
@@ -535,43 +540,41 @@ internal fun TvNotificationSettingsPane(
                         )
                     }
                     item {
-                        NotifOptionCycleRow(
-                            title = "Quiet Hours Window",
-                            subtitle = "Overnight window to silence outgoing emails",
-                            value = emailPrefs.quietWindow,
-                            onClick = {
-                                val opts = listOf("22:00 – 08:00", "23:00 – 07:00", "00:00 – 09:00")
-                                val next = opts[(opts.indexOf(emailPrefs.quietWindow) + 1) % opts.size]
-                                updateEmailPrefs { it.copy(quietWindow = next) }
-                            },
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            NotifOptionCycleRow(
+                                title = "Quiet Hours Window",
+                                subtitle = "Silence window",
+                                value = emailPrefs.quietWindow,
+                                onClick = {
+                                    val opts = listOf("22:00 – 08:00", "23:00 – 07:00", "00:00 – 09:00")
+                                    val next = opts[(opts.indexOf(emailPrefs.quietWindow) + 1) % opts.size]
+                                    updateEmailPrefs { it.copy(quietWindow = next) }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            NotifOptionCycleRow(
+                                title = "Digest Dispatch Time",
+                                subtitle = "Daily / weekly send",
+                                value = emailPrefs.digestTime,
+                                onClick = {
+                                    val opts = listOf("08:00 AM", "06:00 PM", "09:00 PM")
+                                    val next = opts[(opts.indexOf(emailPrefs.digestTime) + 1) % opts.size]
+                                    updateEmailPrefs { it.copy(digestTime = next) }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                     item {
-                        NotifOptionCycleRow(
-                            title = "Digest Dispatch Time",
-                            subtitle = "When Daily or Weekly email digests are sent",
-                            value = emailPrefs.digestTime,
-                            onClick = {
-                                val opts = listOf("08:00 AM", "06:00 PM", "09:00 PM")
-                                val next = opts[(opts.indexOf(emailPrefs.digestTime) + 1) % opts.size]
-                                updateEmailPrefs { it.copy(digestTime = next) }
-                            },
-                        )
-                    }
-                    item {
-                        NotifOptionCycleRow(
+                        NotifSegTrackRow(
                             title = "On-Screen TV Banner Behavior",
                             subtitle = "Never interrupts active video playback",
-                            value = when (emailPrefs.tvBannerMode) {
-                                "pause_safe" -> "Pause Safe"
-                                "inbox_only" -> "Inbox Only"
-                                else -> "Home Only"
-                            },
-                            onClick = {
-                                val opts = listOf("home_only", "pause_safe", "inbox_only")
-                                val next = opts[(opts.indexOf(emailPrefs.tvBannerMode) + 1) % opts.size]
-                                updateEmailPrefs { it.copy(tvBannerMode = next) }
-                            },
+                            options = listOf("home_only" to "Home Only", "pause_safe" to "Pause Safe", "inbox_only" to "Inbox Only"),
+                            selectedKey = emailPrefs.tvBannerMode,
+                            onSelect = { next -> updateEmailPrefs { it.copy(tvBannerMode = next) } },
                         )
                     }
                     item {
@@ -949,6 +952,48 @@ private fun NotifChannelChip(
     }
 }
 
+@Composable
+private fun NotifSegTrackRow(
+    title: String,
+    subtitle: String,
+    options: List<Pair<String, String>>,
+    selectedKey: String,
+    onSelect: (String) -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NotifCardBg)
+            .border(1.dp, NotifCardBorder, shape)
+            .padding(horizontal = 13.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(text = subtitle, fontSize = 11.sp, color = NotifMutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(99.dp))
+                .background(Color(0xC7080B10))
+                .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(99.dp))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            options.forEach { (key, label) ->
+                NotifSegPill(
+                    label = label,
+                    selected = selectedKey == key,
+                    onClick = { onSelect(key) },
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun NotifOptionCycleRow(
@@ -956,6 +1001,7 @@ private fun NotifOptionCycleRow(
     subtitle: String,
     value: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Surface(
@@ -971,7 +1017,7 @@ private fun NotifOptionCycleRow(
             border = Border(BorderStroke(1.dp, NotifCardBorder), shape = shape),
             focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier

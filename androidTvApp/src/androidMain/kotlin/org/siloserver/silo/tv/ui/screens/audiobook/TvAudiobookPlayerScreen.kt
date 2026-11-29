@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
@@ -80,8 +82,14 @@ import org.siloserver.silo.common.ui.components.DefaultArtworkKind
 import org.siloserver.silo.common.player.AudiobookPlayerViewModel
 import org.siloserver.silo.common.player.SiloPlaybackService
 import org.siloserver.silo.model.catalog.VersionChapter
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import org.siloserver.silo.tv.ui.components.TvErrorScreen
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset
 import org.siloserver.silo.tv.ui.components.TvPoster
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.focus.TvFocusAcquisitionBudgetMillis
 import org.siloserver.silo.tv.ui.focus.TvObservedFocusResult
 import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
@@ -386,122 +394,234 @@ fun TvAudiobookPlayerScreen(
                         currentChapterIndex = currentChapterIndex,
                         hasChapterLine = chapterCountLabel != null,
                     )
-                    Row(
+                    val speedText = tvAudiobookSpeedLabel(state.playbackSpeed)
+                    val sleepText = tvAudiobookSleepLabel(minutesLeft = state.sleepTimerMinutesLeft)
+                    val remainingTotal = max(0.0, state.durationSeconds - state.positionSeconds)
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(
                                 start = metrics.horizontalPaddingDp.dp,
-                                top = metrics.verticalPaddingDp.dp,
+                                top = TvPageBreadcrumbTopInset,
                                 end = metrics.horizontalPaddingDp.dp,
-                                bottom = metrics.verticalPaddingDp.dp,
+                                bottom = 18.dp,
                             ),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        TvPoster(
-                            imageUrl = state.coverUrl,
-                            contentDescription = state.title,
-                            modifier = Modifier
-                                .size(metrics.coverSizeDp.dp)
-                                .shadow(metrics.coverShadowDp.dp, RoundedCornerShape(metrics.coverCornerRadiusDp.dp)),
-                            cornerRadius = metrics.coverCornerRadiusDp.dp,
-                            defaultArtwork = DefaultArtworkKind.Audiobook,
-                        )
-                        Spacer(Modifier.width(metrics.coverGapDp.dp))
-                        Column(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .weight(1f),
-                            verticalArrangement = Arrangement.Center,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top,
                         ) {
-                            Text(
-                                text = stringResource(CommonR.string.audiobook_player_eyebrow),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color.White.copy(alpha = 0.58f),
-                                letterSpacing = 2.sp,
+                            TvPageBreadcrumb(
+                                text = "AUDIOBOOK STUDIO  ·  CHAPTER ${currentChapterIndex + 1} OF ${state.chapters.size.coerceAtLeast(1)}",
                             )
-                            Spacer(Modifier.height(metrics.eyebrowGapDp.dp))
-                            Text(
-                                state.title,
-                                style = if (metrics.compact) {
-                                    MaterialTheme.typography.headlineMedium
-                                } else {
-                                    MaterialTheme.typography.headlineLarge
-                                },
-                                color = Color.White,
-                                maxLines = 2,
-                            )
-                            (state.author ?: state.narrator)?.takeIf { it.isNotBlank() }?.let {
-                                Text(
-                                    it,
-                                    style = if (metrics.compact) {
-                                        MaterialTheme.typography.titleLarge
-                                    } else {
-                                        MaterialTheme.typography.headlineSmall
-                                    },
-                                    color = Color.White.copy(alpha = 0.62f),
-                                    maxLines = 1,
-                                )
-                            }
-                            if (currentChapterLabel.isNotBlank()) {
-                                Spacer(Modifier.height(metrics.chapterGapDp.dp))
-                                Text(
-                                    text = currentChapterLabel,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = palette.accent.copy(alpha = 0.9f),
-                                    maxLines = 1,
-                                )
-                            }
-                            Spacer(Modifier.height(metrics.progressTopGapDp.dp))
-                            TvAudiobookProgressBar(
-                                fraction = (state.positionSeconds / state.durationSeconds.coerceAtLeast(1.0)).toFloat(),
-                                positionLabel = formatAudiobookTime(state.positionSeconds),
-                                remainingLabel = "-" + formatAudiobookTime(
-                                    max(0.0, state.durationSeconds - state.positionSeconds),
-                                ),
-                                chapterMarkers = state.chapters,
-                                durationSeconds = state.durationSeconds,
-                                accent = palette.accent,
-                            )
-                            Spacer(Modifier.height(metrics.transportTopGapDp.dp))
-                            TvAudiobookTransportRow(
+                            Column(
                                 modifier = Modifier
-                                    .focusProperties { down = speedChipFocus }
-                                    .onFocusChanged { transportHasFocus = it.hasFocus },
-                                focusSuppressed = playerFocusSuppressed,
-                                // Pause intent, not transient isPlaying, so the icon
-                                // stays stable through a seek's rebuffer.
-                                isPlaying = !state.isPaused,
-                                chaptersEnabled = hasChapters,
-                                skipBackSeconds = state.skipBackSeconds,
-                                skipForwardSeconds = state.skipForwardSeconds,
-                                onPrevChapter = { viewModel.skipToPreviousChapter() },
-                                onSkipBack = { viewModel.skipBack() },
-                                onPlayPause = { viewModel.togglePlay() },
-                                onSkipForward = { viewModel.skipForward() },
-                                onNextChapter = { viewModel.skipToNextChapter() },
-                                playPauseFocus = playPauseFocus,
-                                buttonSize = metrics.transportButtonSizeDp.dp,
-                                primaryButtonWidth = metrics.transportPrimaryButtonWidthDp.dp,
-                                primaryButtonHeight = metrics.transportPrimaryButtonHeightDp.dp,
-                                buttonSpacing = metrics.transportButtonSpacingDp.dp,
-                            )
-                            Spacer(Modifier.height(metrics.utilityTopGapDp.dp))
-                            TvAudiobookSecondaryControls(
-                                modifier = Modifier.focusProperties { up = playPauseFocus },
-                                focusSuppressed = playerFocusSuppressed,
-                                speedLabel = tvAudiobookSpeedLabel(state.playbackSpeed),
-                                sleepLabel = tvAudiobookSleepLabel(
-                                    minutesLeft = state.sleepTimerMinutesLeft,
-                                ),
-                                showChapters = hasChapters,
-                                focusRequester = speedChipFocus,
-                                buttonHeight = metrics.utilityButtonHeightDp.dp,
-                                buttonSpacing = metrics.utilityButtonSpacingDp.dp,
-                                onSpeed = { activePanel = AudiobookPanel.Speed },
-                                onSleep = { activePanel = AudiobookPanel.Sleep },
-                                onChapters = { activePanel = AudiobookPanel.Chapters },
-                                onMore = { activePanel = AudiobookPanel.More },
-                                onStop = exitPlayer,
+                                    .width(230.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xE60E141D))
+                                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = "STUDIO TELEMETRY",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 8.5.sp,
+                                    letterSpacing = 1.1.sp,
+                                    color = SiloPeach,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = "$speedText  ·  $sleepText  ·  -${formatAudiobookTime(remainingTotal)}",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    color = Color.White.copy(alpha = 0.86f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val coverSize = (metrics.coverSizeDp - 24).coerceAtLeast(210).dp
+                            Box(
+                                modifier = Modifier
+                                    .width(coverSize + 36.dp)
+                                    .height(coverSize),
+                            ) {
+                                // Peeking vinyl disc behind cover sleeve
+                                val discSize = coverSize * 0.88f
+                                Box(
+                                    modifier = Modifier
+                                        .size(discSize)
+                                        .align(Alignment.CenterEnd)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF0B0E14))
+                                        .border(1.5.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(discSize * 0.68f)
+                                            .clip(CircleShape)
+                                            .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(discSize * 0.28f)
+                                            .clip(CircleShape)
+                                            .background(SiloPeach.copy(alpha = 0.85f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF0E141D)),
+                                        )
+                                    }
+                                }
+                                TvPoster(
+                                    imageUrl = state.coverUrl,
+                                    contentDescription = state.title,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .size(coverSize)
+                                        .shadow(metrics.coverShadowDp.dp, RoundedCornerShape(metrics.coverCornerRadiusDp.dp)),
+                                    cornerRadius = metrics.coverCornerRadiusDp.dp,
+                                    defaultArtwork = DefaultArtworkKind.Audiobook,
+                                )
+                            }
+                            Spacer(Modifier.width(metrics.coverGapDp.dp))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .weight(1f),
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(CommonR.string.audiobook_player_eyebrow),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color.White.copy(alpha = 0.58f),
+                                    letterSpacing = 2.sp,
+                                )
+                                Spacer(Modifier.height(metrics.eyebrowGapDp.dp))
+                                Text(
+                                    state.title,
+                                    style = if (metrics.compact) {
+                                        MaterialTheme.typography.headlineMedium
+                                    } else {
+                                        MaterialTheme.typography.headlineLarge
+                                    },
+                                    color = Color.White,
+                                    maxLines = 2,
+                                )
+                                (state.author ?: state.narrator)?.takeIf { it.isNotBlank() }?.let {
+                                    Text(
+                                        it,
+                                        style = if (metrics.compact) {
+                                            MaterialTheme.typography.titleLarge
+                                        } else {
+                                            MaterialTheme.typography.headlineSmall
+                                        },
+                                        color = Color.White.copy(alpha = 0.62f),
+                                        maxLines = 1,
+                                    )
+                                }
+                                if (currentChapterLabel.isNotBlank()) {
+                                    Spacer(Modifier.height(metrics.chapterGapDp.dp))
+                                    Text(
+                                        text = currentChapterLabel,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = SiloPeach.copy(alpha = 0.92f),
+                                        maxLines = 1,
+                                    )
+                                }
+                                Spacer(Modifier.height(metrics.progressTopGapDp.dp))
+                                TvAudiobookProgressBar(
+                                    fraction = (state.positionSeconds / state.durationSeconds.coerceAtLeast(1.0)).toFloat(),
+                                    positionLabel = formatAudiobookTime(state.positionSeconds),
+                                    remainingLabel = "-" + formatAudiobookTime(remainingTotal),
+                                    chapterMarkers = state.chapters,
+                                    durationSeconds = state.durationSeconds,
+                                    accent = SiloPeach,
+                                )
+                                Spacer(Modifier.height(metrics.transportTopGapDp.dp))
+                                val compactControlHeight = 42.dp
+                                TvAudiobookTransportRow(
+                                    modifier = Modifier.onFocusChanged { transportHasFocus = it.hasFocus },
+                                    focusSuppressed = playerFocusSuppressed,
+                                    // Pause intent, not transient isPlaying, so the icon
+                                    // stays stable through a seek's rebuffer.
+                                    isPlaying = !state.isPaused,
+                                    chaptersEnabled = hasChapters,
+                                    skipBackSeconds = state.skipBackSeconds,
+                                    skipForwardSeconds = state.skipForwardSeconds,
+                                    onPrevChapter = { viewModel.skipToPreviousChapter() },
+                                    onSkipBack = { viewModel.skipBack() },
+                                    onPlayPause = { viewModel.togglePlay() },
+                                    onSkipForward = { viewModel.skipForward() },
+                                    onNextChapter = { viewModel.skipToNextChapter() },
+                                    playPauseFocus = playPauseFocus,
+                                    buttonSize = compactControlHeight,
+                                    primaryButtonWidth = 68.dp,
+                                    primaryButtonHeight = compactControlHeight,
+                                    buttonSpacing = 8.dp,
+                                    trailingContent = {
+                                        TvAudiobookPillButton(
+                                            label = speedText,
+                                            icon = Icons.Filled.Speed,
+                                            focusRequester = speedChipFocus,
+                                            focusSuppressed = playerFocusSuppressed,
+                                            height = compactControlHeight,
+                                            onClick = { activePanel = AudiobookPanel.Speed },
+                                        )
+                                        TvAudiobookPillButton(
+                                            label = sleepText,
+                                            icon = Icons.Filled.Bedtime,
+                                            focusSuppressed = playerFocusSuppressed,
+                                            height = compactControlHeight,
+                                            onClick = { activePanel = AudiobookPanel.Sleep },
+                                        )
+                                        if (hasChapters) {
+                                            TvAudiobookPillButton(
+                                                label = stringResource(CommonR.string.audiobook_chapters_open),
+                                                icon = Icons.AutoMirrored.Filled.FormatListBulleted,
+                                                focusSuppressed = playerFocusSuppressed,
+                                                height = compactControlHeight,
+                                                onClick = { activePanel = AudiobookPanel.Chapters },
+                                            )
+                                        }
+                                        TvAudiobookPillButton(
+                                            label = stringResource(CommonR.string.detail_more),
+                                            icon = Icons.Filled.MoreHoriz,
+                                            focusSuppressed = playerFocusSuppressed,
+                                            height = compactControlHeight,
+                                            onClick = { activePanel = AudiobookPanel.More },
+                                        )
+                                        TvAudiobookPillButton(
+                                            label = stringResource(CommonR.string.audiobook_player_stop),
+                                            icon = Icons.Filled.Close,
+                                            focusSuppressed = playerFocusSuppressed,
+                                            height = compactControlHeight,
+                                            onClick = exitPlayer,
+                                        )
+                                    },
+                                )
+                            }
+                        }
+
+                        if (hasChapters) {
+                            TvAudiobookChapterRuler(
+                                chapters = state.chapters,
+                                currentChapterIndex = currentChapterIndex,
                             )
                         }
                     }
@@ -679,19 +799,60 @@ private fun TvAudiobookProgressBar(
     durationSeconds: Double,
     accent: Color,
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    val clamped = fraction.coerceIn(0f, 1f)
+    val waveformHeights = remember {
+        listOf(0.35f, 0.65f, 0.90f, 0.55f, 0.80f, 1.0f, 0.60f, 0.45f, 0.85f, 0.70f, 0.50f, 0.92f, 0.62f, 0.78f, 0.42f, 0.88f, 0.68f, 0.52f, 0.74f, 0.40f)
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = positionLabel,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = Color.White.copy(alpha = 0.78f),
+            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                waveformHeights.forEachIndexed { idx, hFrac ->
+                    val barFrac = idx.toFloat() / (waveformHeights.size - 1).coerceAtLeast(1)
+                    val active = barFrac <= clamped
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .fillMaxHeight(hFrac)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(if (active) accent else Color.White.copy(alpha = 0.22f)),
+                    )
+                }
+            }
+            Text(
+                text = remainingLabel,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = Color.White.copy(alpha = 0.68f),
+            )
+        }
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(5.dp))
+                .height(6.dp)
+                .clip(RoundedCornerShape(99.dp))
                 .background(Color.White.copy(alpha = 0.16f)),
         ) {
             Box(
                 Modifier
-                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                    .fillMaxWidth(clamped)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(5.dp))
+                    .clip(RoundedCornerShape(99.dp))
                     .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.75f), accent))),
             )
             TvAudiobookChapterTicks(
@@ -700,10 +861,59 @@ private fun TvAudiobookProgressBar(
                 modifier = Modifier.matchParentSize(),
             )
         }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(positionLabel, style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.62f))
-            Text(remainingLabel, style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.62f))
+    }
+}
+
+@Composable
+private fun TvAudiobookChapterRuler(
+    chapters: List<VersionChapter>,
+    currentChapterIndex: Int,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(28.dp)
+            .clip(RoundedCornerShape(99.dp))
+            .background(Color(0xD90E141D))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(99.dp))
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = "CH ${currentChapterIndex + 1} / ${chapters.size}",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 9.5.sp,
+            letterSpacing = 1.0.sp,
+            color = SiloPeach,
+            maxLines = 1,
+        )
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val displayCount = chapters.size.coerceAtMost(24)
+            for (idx in 0 until displayCount) {
+                val active = idx <= ((currentChapterIndex.toFloat() / chapters.size.coerceAtLeast(1)) * displayCount).toInt()
+                Box(
+                    modifier = Modifier
+                        .size(if (idx == currentChapterIndex.coerceAtMost(displayCount - 1)) 8.dp else 5.dp)
+                        .clip(CircleShape)
+                        .background(if (active) SiloPeach else Color.White.copy(alpha = 0.22f)),
+                )
+            }
+        }
+        chapters.getOrNull(currentChapterIndex)?.title?.takeIf { it.isNotBlank() }?.let { title ->
+            Text(
+                text = title.uppercase(),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                letterSpacing = 0.8.sp,
+                color = Color.White.copy(alpha = 0.65f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

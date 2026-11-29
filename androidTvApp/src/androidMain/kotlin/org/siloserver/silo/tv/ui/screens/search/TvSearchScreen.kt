@@ -106,6 +106,7 @@ import org.siloserver.silo.tv.ui.theme.GlassBorderTop
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.Spacing
 import org.siloserver.silo.tv.ui.theme.TvSkyline
+import org.siloserver.silo.tv.ui.theme.tvPresetGridColumns
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import org.siloserver.silo.viewmodel.RequestSearchViewModel
@@ -664,14 +665,15 @@ fun TvSearchScreen(
                 .weight(1f),
             gridState = searchGridState,
             minCellWidth = 132.dp,
+            fixedColumnCount = tvPresetGridColumns(6),
             contentPadding = PaddingValues(
                 start = TvSkyline.safeAreaX,
                 top = 0.dp,
                 bottom = Spacing.xxxl,
                 end = 24.dp,
             ),
-            horizontalSpacing = 14.dp,
-            verticalSpacing = 20.dp,
+            horizontalSpacing = 12.dp,
+            verticalSpacing = 14.dp,
             firstItemFocusRequester = firstResultFocusRequester,
             restoreItemIndex = restoreCatalogIndex,
             restoreItemFocusRequester = restoreCatalogFocusRequester,
@@ -752,6 +754,17 @@ fun TvSearchScreen(
                     },
                     isKeyboardOpen = isKeyboardOpen,
                     onKeyboardOpenChanged = setKeyboardOpen,
+                    focusedItemReadout = state.items.firstOrNull {
+                        tvSearchCatalogItemId(it.contentId) == focusedReturnItemId
+                    }?.let { item ->
+                        buildList {
+                            add(item.title.uppercase())
+                            if (item.year > 0) add(item.year.toString())
+                            item.ratingImdb?.takeIf { it > 0.0 }?.let {
+                                add("IMDB ${String.format(java.util.Locale.US, "%.1f", it)}")
+                            }
+                        }.joinToString(" · ")
+                    },
                     peopleRow = {
                         TvSearchPeopleRow(
                             people = state.people,
@@ -1050,11 +1063,12 @@ private fun SearchStage(
     voiceUnavailableMessage: String?,
     isKeyboardOpen: Boolean,
     onKeyboardOpenChanged: (Boolean) -> Unit,
+    focusedItemReadout: String? = null,
     peopleRow: @Composable () -> Unit = {},
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val mediaTypes = availableMediaTypes
-    val fieldShape = RoundedCornerShape(14.dp)
+    val fieldShape = RoundedCornerShape(999.dp)
     val clearButtonFocusRequester = remember { FocusRequester() }
     val voiceButtonFocusRequester = remember { FocusRequester() }
     val canClear = query.isNotEmpty()
@@ -1137,8 +1151,8 @@ private fun SearchStage(
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
                 shape = fieldShape,
                 modifier = Modifier
-                    .width(520.dp)
-                    .height(52.dp)
+                    .weight(1f)
+                    .height(46.dp)
                     // Pin DOWN to the chip rail so the user can always step from
                     // the search field onto the All/Movies/Series filters,
                     // regardless of whether result cards are also rendered below.
@@ -1301,14 +1315,30 @@ private fun SearchStage(
 
         peopleRow()
 
-        // An empty minimum line keeps the header stable while allowing the
-        // actual typography to grow at accessibility text scales.
-        Text(
-            text = resultStatus.orEmpty(),
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.62f),
-            minLines = 1,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = resultStatus?.takeIf { it.isNotBlank() }?.uppercase() ?: "LIVE CATALOG MATCHES",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                letterSpacing = 1.2.sp,
+                color = Color(0xFF9AA7BB),
+                maxLines = 1,
+            )
+            if (!focusedItemReadout.isNullOrBlank()) {
+                Text(
+                    text = focusedItemReadout,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.5.sp,
+                    letterSpacing = 0.9.sp,
+                    color = SiloPeach,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 

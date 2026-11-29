@@ -288,11 +288,18 @@ internal fun TvCastCard(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    Icon(
-                        imageVector = Icons.Filled.Person,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.6f),
-                        modifier = Modifier.size(26.dp),
+                    val initials = remember(member.name) {
+                        member.name.trim().split(" ").filter { it.isNotEmpty() }.take(2)
+                            .joinToString("") { it.first().uppercaseChar().toString() }
+                            .ifEmpty { "?" }
+                    }
+                    Text(
+                        text = initials,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isFocused) CastPillActiveInk else SiloPeach,
+                        maxLines = 1,
                     )
                 }
             }

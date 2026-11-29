@@ -281,6 +281,7 @@ fun TvRequestDetailScreen(
             detail != null -> RequestDetailContent(
                 detail = detail,
                 state = state,
+                onBack = onBack,
                 listState = listState,
                 backdropUrl = backdropUrl,
                 dynamicLogo = dynamicLogo,
@@ -349,6 +350,7 @@ private fun RequestDetailLoading(focusRequester: FocusRequester) {
 private fun RequestDetailContent(
     detail: RequestMediaDetail,
     state: RequestDetailUiState,
+    onBack: () -> Unit,
     listState: LazyListState,
     backdropUrl: String?,
     dynamicLogo: FanartPluginLogo? = null,
@@ -514,6 +516,8 @@ private fun RequestDetailContent(
                     telemetryRatings = requestRatings,
                     extraHeight = if (progress != null) StatusStripHeight else 0.dp,
                     playbackSummary = progress?.let { p -> { RequestStatusStrip(progress = p, state = state) } },
+                    onBack = onBack,
+                    backLabel = "Requests",
                     actions = {
                         Row(
                             modifier = Modifier.onFocusChanged { actionFocusFallback.onRowFocusChanged(it.hasFocus) },

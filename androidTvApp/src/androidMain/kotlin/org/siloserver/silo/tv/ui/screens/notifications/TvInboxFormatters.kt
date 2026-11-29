@@ -59,6 +59,9 @@ internal fun TvInboxText.resolve(resources: Resources): String = when (this) {
 internal data class TvInboxCardModel(
     val id: String,
     val isRich: Boolean,
+    val isRelease: Boolean,
+    val isRequest: Boolean,
+    val categoryLabel: String,
     val title: TvInboxText,
     val subtitle: TvInboxText?,
     val posterUrl: String?,
@@ -90,9 +93,20 @@ internal fun tvInboxCardModel(row: NotificationRow, now: Instant): TvInboxCardMo
         (episodeTitle ?: seriesTitle)?.let(TvInboxText::Plain)
     }
 
+    val isRequest = row.rawType.startsWith("request", ignoreCase = true)
+    val categoryLabel = when {
+        isEpisode -> "NEW EPISODE AVAILABLE"
+        row.rawType == "request.fulfilled" -> "REQUEST READY"
+        isRequest -> "REQUEST UPDATE"
+        else -> row.rawType.replace('.', ' ').replace('_', ' ').uppercase().ifBlank { "NOTIFICATION" }
+    }
+
     return TvInboxCardModel(
         id = row.id,
         isRich = isEpisode && (posterUrl != null || seriesTitle != null),
+        isRelease = isEpisode,
+        isRequest = isRequest,
+        categoryLabel = categoryLabel,
         title = if (isEpisode) {
             seriesTitle?.let(TvInboxText::Plain) ?: TvInboxText.Resource(CommonR.string.notifications_type_newEpisode)
         } else {

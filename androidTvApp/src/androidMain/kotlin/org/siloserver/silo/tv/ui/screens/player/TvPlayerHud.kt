@@ -127,6 +127,7 @@ import org.siloserver.silo.model.playback.SubtitleIdentity
 import org.siloserver.silo.model.settings.SubtitleAppearance
 import org.siloserver.silo.model.settings.SubtitleBackgroundStylePreset
 import org.siloserver.silo.playback.SubtitleTimingActions
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
 import org.siloserver.silo.tv.ui.components.tvDialogSurface
 import org.siloserver.silo.tv.ui.focus.TvContentInitialFocusMaxAttempts
 import org.siloserver.silo.tv.ui.focus.TvFocusLog
@@ -140,7 +141,7 @@ import org.siloserver.silo.model.catalog.EpisodeCodeStyle
 
 // Geometry follows the options mockup on a 960×540dp screen: a capsule tab
 // rail 24dp from the top, and a smoked panel 10dp under it, 780dp (81%) wide
-// with a 22dp radius. The panel stays wide and short, as tvOS TVPlayerInfoHUD
+// with a 20dp radius. The panel stays wide and short, as tvOS TVPlayerInfoHUD
 // does, so it sits above faces rather than on them.
 private val HudWidthFraction = 0.8125f
 private val HudMaxWidth = 780.dp
@@ -152,7 +153,8 @@ private val HudMaxWidth = 780.dp
  */
 private val HudCardMinHeight = 156.dp
 private val HudCardMaxHeight = 336.dp
-private val HudPanelCorner = 22.dp
+private val HudPanelCorner = 20.dp
+private val HudSmokedFill = Color(0xE60E141D)
 private val HudPanelPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 18.dp)
 private val HudRailTop = 24.dp
 private val HudTabCardGap = 10.dp
@@ -467,13 +469,20 @@ internal fun TvPlayerHud(
             verticalArrangement = Arrangement.spacedBy(HudTabCardGap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TvPageBreadcrumb(text = "PLAYER HUD  ·  ${selectedTab.name.uppercase()}")
+            }
             // Floating capsule rail. The scroll is a safety net for very long
             // localised labels; the six English tabs fit with room.
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(HudRailFill)
-                    .border(1.dp, TvPlayerChrome.PanelStroke, CircleShape)
+                    .background(HudSmokedFill)
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
                     .padding(4.dp)
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -548,15 +557,15 @@ internal fun TvPlayerHud(
                         val outline = Path().apply { addRoundRect(RoundRect(size.toRect(), corner)) }
                         val window = panelWindow.bounds
                         if (window == null) {
-                            drawPath(outline, TvPlayerChrome.Smoke)
+                            drawPath(outline, HudSmokedFill)
                         } else {
                             val hole = Path().apply {
                                 addRoundRect(RoundRect(window, CornerRadius(HudPreviewCorner.toPx())))
                             }
-                            drawPath(Path.combine(PathOperation.Difference, outline, hole), TvPlayerChrome.Smoke)
+                            drawPath(Path.combine(PathOperation.Difference, outline, hole), HudSmokedFill)
                         }
                     }
-                    .border(width = 1.dp, color = TvPlayerChrome.PanelStroke, shape = panelShape)
+                    .border(width = 1.dp, color = Color.White.copy(alpha = 0.12f), shape = panelShape)
                     .padding(HudPanelPadding),
             ) {
                 CompositionLocalProvider(LocalHudPanelWindow provides panelWindow) {
@@ -670,6 +679,42 @@ internal fun TvPlayerHud(
                 }
                 }
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                var backBtnFocused by remember { mutableStateOf(false) }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (backBtnFocused) TvPlayerChrome.Accent else HudSmokedFill)
+                        .border(
+                            1.dp,
+                            if (backBtnFocused) TvPlayerChrome.Accent else Color.White.copy(alpha = 0.14f),
+                            CircleShape,
+                        )
+                        .onFocusChanged { backBtnFocused = it.isFocused }
+                        .focusable(enabled = activePicker == null)
+                        .onPreviewKeyEvent { ev ->
+                            if (ev.type == KeyEventType.KeyUp &&
+                                (ev.key == Key.DirectionCenter || ev.key == Key.Enter || ev.key == Key.NumPadEnter)
+                            ) {
+                                onDismiss()
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = "← Back to Cinema Dock",
+                        style = TvPlayerType.ButtonLabel,
+                        color = if (backBtnFocused) TvPlayerChrome.Ink else TvPlayerChrome.Paper,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
         }
 
@@ -774,13 +819,11 @@ private fun HudTabPill(
     // white-16% marker so the one Paper element on screen is the control
     // you're on. Focus is an inversion, never a scale.
     val bg = when {
-        isFocused -> TvPlayerChrome.Paper
-        isSelected -> Color.White.copy(alpha = 0.16f)
+        isFocused || isSelected -> TvPlayerChrome.Accent
         else -> Color.Transparent
     }
     val fg = when {
-        isFocused -> TvPlayerChrome.Ink
-        isSelected -> TvPlayerChrome.Paper
+        isFocused || isSelected -> TvPlayerChrome.Ink
         else -> TvPlayerChrome.Graphite
     }
 

@@ -1,5 +1,6 @@
 package org.siloserver.silo.tv.ui.screens.settings
 
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -536,9 +538,10 @@ private fun SettingsSplitLayout(
         )
         Row(
             modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalAlignment = Alignment.Top,
         ) {
+        val smokedGlassShape = RoundedCornerShape(20.dp)
         SettingsRail(
             state = state,
             visibleCategories = tvSettingsVisibleCategories(diagnosticsState.profileEligible),
@@ -553,7 +556,13 @@ private fun SettingsSplitLayout(
             },
             onSwitchProfile = onSwitchProfile,
             onRequestSignOut = onRequestSignOut,
-            modifier = Modifier.width(245.dp),
+            modifier = Modifier
+                .width(265.dp)
+                .fillMaxHeight()
+                .clip(smokedGlassShape)
+                .background(Color(0xE60E141D))
+                .border(1.dp, Color.White.copy(alpha = 0.11f), smokedGlassShape)
+                .padding(16.dp),
         )
         SettingsDetailPane(
             state = state,
@@ -615,6 +624,11 @@ private fun SettingsSplitLayout(
             // exits to the category rail.
             modifier = Modifier
                 .weight(1f)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xE60E141D))
+                .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(20.dp))
+                .padding(16.dp)
                 .onFocusChanged { onDetailFocusChanged(it.hasFocus) }
                 .focusGroup()
                 .focusProperties {
@@ -784,6 +798,40 @@ private fun SettingsRailCategoryRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (category == TvSettingsCategory.Notifications) {
+                val context = LocalContext.current
+                val emailOn = remember {
+                    context.getSharedPreferences("silo_tv_email_alert_prefs", Context.MODE_PRIVATE)
+                        .getBoolean("emailPluginEnabled", true)
+                }
+                val badgeBg = when {
+                    isFocused -> FocusedContent.copy(alpha = 0.14f)
+                    emailOn -> Color(0xFF4FD08A).copy(alpha = 0.16f)
+                    else -> Color.White.copy(alpha = 0.08f)
+                }
+                val badgeFg = when {
+                    isFocused -> FocusedContent
+                    emailOn -> Color(0xFF4FD08A)
+                    else -> Color.White.copy(alpha = 0.56f)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(badgeBg)
+                        .border(1.dp, badgeFg.copy(alpha = 0.40f), RoundedCornerShape(99.dp))
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = if (emailOn) "EMAIL" else "OFF",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        color = badgeFg,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -1017,52 +1065,38 @@ private fun SettingsPaneHeader(category: TvSettingsCategory) {
 @Composable
 internal fun SettingsPaneHeader(icon: ImageVector, title: String, blurb: String) {
     val tileShape = RoundedCornerShape(10.dp)
-    Column(
-        modifier = Modifier.padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+    Row(
+        modifier = Modifier.padding(bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = "SETTINGS › ${title.uppercase()}",
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
-            letterSpacing = 1.6.sp,
-            color = SiloPeach.copy(alpha = 0.90f),
-            maxLines = 1,
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(tileShape)
+                .background(PaneHeaderTile)
+                .border(1.dp, SiloPeach.copy(alpha = 0.28f), tileShape),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(tileShape)
-                    .background(PaneHeaderTile)
-                    .border(1.dp, SiloPeach.copy(alpha = 0.28f), tileShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = SiloPeach,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 24.sp, lineHeight = 28.sp),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = blurb,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 18.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = SiloPeach,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.displaySmall.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = blurb,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 18.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -451,6 +451,7 @@ fun TvItemDetailScreen(
             onOpenCollection = onOpenCollection,
             onCollectionItem = onCollectionItem,
             shuffleLauncher = shuffleLauncher,
+            onBack = onBack,
         )
     }
 }
@@ -477,6 +478,7 @@ private fun TvDetailContent(
     onOpenCollection: (org.siloserver.silo.model.section.SectionCollectionCard, libraryType: String) -> Unit,
     onCollectionItem: (contentId: String) -> Unit,
     shuffleLauncher: org.siloserver.silo.common.ui.ShuffleLauncher,
+    onBack: () -> Unit,
 ) {
     val resources = localizedResources()
     val configuration = LocalConfiguration.current
@@ -860,8 +862,12 @@ private fun TvDetailContent(
     } else {
         movieDirectorCredit(detail).takeIf { activeSeriesEpisode == null }
     }
-    val heroSourceTokens = activeSeriesEpisode?.let { TvDetailMetadata.seriesEpisodeSourceTokens(resources, it, detail.episodeLabels) }
-        ?: TvDetailMetadata.sourceTokens(resources, detail)
+    val heroSourceTokens = if (isSeriesDetail) {
+        TvDetailMetadata.sourceTokens(resources, detail)
+    } else {
+        activeSeriesEpisode?.let { TvDetailMetadata.seriesEpisodeSourceTokens(resources, it, detail.episodeLabels) }
+            ?: TvDetailMetadata.sourceTokens(resources, detail)
+    }
     val activeSeriesSelectedVersion = activeSeriesPlaybackDetail?.let { playbackDetail ->
         selectTvDetailDisplayVersion(
             detail = playbackDetail,
@@ -1310,6 +1316,8 @@ private fun TvDetailContent(
                             drawBackdrop = false,
                             compactSeries = isSeriesDetail,
                             playbackSummary = null,
+                            onBack = onBack,
+                            backLabel = if (isSeriesDetail) "Series" else "Movies",
                             actions = {
                                 HeroActionRow(
                                     detail = detail,
@@ -2426,7 +2434,7 @@ private fun HeroActionRow(
                         )
                     }
 
-                    if (hasResume) {
+                    if (hasResume || !isSeriesOrSeason) {
                         // tvOS Start Over uses `backward.end.fill` (skip-to-start),
                         // not a replay arrow. It is an icon-only circular companion
                         // to the primary Play/Resume pill.

@@ -1,38 +1,56 @@
 package org.siloserver.silo.tv.ui.screens.search
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.siloserver.silo.model.catalog.CastMember
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.model.catalog.Person
-import org.siloserver.silo.tv.ui.components.TvSectionHeader
-import org.siloserver.silo.tv.ui.screens.detail.TvCastCard
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.Spacing
 import org.siloserver.silo.tv.ui.theme.TvRailScrollBehavior
 import org.siloserver.silo.tv.ui.theme.tvRailPinOnFocus
-import androidx.compose.ui.res.stringResource
-import org.siloserver.silo.common.R as CommonR
 
 /**
- * Cast and crew matching the search, drawn with the detail page's circular
- * cast cards so a person looks the same wherever they appear. Selecting one
- * opens that person's page.
- *
- * Rendered inside the search header, which the grid's contentPadding already
- * insets. The row bleeds back into that gutter so the first card can scale on
- * focus without being clipped by the row's edge.
+ * Cast and crew matching the search, styled as smoked-glass `.cast-pill` chips
+ * matching `admin-ops-monitor.html` (`PEOPLE · LIVE FILMOGRAPHY`). Selecting one
+ * opens that person's Filmography screen.
  */
 @Composable
 internal fun TvSearchPeopleRow(
@@ -40,7 +58,6 @@ internal fun TvSearchPeopleRow(
     firstItemFocusRequester: FocusRequester,
     onPersonClick: (Person, Int) -> Unit,
     modifier: Modifier = Modifier,
-    /** Applied to every card, so UP and DOWN route the same from any position. */
     cardModifier: Modifier = Modifier,
     restoreItemIndex: Int = -1,
     restoreItemFocusRequester: FocusRequester? = null,
@@ -48,24 +65,28 @@ internal fun TvSearchPeopleRow(
 ) {
     if (people.isEmpty()) return
     val rowState = rememberLazyListState()
-    val members = remember(people) {
-        people.map { CastMember(name = it.name, personId = it.id.toString(), photoUrl = it.photoUrl, photoThumbhash = it.photoThumbhash) }
-    }
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = Spacing.xs),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        TvSectionHeader(title = stringResource(CommonR.string.search_people))
+        Text(
+            text = "PEOPLE  ·  LIVE FILMOGRAPHY",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 9.5.sp,
+            letterSpacing = 1.2.sp,
+            color = Color(0xFF9AA7BB),
+            maxLines = 1,
+        )
         TvRailScrollBehavior {
             LazyRow(
                 state = rowState,
                 modifier = Modifier
                     .bleedStart(Spacing.safeArea)
                     .focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(22.dp),
-                contentPadding = PaddingValues(start = Spacing.safeArea, end = Spacing.safeArea, top = 12.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(start = Spacing.safeArea, end = Spacing.safeArea, top = 4.dp, bottom = 4.dp),
             ) {
                 itemsIndexed(
                     people,
@@ -73,23 +94,97 @@ internal fun TvSearchPeopleRow(
                     contentType = { _, _ -> "search-person" },
                 ) { index, person ->
                     val isRestoreTarget = restoreItemFocusRequester != null && index == restoreItemIndex
-                    TvCastCard(
-                        member = members[index],
-                        photoSize = 100.dp,
-                        // The restore target wins the slot when it is this card:
-                        // index zero can be both.
-                        focusRequester = if (isRestoreTarget) {
-                            restoreItemFocusRequester
-                        } else {
-                            firstItemFocusRequester.takeIf { index == 0 }
-                        },
-                        cardModifier = cardModifier
+                    val requester = if (isRestoreTarget) {
+                        restoreItemFocusRequester
+                    } else {
+                        firstItemFocusRequester.takeIf { index == 0 }
+                    }
+                    SearchPersonPill(
+                        person = person,
+                        modifier = cardModifier
+                            .then(if (requester != null) Modifier.focusRequester(requester) else Modifier)
                             .tvRailPinOnFocus(rowState, index, Spacing.safeArea)
                             .onFocusChanged { onItemFocusChanged(person, index, it.hasFocus) },
                         onClick = { onPersonClick(person, index) },
                     )
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun SearchPersonPill(
+    person: Person,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused = interactionSource.collectIsFocusedAsState().value
+    val shape = RoundedCornerShape(999.dp)
+    val initials = remember(person.name) {
+        person.name.trim().split(" ").filter { it.isNotEmpty() }.take(2)
+            .joinToString("") { it.first().uppercaseChar().toString() }
+            .ifEmpty { "?" }
+    }
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0xCC0E141D),
+            contentColor = Color.White,
+            focusedContainerColor = SiloPeach,
+            focusedContentColor = SiloOnPeach,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = SiloOnPeach,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
+        ),
+        modifier = modifier.height(36.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 5.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(if (isFocused) SiloOnPeach.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!person.photoUrl.isNullOrBlank()) {
+                    ThumbhashImage(
+                        url = person.photoUrl,
+                        thumbhash = person.photoThumbhash,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(26.dp).clip(CircleShape),
+                    )
+                } else {
+                    Text(
+                        text = initials,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isFocused) SiloOnPeach else SiloPeach,
+                    )
+                }
+            }
+            Text(
+                text = person.name,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isFocused) SiloOnPeach else Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

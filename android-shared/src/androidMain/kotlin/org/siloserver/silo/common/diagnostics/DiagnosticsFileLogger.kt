@@ -46,9 +46,6 @@ class DiagnosticsFileLogger(
         require(channelCapacity > 0) { "channelCapacity must be positive" }
         require(maxSegments > 0) { "maxSegments must be positive" }
         require(maxSegmentBytes > 0) { "maxSegmentBytes must be positive" }
-        // Construction stays fail-contained so the coordinator can install its identity gate.
-        // Its first refresh and every new capture retry this cleanup strictly.
-        runCatching { reconcileStoredEvidence() }
     }
 
     val isActive: Boolean

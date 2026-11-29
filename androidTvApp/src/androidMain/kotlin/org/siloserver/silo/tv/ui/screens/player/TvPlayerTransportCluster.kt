@@ -30,6 +30,8 @@ import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
@@ -252,15 +254,31 @@ fun TvPlayerTransportCluster(
             if (activeSection == null) {
                 // ---- ROOT CINEMA DOCK PILL (hugs its items cleanly, no dead gap) ----
                 CinemaDockRootSlot(
+                    icon = Icons.Rounded.FastRewind,
+                    label = "↺ ${skipBackSeconds}s",
+                    value = null,
+                    cap = DockSlotCap.Start,
+                    onClick = onSkipBack,
+                )
+
+                CinemaDockRootSlot(
                     icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     label = stringResource(
                         if (isPlaying) CommonR.string.player_audio_pause else CommonR.string.player_audio_play,
                     ),
                     value = null,
-                    cap = DockSlotCap.Start,
+                    cap = DockSlotCap.Middle,
                     isPrimary = true,
                     focusRequester = playPauseFocus,
                     onClick = onPlayPause,
+                )
+
+                CinemaDockRootSlot(
+                    icon = Icons.Rounded.FastForward,
+                    label = "${skipForwardSeconds}s ↻",
+                    value = null,
+                    cap = DockSlotCap.Middle,
+                    onClick = onSkipForward,
                 )
 
                 CinemaDockRootSlot(

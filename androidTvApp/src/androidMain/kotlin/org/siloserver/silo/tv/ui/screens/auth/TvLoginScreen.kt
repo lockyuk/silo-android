@@ -2,6 +2,10 @@ package org.siloserver.silo.tv.ui.screens.auth
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.font.FontFamily
+import org.siloserver.silo.tv.ui.theme.SiloPeach
+import java.util.Locale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -428,7 +432,35 @@ fun TvLoginScreen(
             else -> TvMarqueeScreen(
                 copy = {
                     notices()
-                    TvMarqueeHeadline(stringResource(CommonR.string.tvSignIn_title, displayName), Modifier.padding(top = 22.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 18.dp),
+                    ) {
+                        Text(
+                            text = "SIGN IN  ·  PAIR THIS TV",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            letterSpacing = 1.4.sp,
+                            color = SiloPeach,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(Color(0xFF4FD08A).copy(alpha = 0.14f))
+                                .border(1.dp, Color(0xFF4FD08A).copy(alpha = 0.36f), RoundedCornerShape(99.dp))
+                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = "● DISCOVERY ACTIVE · LAN",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 8.5.sp,
+                                letterSpacing = 0.9.sp,
+                                color = Color(0xFF4FD08A),
+                            )
+                        }
+                    }
+                    TvMarqueeHeadline(stringResource(CommonR.string.tvSignIn_title, displayName), Modifier.padding(top = 10.dp))
                     if (network != null) {
                         NetworkSignInButton(
                             action = network,
@@ -700,6 +732,23 @@ private fun CodeCard(device: TvDeviceSignInUi, serverHost: String) {
                 maxLines = 2,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 9.dp),
+            )
+            var remainingSec by remember(code.userCode) { mutableIntStateOf(600) }
+            LaunchedEffect(code.userCode) {
+                remainingSec = 600
+                while (remainingSec > 0) {
+                    delay(1_000L)
+                    remainingSec--
+                }
+            }
+            Text(
+                text = "EXPIRES IN ${String.format(Locale.US, "%02d:%02d", remainingSec / 60, remainingSec % 60)}",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                letterSpacing = 1.0.sp,
+                color = SiloPeach.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 6.dp),
             )
         }
         device.status == TvSignInStatus.SignedIn -> TvMarqueeCardSymbol(Icons.Filled.Check, tint = MarqueeColors.Live, size = 70.dp)

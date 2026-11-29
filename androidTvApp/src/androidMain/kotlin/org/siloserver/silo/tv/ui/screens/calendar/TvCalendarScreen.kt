@@ -1125,6 +1125,21 @@ private fun MonthDayAgendaPanel(
                     )
                 }
             }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = 0.08f)),
+            )
+            Text(
+                text = "CLICK ANY ITEM → OPEN SHOW DETAIL",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 8.sp,
+                letterSpacing = 0.9.sp,
+                color = Color(0xFF7D8BA3),
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
         }
     }
 }

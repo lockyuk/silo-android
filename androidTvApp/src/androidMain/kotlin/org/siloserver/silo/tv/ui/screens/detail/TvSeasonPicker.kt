@@ -419,24 +419,22 @@ fun TvSeriesModePicker(
                 }
             }
 
-            yearSpan?.let { span ->
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(14.dp)
-                        .background(RulerDividerColor),
-                )
-                Text(
-                    text = span,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 8.5.sp,
-                    lineHeight = 10.sp,
-                    letterSpacing = 0.8.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.White.copy(alpha = 0.54f),
-                    maxLines = 1,
-                )
-            }
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(14.dp)
+                    .background(RulerDividerColor),
+            )
+            Text(
+                text = "${seasons.size} SEASONS",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 8.5.sp,
+                lineHeight = 10.sp,
+                letterSpacing = 0.8.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color.White.copy(alpha = 0.62f),
+                maxLines = 1,
+            )
         }
     }
 }

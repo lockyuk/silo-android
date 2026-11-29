@@ -1,15 +1,37 @@
 package org.siloserver.silo.tv.ui.screens.personal
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.tv.material3.Border
+import androidx.tv.material3.Card
+import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
+import org.siloserver.silo.common.ui.components.DefaultArtworkKind
+import org.siloserver.silo.common.ui.components.ThumbhashImage
+import org.siloserver.silo.common.ui.components.WatchProgressBar
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -368,6 +390,18 @@ private fun PersonalGrid(
         onRestored = onInitialContentFocus,
     )
 
+    val isHistory = controls == null
+    var historyFilter by rememberSaveable(surfaceKey) { mutableStateOf("ALL") }
+    val filteredItems = remember(state.items, isHistory, historyFilter) {
+        if (!isHistory) state.items
+        else when (historyFilter) {
+            "COMPLETED" -> state.items.filter { it.userState?.played == true }
+            "IN_PROGRESS" -> state.items.filter { it.userState?.played != true && (it.positionSeconds ?: 0.0) > 0.0 }
+            else -> state.items
+        }
+    }
+    val completedCount = remember(state.items) { state.items.count { it.userState?.played == true } }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -382,55 +416,168 @@ private fun PersonalGrid(
             ),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            TvPageBreadcrumb(text = "YOUR LIBRARY  ·  ${title.uppercase()}")
+            TvPageBreadcrumb(
+                text = if (isHistory) {
+                    "PROFILE  ·  CHRONOLOGICAL WATCH DIARY"
+                } else {
+                    "FOR YOU  ·  ${title.uppercase()}"
+                },
+            )
             Row(
-                modifier = Modifier.height(36.dp),
+                modifier = Modifier.fillMaxWidth().height(36.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = org.siloserver.silo.tv.ui.theme.SiloPeach,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                ) {
+                    if (!isHistory) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = SiloPeach,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.displaySmall,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                if (isHistory && state.items.isNotEmpty()) {
+                    val totalLabel = state.total ?: state.items.size
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xC20E141D))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = "TOTAL $totalLabel  |  DONE $completedCount/${state.items.size}",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.5.sp,
+                            letterSpacing = 1.0.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SiloPeach,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
 
-        // History has no controls to keep on screen, so it keeps the
-        // whole-surface loading and empty states it always had. The controlled
-        // lists never swap the grid out: the pills have to stay reachable, and
-        // a reload that hid them would strand a viewer mid-filter.
         val historyWholeSurfaceState = controls == null && state.items.isEmpty()
         when {
             historyWholeSurfaceState && state.isLoading -> TvLoadingScreen()
-            // Errors too: a failed sort/filter reload leaves the list empty, and
-            // a whole-surface error would take the pills away exactly when the
-            // viewer needs them to undo the query that is failing — Retry only
-            // repeats it. The controlled lists render the failure inside the
-            // grid instead (Codex).
             historyWholeSurfaceState && state.error != null -> TvErrorScreen(
                 message = state.error?.text().orEmpty(),
                 onRetry = onRetry,
             )
             historyWholeSurfaceState -> EmptyState(message = emptyMessage, icon = icon)
+            isHistory -> {
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Fixed(tvPresetGridColumns(4)),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(
+                        start = startPadding,
+                        end = Spacing.safeArea,
+                        top = Spacing.sm,
+                        bottom = Spacing.xxxl,
+                    ),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "history-filter-bar") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color(0xC20E141D))
+                                .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "FILTER",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.sp,
+                                letterSpacing = 1.0.sp,
+                                color = Color(0xFF8D9AB0),
+                            )
+                            listOf(
+                                "ALL" to "All",
+                                "COMPLETED" to "Completed",
+                                "IN_PROGRESS" to "In Progress",
+                            ).forEach { (key, label) ->
+                                val selected = historyFilter == key
+                                val chipShape = RoundedCornerShape(999.dp)
+                                Surface(
+                                    onClick = { historyFilter = key },
+                                    shape = ClickableSurfaceDefaults.shape(chipShape),
+                                    colors = ClickableSurfaceDefaults.colors(
+                                        containerColor = if (selected) SiloPeach else Color.Transparent,
+                                        contentColor = if (selected) SiloOnPeach else Color(0xFFB8C4D8),
+                                        focusedContainerColor = SiloPeach,
+                                        focusedContentColor = SiloOnPeach,
+                                    ),
+                                    border = ClickableSurfaceDefaults.border(
+                                        border = Border(BorderStroke(0.dp, Color.Transparent), shape = chipShape),
+                                        focusedBorder = Border(BorderStroke(1.5.dp, Color.White), shape = chipShape),
+                                    ),
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text(
+                                text = "${filteredItems.size} ENTRIES",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.sp,
+                                letterSpacing = 0.9.sp,
+                                color = Color(0xFF9AA7BB),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    itemsIndexed(filteredItems, key = { _, item -> item.contentId }) { index, item ->
+                        if (hasMoreHistoryItem(index, filteredItems.size, state.hasMore, state.isLoadingMore)) {
+                            LaunchedEffect(filteredItems.size) { onLoadMore() }
+                        }
+                        HistoryLandscapeCard(
+                            item = item,
+                            focusRequester = restoreItemFocusRequester.takeIf { index == restoration.requesterItemIndex },
+                            onFocused = { focused ->
+                                if (focused) {
+                                    focusedItem = item
+                                    restoration.onItemFocused(item.contentId, index)
+                                } else {
+                                    restoration.onItemFocusLost(item.contentId)
+                                }
+                            },
+                            onClick = {
+                                restoration.onItemClicked(item.contentId, index)
+                                onItemClick(item.contentId)
+                            },
+                        )
+                    }
+                }
+            }
             else -> {
-                // Null for History, which has no controls. Stable per call site —
-                // a screen either has a controls holder for its whole life or not.
                 val controlsState = controls?.uiState?.collectAsState()?.value
                 TvCatalogGrid(
                     items = if (state.error != null) emptyList() else state.items,
-                    // A restored deep scroll position sits at the paging threshold,
-                    // so the grid would ask for the next page the moment it lands.
-                    // During a refresh that page is fetched at an offset the
-                    // refresh is about to invalidate — it either gets discarded or
-                    // lands after page one and leaves a hole. isLoading rather than
-                    // a loading SCREEN so the header survives a sort/filter reload.
                     isLoading = state.isLoading || state.isLoadingMore || state.isRefreshing,
                     hasMore = state.hasMore,
                     onItemClick = { contentId ->
@@ -442,9 +589,8 @@ private fun PersonalGrid(
                     },
                     onLoadMore = onLoadMore,
                     contentPadding = tvPageContentPadding(top = Spacing.lg),
-                    // Match every other catalog grid (browse/person/collections):
-                    // the adaptive default rendered ~5 oversized columns here
-                    // (QA 2026-07-08).
+                    horizontalSpacing = 12.dp,
+                    verticalSpacing = 14.dp,
                     fixedColumnCount = tvPresetGridColumns(6),
                     gridState = gridState,
                     restoreItemIndex = restoration.requesterItemIndex,
@@ -469,24 +615,6 @@ private fun PersonalGrid(
                                     onFilter = { openPanel = TvPersonalPanel.Filter },
                                     onClearFilters = { controls.clearFilters() },
                                 )
-                            } else {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(36.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        text = if ((state.total ?: 0) > 0) {
-                                            "${state.total} PLAYED  ·  MOST RECENT FIRST"
-                                        } else {
-                                            "CHRONOLOGICAL WATCH LOG"
-                                        },
-                                        style = sectionEyebrow,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
                             }
                             focusedItem?.let { item ->
                                 PersonalFocusedTelemetryStrip(item = item)
@@ -602,45 +730,38 @@ private fun PersonalInlineGrid(
 ) {
     val controlsState by controls.uiState.collectAsState()
     var openPanel by remember { mutableStateOf<TvPersonalPanel?>(null) }
+    var focusedInlineItem by remember { mutableStateOf<org.siloserver.silo.model.catalog.BrowseItem?>(null) }
+    LaunchedEffect(state.items) {
+        if (focusedInlineItem == null || state.items.none { it.contentId == focusedInlineItem?.contentId }) {
+            focusedInlineItem = state.items.firstOrNull()
+        }
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        // For You hands this grid the page's focus claim, and with an empty
-        // list there is no card to give it to. The Sort pill takes it
-        // instead — without a focusable claimant the shell's handover fails
-        // and focus falls back to the menu bar. Only ever one holder: the
-        // pill takes the requester exactly when no first card exists.
-        //
-        // Not while the first page is still in flight, though: the header
-        // renders from frame one, so handing the pill the requester then
-        // would let the claim succeed on it and leave the viewer parked on
-        // Sort once the cards arrive. Unclaimed, the caller simply retries
-        // until a card exists — which is what it did before the header did.
         val listIsEmpty = state.items.isEmpty() && !state.isLoading && !state.isRefreshing
         TvCatalogGrid(
             items = if (state.error != null) emptyList() else state.items,
-            // A restored deep scroll position sits at the paging threshold,
-            // so the grid would ask for the next page the moment it lands.
-            // During a refresh that page is fetched at an offset the
-            // refresh is about to invalidate — it either gets discarded or
-            // lands after page one and leaves a hole. isLoading keeps the
-            // grid (and its controls) mounted through a sort/filter reload.
             isLoading = state.isLoading || state.isLoadingMore || state.isRefreshing,
             hasMore = state.hasMore,
             onItemClick = onItemClick,
             onLoadMore = onLoadMore,
             contentPadding = PaddingValues(
-                // For You's saved-list grid clears the floating left rail.
                 start = org.siloserver.silo.tv.ui.theme.TvSkyline.safeAreaX,
                 end = Spacing.safeArea,
                 top = Spacing.md,
                 bottom = Spacing.xl,
             ),
+            horizontalSpacing = 12.dp,
+            verticalSpacing = 14.dp,
             fixedColumnCount = tvPresetGridColumns(6),
             firstItemFocusRequester = firstItemFocusRequester.takeIf { !listIsEmpty },
+            onItemFocusedAtIndex = { item, _, focused ->
+                if (focused) focusedInlineItem = item
+            },
             header = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (favoriteMediaKind != null && onFavoriteMediaKindSelected != null) {
@@ -667,6 +788,9 @@ private fun PersonalInlineGrid(
                         onClearFilters = controls::clearFilters,
                         sortPillFocusRequester = firstItemFocusRequester.takeIf { listIsEmpty },
                     )
+                    focusedInlineItem?.let { item ->
+                        PersonalFocusedTelemetryStrip(item = item)
+                    }
                 }
             },
             emptyState = {
@@ -794,6 +918,152 @@ private fun EmptyState(
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+private fun hasMoreHistoryItem(
+    index: Int,
+    size: Int,
+    hasMore: Boolean,
+    isLoadingMore: Boolean,
+): Boolean = hasMore && !isLoadingMore && size > 0 && index >= size - 6
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun HistoryLandscapeCard(
+    item: org.siloserver.silo.model.catalog.BrowseItem,
+    focusRequester: FocusRequester?,
+    onFocused: (Boolean) -> Unit,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    LaunchedEffect(isFocused) { onFocused(isFocused) }
+
+    val played = item.userState?.played == true
+    val pos = item.positionSeconds ?: 0.0
+    val durSec = (item.runtime ?: 0) * 60.0
+    val progress = when {
+        played -> 1f
+        pos > 0.0 && durSec > 0.0 -> (pos / durSec).toFloat().coerceIn(0.05f, 0.99f)
+        else -> 0f
+    }
+    val pctLabel = when {
+        played -> "FINISHED"
+        progress > 0f -> "${(progress * 100).toInt()}%"
+        else -> null
+    }
+    val metaLine = buildList {
+        item.runtime?.takeIf { it > 0 }?.let { add("${it}M") }
+        item.ratingImdb?.takeIf { it > 0.0 }?.let { add("★ ${String.format(java.util.Locale.US, "%.1f", it)}") }
+        pctLabel?.let { add(it) }
+    }.joinToString(" · ")
+    val cardShape = RoundedCornerShape(12.dp)
+    val artUrl = item.backdropUrl ?: item.seriesBackdropUrl ?: item.posterUrl
+
+    Card(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = CardDefaults.shape(cardShape),
+        scale = CardDefaults.scale(focusedScale = 1.03f),
+        border = CardDefaults.border(
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), shape = cardShape),
+            focusedBorder = Border(BorderStroke(2.dp, SiloPeach), shape = cardShape),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(120.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            ThumbhashImage(
+                url = artUrl,
+                thumbhash = item.backdropThumbhash ?: item.posterThumbhash,
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                defaultArtwork = DefaultArtworkKind.forItemType(item.type),
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.25f),
+                            0.45f to Color.Transparent,
+                            1.0f to Color.Black.copy(alpha = 0.88f),
+                        ),
+                    ),
+            )
+            // Top-left type / year pill
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(7.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xC2080B10))
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = if (item.year > 0) "${item.type.uppercase()} · ${item.year}" else item.type.uppercase(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 8.sp,
+                    color = Color.White.copy(alpha = 0.90f),
+                    maxLines = 1,
+                )
+            }
+            // Top-right watched / in-progress badge
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(7.dp)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(if (played) SiloPeach else Color(0xCC0E141D))
+                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (played) "✓" else "▶",
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (played) SiloOnPeach else SiloPeach,
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 9.dp, end = 9.dp, bottom = if (progress > 0f) 7.dp else 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = item.title,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (metaLine.isNotEmpty()) {
+                    Text(
+                        text = metaLine,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 8.5.sp,
+                        letterSpacing = 0.6.sp,
+                        color = if (played) SiloPeach else Color(0xFFB8C4D8),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (progress > 0f) {
+                WatchProgressBar(
+                    fraction = progress,
+                    height = 3.dp,
+                )
+            }
         }
     }
 }

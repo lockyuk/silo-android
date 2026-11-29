@@ -122,6 +122,8 @@ internal fun TvDetailHero(
     /** Grows the hero, not the artwork, for a taller summary strip (request
      *  detail's status and stage track) so the actions stay inside its clip. */
     extraHeight: Dp = 0.dp,
+    onBack: (() -> Unit)? = null,
+    backLabel: String? = null,
 ) {
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val heightFraction = HERO_HEIGHT_FRACTION
@@ -172,6 +174,8 @@ internal fun TvDetailHero(
                 verticalSpacing = EDITORIAL_SPACING,
                 collapsedSynopsisLines = 3,
                 compactSeries = compactSeries,
+                onBack = onBack,
+                backLabel = backLabel,
                 translation = translation.takeUnless { compactSeries },
                 machineTranslated = machineTranslated && !compactSeries,
                 emptyOverviewPlaceholder = emptyOverviewPlaceholder,
@@ -228,6 +232,8 @@ private fun EditorialColumn(
     trailingEyebrowBadge: (@Composable () -> Unit)? = null,
     telemetryRatings: List<DisplayRating> = emptyList(),
     playbackSummary: (@Composable () -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
+    backLabel: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val isCombinedSeriesEpisode = compactSeries && !seriesTitle.isNullOrBlank()
@@ -270,12 +276,21 @@ private fun EditorialColumn(
                 .height(24.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (breadcrumbText.isNotEmpty() || !availabilityBadge.isNullOrBlank() || trailingEyebrowBadge != null) {
+            if (onBack != null || breadcrumbText.isNotEmpty() || !availabilityBadge.isNullOrBlank() || trailingEyebrowBadge != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    if (onBack != null && !backLabel.isNullOrBlank()) {
+                        org.siloserver.silo.tv.ui.components.TvHeroActionPill(
+                            label = "← $backLabel",
+                            variant = org.siloserver.silo.tv.ui.components.TvPillVariant.Hollow,
+                            heightOverride = 22.dp,
+                            horizontalPaddingOverride = 10.dp,
+                            onClick = onBack,
+                        )
+                    }
                     if (breadcrumbText.isNotEmpty()) {
                         org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(text = breadcrumbText)
                     }

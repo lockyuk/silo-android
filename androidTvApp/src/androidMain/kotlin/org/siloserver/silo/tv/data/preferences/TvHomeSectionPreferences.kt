@@ -147,6 +147,10 @@ class TvHomeSectionPreferences(
     private fun publishIfChanged(authority: String?, layout: TvHomeSectionLayout) {
         val current = _state.value
         if (current.authority == authority && current.layout == layout) return
+        if (current.authority == null && current.layout == layout) {
+            _state.value = current.copy(authority = authority)
+            return
+        }
         publish(authority, layout)
     }
 

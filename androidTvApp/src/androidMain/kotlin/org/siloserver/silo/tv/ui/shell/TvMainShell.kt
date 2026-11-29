@@ -419,11 +419,11 @@ fun TvMainShell(
         ratingSourcesStore.reset()
         launch { ratingSourcesStore.refresh() }
         requestsFeatureStore.reset()
-        requestsFeatureStore.refresh()
+        launch { requestsFeatureStore.refresh() }
         metadataAiFeatureStore.reset()
-        metadataAiFeatureStore.refresh()
+        launch { metadataAiFeatureStore.refresh() }
         shuffleFeatureStore.reset()
-        shuffleFeatureStore.refresh()
+        launch { shuffleFeatureStore.refresh() }
     }
 
     val focusManager = LocalFocusManager.current
@@ -1722,10 +1722,18 @@ fun TvMainShell(
                 }
                 buildList {
                     pills.forEach { pill ->
+                        val pillLabel = if (
+                            pill == TvLibraryPill.Browse &&
+                            (type == TvLibraryTabType.Movies || type == TvLibraryTabType.Series)
+                        ) {
+                            "Browse A–Z"
+                        } else {
+                            context.getString(pill.titleRes)
+                        }
                         add(
                             TvRailSubItem(
                                 id = "pill_${pill.name}",
-                                label = context.getString(pill.titleRes),
+                                label = pillLabel,
                                 icon = pill.icon,
                                 isActive = onThisRoot && activePill == pill,
                                 onClick = { commitScope(type, activeLib, pill) },
@@ -1753,7 +1761,7 @@ fun TvMainShell(
         val forYouSubItems = listOf(
             TvRailSubItem(
                 id = "fy_recommended",
-                label = stringResource(CommonR.string.forYou_recommendations),
+                label = "Recommended",
                 icon = Icons.Filled.AutoAwesome,
                 isActive = currentRoute == TvMainRoute.ForYou.route && forYouEntryRequest.selection == null,
                 onClick = { openForYou(null) },

@@ -459,9 +459,6 @@ private fun BoxSetContent(
                 displayedMovie?.ratingRtCritic?.takeIf { it > 0 }?.let {
                     add(DisplayRating(source = "rt_critic", name = "RT", score = it.toDouble(), display = "$it%"))
                 }
-                stats.avgImdb?.let {
-                    add(DisplayRating(source = "set_avg", name = "SET AVG", score = it * 10.0, display = String.format(Locale.US, "%.1f", it)))
-                }
                 if (stats.totalCount > 0) {
                     val pct = (stats.watchedCount.toDouble() / stats.totalCount.toDouble()) * 100.0
                     add(DisplayRating(source = "watched", name = "WATCHED", score = pct.coerceAtLeast(10.0), display = "${stats.watchedCount}/${stats.totalCount}"))
@@ -491,11 +488,19 @@ private fun BoxSetContent(
                 ),
         ) {
             // 1. Canonical Top Breadcrumb + Watched Count Pill (pixel-locked to Movie & Series Detail)
+            val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             Row(
-                modifier = Modifier.height(18.dp),
+                modifier = Modifier.height(22.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                org.siloserver.silo.tv.ui.components.TvHeroActionPill(
+                    label = "← Movies",
+                    variant = org.siloserver.silo.tv.ui.components.TvPillVariant.Hollow,
+                    heightOverride = 22.dp,
+                    horizontalPaddingOverride = 10.dp,
+                    onClick = { backDispatcher?.onBackPressed() },
+                )
                 TvPageBreadcrumb(text = "COLLECTION  ·  ${stats.totalCount} TITLES  ·  $spanLabel")
                 Box(
                     modifier = Modifier
@@ -670,14 +675,51 @@ private fun BoxSetContent(
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
-                BoxSetSecondaryPill(
-                    label = if (unwatchedFirst) "Order: Unwatched First" else "Order: Release",
-                    onClick = {
-                        unwatchedFirst = !unwatchedFirst
-                        focusedMovieIndex = 0
-                    },
-                    modifier = Modifier.focusProperties { down = firstMovieFocus },
-                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MarathonGlassPanel)
+                        .border(1.dp, GlassBorderTop, RoundedCornerShape(999.dp))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    listOf(
+                        false to "Release",
+                        true to "Unwatched First",
+                    ).forEach { (mode, lbl) ->
+                        val active = unwatchedFirst == mode
+                        val pillShape = RoundedCornerShape(999.dp)
+                        Surface(
+                            onClick = {
+                                if (unwatchedFirst != mode) {
+                                    unwatchedFirst = mode
+                                    focusedMovieIndex = 0
+                                }
+                            },
+                            shape = ClickableSurfaceDefaults.shape(pillShape),
+                            colors = ClickableSurfaceDefaults.colors(
+                                containerColor = if (active) SiloPeach else Color.Transparent,
+                                contentColor = if (active) SiloOnPeach else Color(0xFFB8C4D8),
+                                focusedContainerColor = SiloPeach,
+                                focusedContentColor = SiloOnPeach,
+                            ),
+                            border = ClickableSurfaceDefaults.border(
+                                border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
+                                focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = pillShape),
+                            ),
+                            modifier = Modifier.focusProperties { down = firstMovieFocus },
+                        ) {
+                            Text(
+                                text = lbl,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -1097,14 +1139,14 @@ private fun BoxSetCinemaStillCard(
                 shape = cardShape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(2.dp, Color.White),
+                border = BorderStroke(2.dp, SiloPeach),
                 shape = cardShape,
             ),
         ),
         colors = CardDefaults.colors(containerColor = Color(0xFF0D121B)),
         modifier = Modifier
-            .width(156.dp)
-            .height(88.dp)
+            .width(143.dp)
+            .height(80.dp)
             .onFocusChanged { onFocused(it.isFocused) }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .then(

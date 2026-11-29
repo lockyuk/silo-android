@@ -9,6 +9,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -54,6 +56,7 @@ import androidx.compose.ui.res.pluralStringResource
  * naturally between this row and the secondary chips. Chapter buttons dim +
  * no-op when [chaptersEnabled] is false (single-chapter degrade, spec §8).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TvAudiobookTransportRow(
     isPlaying: Boolean,
@@ -71,11 +74,12 @@ fun TvAudiobookTransportRow(
     buttonSize: Dp = 68.dp,
     primaryButtonWidth: Dp = 112.dp,
     primaryButtonHeight: Dp = 58.dp,
-    buttonSpacing: Dp = 16.dp,
+    buttonSpacing: Dp = 12.dp,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
-    Row(
+    FlowRow(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalArrangement = Arrangement.spacedBy(buttonSpacing),
     ) {
         TransportIconButton(
@@ -125,6 +129,7 @@ fun TvAudiobookTransportRow(
             buttonSize = buttonSize,
             onClick = onNextChapter,
         )
+        trailingContent?.invoke()
     }
 }
 
@@ -150,10 +155,14 @@ private fun TransportIconButton(
     val buttonHeight = if (isPrimary) primaryButtonHeight else buttonSize
     val buttonShape = RoundedCornerShape(buttonHeight / 2)
     val symbolSize = if (isPrimary) (buttonHeight * 0.44f) else (buttonSize * 0.40f)
-    val focusBg = if (isFocused) TvAudiobookControlFocusedFill else TvAudiobookControlFill
+    val focusBg = when {
+        isFocused -> TvAudiobookControlFocusedFill
+        isPrimary -> org.siloserver.silo.tv.ui.theme.SiloPeach
+        else -> TvAudiobookControlFill
+    }
     val iconTint = when {
         !enabled -> Color.White.copy(alpha = 0.30f)
-        isFocused -> Color.Black
+        isFocused || isPrimary -> Color(0xFF141210)
         else -> Color.White
     }
     val scale by animateFloatAsState(

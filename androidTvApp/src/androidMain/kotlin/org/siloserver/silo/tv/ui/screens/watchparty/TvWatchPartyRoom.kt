@@ -33,7 +33,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -228,13 +232,22 @@ internal fun TvWatchPartyRoomView(
                 .padding(horizontal = TvPartyMetrics.pageInsetX),
         ) {
             // ---- Header ------------------------------------------------------
+            TvPageBreadcrumb(
+                text = "WATCH PARTY  ·  LOBBY",
+                modifier = Modifier.padding(top = TvPageBreadcrumbTopInset),
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = if (voting) 30.dp else TvPartyMetrics.headerTop),
+                    .padding(top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text = stringResource(CommonR.string.watchParty_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SiloOnSurface)
+                Text(
+                    text = "${stringResource(CommonR.string.watchParty_title)} · ${tvWatchPartyDisplayCode(room.code)}",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SiloOnSurface,
+                )
                 Spacer(modifier = Modifier.width(10.dp))
                 TvPartyConnectionDot(tone = tone, text = connectionText)
                 Spacer(modifier = Modifier.weight(1f))
@@ -251,6 +264,7 @@ internal fun TvWatchPartyRoomView(
             }
 
             // ---- Hero --------------------------------------------------------
+            val lobbyGlassShape = RoundedCornerShape(18.dp)
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -259,7 +273,12 @@ internal fun TvWatchPartyRoomView(
             ) {
                 if (voting) {
                     Column(
-                        modifier = Modifier.padding(top = 16.dp),
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .clip(lobbyGlassShape)
+                            .background(Color(0xCC0E141D))
+                            .border(1.dp, Color.White.copy(alpha = 0.11f), lobbyGlassShape)
+                            .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         HeroText(room = room, hero = hero, staged = staged, titleSize = 34.sp, memberStateLine = null)
@@ -279,11 +298,16 @@ internal fun TvWatchPartyRoomView(
                     // Suggestions take the empty side of the screen so the hero
                     // keeps its height and the seats stay put.
                     Row(
-                        modifier = Modifier.padding(top = 30.dp),
+                        modifier = Modifier.padding(top = 18.dp),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         Column(
-                            modifier = Modifier.width(380.dp),
+                            modifier = Modifier
+                                .width(400.dp)
+                                .clip(lobbyGlassShape)
+                                .background(Color(0xCC0E141D))
+                                .border(1.dp, Color.White.copy(alpha = 0.11f), lobbyGlassShape)
+                                .padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             HeroText(
@@ -328,16 +352,29 @@ internal fun TvWatchPartyRoomView(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = if (voting) 26.dp else 36.dp),
+                    .padding(top = 10.dp, bottom = if (voting) 20.dp else 26.dp)
+                    .clip(lobbyGlassShape)
+                    .background(Color(0xCC0E141D))
+                    .border(1.dp, Color.White.copy(alpha = 0.11f), lobbyGlassShape)
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                TvPartySeatsRow(
-                    members = room.members,
-                    phase = room.phase,
-                    onInvite = actions.onInvite,
-                    inviteModifier = Modifier.partyFocus(focus, PARTY_KEY_INVITE_SEAT),
-                    seatSize = if (voting) 40.dp else TvPartyMetrics.seat,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "VIEWERS IN LOBBY",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.2.sp,
+                        color = SiloPeach,
+                    )
+                    TvPartySeatsRow(
+                        members = room.members,
+                        phase = room.phase,
+                        onInvite = actions.onInvite,
+                        inviteModifier = Modifier.partyFocus(focus, PARTY_KEY_INVITE_SEAT),
+                        seatSize = if (voting) 40.dp else TvPartyMetrics.seat,
+                    )
+                }
                 Spacer(modifier = Modifier.weight(1f).width(20.dp))
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     TvPartyButtonRow {

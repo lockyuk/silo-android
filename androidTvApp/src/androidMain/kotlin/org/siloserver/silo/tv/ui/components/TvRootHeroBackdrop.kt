@@ -276,7 +276,16 @@ private fun CinemaHeroVignette(
                 startY = bottomStart,
                 endY = size.height,
             )
+            val topGlowBrush = Brush.radialGradient(
+                colors = listOf(
+                    org.siloserver.silo.tv.ui.theme.SiloPeach.copy(alpha = 0.14f),
+                    Color.Transparent,
+                ),
+                center = Offset(size.width * 0.16f, size.height * 0.14f),
+                radius = size.width * 0.52f,
+            )
             onDrawBehind {
+                drawRect(brush = topGlowBrush)
                 drawRect(brush = leftBrush, topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(leftWidth, size.height))
                 drawRect(brush = topBrush, topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(size.width, topHeight))
                 drawRect(
@@ -538,7 +547,7 @@ fun TvRootHeroBackdrop(
 }
 
 private const val ArtWidthFraction = 1.00f
-private const val ArtHeightFraction = 0.92f
+private const val ArtHeightFraction = 1.00f
 private const val TintOnlyDitherAlpha = 0.28f
 private const val EmptyWashDitherAlpha = 0.34f
 

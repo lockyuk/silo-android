@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -138,83 +139,92 @@ private fun TvDetailTrailerCard(
         animationSpec = tween(180),
         label = "trailerCardScale",
     )
-    val cardShape = RoundedCornerShape(9.dp)
+    val cardShape = RoundedCornerShape(10.dp)
+    val secondary = remember(entry) { trailerSecondaryLine(entry) }
 
-    Column(
+    Box(
         modifier = modifier
-            .width(235.dp)
+            .width(180.dp)
+            .height(92.dp)
             .scale(scale)
+            .shadow(if (isFocused) 14.dp else 6.dp, cardShape, clip = false)
+            .clip(cardShape)
+            .background(DarkSurfaceElevated)
+            .border(
+                width = if (isFocused) 2.dp else 1.dp,
+                color = if (isFocused) org.siloserver.silo.tv.ui.theme.SiloPeach else Color.White.copy(alpha = 0.14f),
+                shape = cardShape,
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
+        val thumbnailUrl = entry.thumbnailUrl
+        if (thumbnailUrl != null) {
+            AsyncImage(
+                model = thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Filled.Movie,
+                contentDescription = null,
+                tint = SiloSecondaryText,
+                modifier = Modifier.size(28.dp).align(Alignment.Center),
+            )
+        }
         Box(
             modifier = Modifier
-                .width(235.dp)
-                .height(132.dp)
-                .shadow(if (isFocused) 16.dp else 7.dp, cardShape, clip = false)
-                .clip(cardShape)
-                .background(DarkSurfaceElevated)
-                .then(
-                    if (isFocused) Modifier.border(2.dp, Color.White.copy(alpha = 0.94f), cardShape)
-                    else Modifier,
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0.0f to Color.Black.copy(alpha = 0.35f),
+                        0.45f to Color.Transparent,
+                        1.0f to Color.Black.copy(alpha = 0.88f),
+                    ),
                 ),
-            contentAlignment = Alignment.Center,
-        ) {
-            val thumbnailUrl = entry.thumbnailUrl
-            if (thumbnailUrl != null) {
-                AsyncImage(
-                    model = thumbnailUrl,
-                    // The card's title text already names it.
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Filled.Movie,
-                    contentDescription = null,
-                    tint = SiloSecondaryText,
-                    modifier = Modifier.size(30.dp),
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = if (isFocused) 0.72f else 0.55f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-
-        Text(
-            text = entry.title.text(),
-            color = if (isFocused) SiloOnSurface else SiloOnSurface.copy(alpha = 0.92f),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
-        trailerSecondaryLine(entry)?.let { secondary ->
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(7.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xC2080B10))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 7.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint = org.siloserver.silo.tv.ui.theme.SiloPeach,
+                modifier = Modifier.size(10.dp),
+            )
             Text(
-                text = secondary,
-                color = SiloSecondaryText,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
+                text = entry.title.text(),
+                color = Color.White,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (secondary != null) {
+            Text(
+                text = secondary.uppercase(),
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                fontSize = 8.5.sp,
+                letterSpacing = 0.8.sp,
+                color = Color(0xFFB8C4D8),
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
             )
         }
     }

@@ -47,7 +47,7 @@ val watchPartyModule = module {
             },
         )
     }
-    single(createdAtStart = true) {
+    single {
         val repository = get<WatchTogetherRepository>()
         WatchPartyRecentsRecorder(
             recents = get(),

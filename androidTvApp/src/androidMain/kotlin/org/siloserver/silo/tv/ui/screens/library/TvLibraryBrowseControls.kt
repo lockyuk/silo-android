@@ -7,6 +7,7 @@ import org.siloserver.silo.common.i18n.UiText
 import org.siloserver.silo.common.i18n.localizedResources
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
 import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
 import org.siloserver.silo.tv.ui.focus.TvContentInitialFocusMaxAttempts
@@ -132,6 +134,8 @@ fun TvBrowseControlRow(
     sortPillFocusRequester: FocusRequester? = null,
     /** Starts a shuffle of what the grid browses; null where nothing can shuffle. */
     onShuffle: (() -> Unit)? = null,
+    unwatchedOnly: Boolean = false,
+    onToggleUnwatched: (() -> Unit)? = null,
 ) {
     // Clearing removes the Clear pill from composition; focus must hop to the
     // Filter pill first or it would snap away to the nearest surviving scope.
@@ -241,6 +245,21 @@ fun TvBrowseControlRow(
             }
         }
 
+        if (onToggleUnwatched != null) {
+            BrowseControlPill(
+                onClick = onToggleUnwatched,
+                active = unwatchedOnly,
+            ) { foreground ->
+                Text(
+                    text = if (unwatchedOnly) "✓ Unwatched Only" else "Unwatched",
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, lineHeight = 18.sp),
+                    color = foreground,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+        }
+
         if (onShuffle != null) TvShufflePill(onClick = onShuffle)
     }
 }
@@ -267,7 +286,7 @@ fun TvShufflePill(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun BrowseControlPill(
+internal fun BrowseControlPill(
     onClick: () -> Unit,
     active: Boolean = false,
     modifier: Modifier = Modifier,
@@ -934,5 +953,82 @@ private fun BrowsePanelRow(
         ) {
             content(foreground)
         }
+    }
+}
+
+@Composable
+internal fun TvBrowseTelemetryStrip(
+    item: org.siloserver.silo.model.catalog.BrowseItem,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(999.dp)
+    val meta = buildList {
+        if (item.year > 0) add(item.year.toString())
+        item.runtime?.takeIf { it > 0 }?.let { mins ->
+            add(if (mins >= 60) "${mins / 60}H ${mins % 60}M" else "${mins}M")
+        }
+        item.overlaySummary?.resolution?.takeIf { it.isNotBlank() }?.let { add(it.uppercase(java.util.Locale.US)) }
+    }.joinToString(" · ")
+    val watched = item.userState?.played == true
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(28.dp)
+            .clip(shape)
+            .background(Color(0xC20E141D))
+            .border(1.dp, Color.White.copy(alpha = 0.11f), shape)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = item.title,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (meta.isNotEmpty()) {
+            Text(
+                text = meta,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                letterSpacing = 0.8.sp,
+                color = Color(0xFF9AA7BB),
+                maxLines = 1,
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        item.ratingImdb?.takeIf { it > 0.0 }?.let { imdb ->
+            Text(
+                text = "IMDB ${String.format(java.util.Locale.US, "%.1f", imdb)}",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                color = SiloPeach,
+                maxLines = 1,
+            )
+        }
+        item.ratingRtCritic?.takeIf { it > 0 }?.let { rt ->
+            Text(
+                text = "RT $rt%",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFB8C4D8),
+                maxLines = 1,
+            )
+        }
+        Text(
+            text = if (watched) "✓ WATCHED" else "UNWATCHED",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.9.sp,
+            color = if (watched) SiloPeach else Color(0xFF7D8BA3),
+            maxLines = 1,
+        )
     }
 }

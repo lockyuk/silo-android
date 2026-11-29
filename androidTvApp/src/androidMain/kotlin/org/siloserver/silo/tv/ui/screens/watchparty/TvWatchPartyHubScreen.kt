@@ -2,14 +2,28 @@ package org.siloserver.silo.tv.ui.screens.watchparty
 
 import org.siloserver.silo.common.i18n.text
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
@@ -154,54 +168,153 @@ fun TvWatchPartyHubScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         TvPartyBackdrop(url = null)
-        Row(
+        val glassShape = RoundedCornerShape(20.dp)
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 70.dp, end = 70.dp, top = 110.dp)
+                .padding(start = 52.dp, end = 52.dp, top = TvPageBreadcrumbTopInset, bottom = 26.dp)
                 .then(contentFocus),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // ---- The pitch and whatever the viewer should know --------------
-            Column(modifier = Modifier.width(380.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TvPartyEyebrow(stringResource(CommonR.string.watchParty_title))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TvPageBreadcrumb(text = "EXPERIMENTAL  ·  SYNCHRONIZED PLAYBACK")
                     Text(
-                        text = stringResource(CommonR.string.watchParty_page_headline),
-                        fontSize = TvPartyMetrics.heroTitle,
-                        lineHeight = 54.sp,
+                        text = stringResource(CommonR.string.watchParty_title),
+                        fontSize = 30.sp,
+                        lineHeight = 34.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.8).sp,
                         color = SiloOnSurface,
                     )
-                    Text(
-                        text = stringResource(CommonR.string.watchParty_page_body),
-                        fontSize = TvPartyMetrics.body,
-                        lineHeight = 21.sp,
-                        color = SiloSecondaryText,
+                }
+                if (current == null && available && canHost) {
+                    TvPartyButton(
+                        label = "+ Create Room",
+                        onClick = { viewModel.host() },
+                        state = entryState,
                     )
                 }
-                val ended = state.ended
-                if (showEnded && ended != null && current == null) {
-                    TvPartyBanner(message = stringResource(tvWatchPartyEndedMessage(ended.reason)))
-                }
-                val error = state.error
-                when {
-                    error != null && !joinOpen -> TvPartyBanner(message = error.text(), warning = true)
-                    current != null -> Unit
-                    availability == null -> TvPartyBanner(message = stringResource(CommonR.string.watchParty_page_checking))
-                    availability is WatchPartyAvailability.Unsupported ->
-                        TvPartyBanner(message = stringResource(CommonR.string.watchParty_hub_unsupported))
-                    availability == WatchPartyAvailability.NotAllowed ->
-                        TvPartyBanner(message = stringResource(CommonR.string.watchParty_page_unavailable))
-                    availability is WatchPartyAvailability.ProbeFailed ->
-                        TvPartyBanner(message = stringResource(CommonR.string.watchParty_hub_probeFailed), warning = true)
-                    else -> Unit
-                }
             }
-            Spacer(modifier = Modifier.weight(1f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                // ---- Left smoked-glass panel: Pitch + Join code tiles --------
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(glassShape)
+                        .background(Color(0xE60E141D))
+                        .border(1.dp, Color.White.copy(alpha = 0.11f), glassShape)
+                        .padding(22.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = stringResource(CommonR.string.watchParty_page_headline),
+                            fontSize = 26.sp,
+                            lineHeight = 31.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.5).sp,
+                            color = SiloOnSurface,
+                        )
+                        Text(
+                            text = stringResource(CommonR.string.watchParty_page_body),
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = SiloSecondaryText,
+                        )
+                        val ended = state.ended
+                        if (showEnded && ended != null && current == null) {
+                            TvPartyBanner(message = stringResource(tvWatchPartyEndedMessage(ended.reason)))
+                        }
+                        val error = state.error
+                        when {
+                            error != null && !joinOpen -> TvPartyBanner(message = error.text(), warning = true)
+                            current != null -> Unit
+                            availability == null -> TvPartyBanner(message = stringResource(CommonR.string.watchParty_page_checking))
+                            availability is WatchPartyAvailability.Unsupported ->
+                                TvPartyBanner(message = stringResource(CommonR.string.watchParty_hub_unsupported))
+                            availability == WatchPartyAvailability.NotAllowed ->
+                                TvPartyBanner(message = stringResource(CommonR.string.watchParty_page_unavailable))
+                            availability is WatchPartyAvailability.ProbeFailed ->
+                                TvPartyBanner(message = stringResource(CommonR.string.watchParty_hub_probeFailed), warning = true)
+                            else -> Unit
+                        }
+                    }
 
-            // ---- Host and Join --------------------------------------------
-            Column(modifier = Modifier.width(320.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (current == null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = "ENTER 6-CHAR PARTY CODE",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.sp,
+                                letterSpacing = 1.2.sp,
+                                color = SiloPeach,
+                            )
+                            val sampleChars = (recent?.code ?: "SILO24").take(6).padEnd(6, '·')
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                sampleChars.forEachIndexed { idx, ch ->
+                                    if (idx == 3) {
+                                        Box(
+                                            modifier = Modifier.height(34.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text("·", color = SiloSecondaryText, fontSize = 18.sp)
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFF151B26))
+                                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(8.dp)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = if (recent != null) ch.toString() else "—",
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (recent != null) SiloOnSurface else SiloSecondaryText.copy(alpha = 0.5f),
+                                        )
+                                    }
+                                }
+                            }
+                            TvPartyButton(
+                                label = stringResource(CommonR.string.watchParty_page_joinWithCode),
+                                kind = TvPartyButtonKind.Secondary,
+                                onClick = {
+                                    viewModel.clearError()
+                                    joinOpen = true
+                                },
+                                state = entryState,
+                                modifier = Modifier
+                                    .defaultTarget(HubFocus.Join, joinFocus)
+                                    .onFocusChanged { joinFocused = it.isFocused },
+                            )
+                        }
+                    }
+                }
+
+                // ---- Right smoked-glass panel: Host & Recent Rooms -----------
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(glassShape)
+                        .background(Color(0xE60E141D))
+                        .border(1.dp, Color.White.copy(alpha = 0.11f), glassShape)
+                        .padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     if (current != null) {
                         TvPartyEyebrow(stringResource(CommonR.string.watchParty_hub_yourParty))
                         TvPartyButton(
@@ -246,6 +359,8 @@ fun TvWatchPartyHubScreen(
                             )
                         }
                         if (recent != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            TvPartyEyebrow("RECENT ROOM")
                             TvPartyButton(
                                 label = when {
                                     state.busy == WatchPartyPendingAction.Join -> stringResource(CommonR.string.watchParty_code_joining)
@@ -272,23 +387,6 @@ fun TvWatchPartyHubScreen(
                                 color = SiloSecondaryText,
                             )
                         }
-                    }
-                }
-                if (current == null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TvPartyEyebrow(stringResource(CommonR.string.watchParty_hub_joinSection))
-                        TvPartyButton(
-                            label = stringResource(CommonR.string.watchParty_page_joinWithCode),
-                            kind = TvPartyButtonKind.Secondary,
-                            onClick = {
-                                viewModel.clearError()
-                                joinOpen = true
-                            },
-                            state = entryState,
-                            modifier = Modifier
-                                .defaultTarget(HubFocus.Join, joinFocus)
-                                .onFocusChanged { joinFocused = it.isFocused },
-                        )
                         if (!available) {
                             TvPartyButton(
                                 label = stringResource(CommonR.string.watchParty_page_checkAgain),

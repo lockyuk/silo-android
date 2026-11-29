@@ -526,9 +526,11 @@ private fun TvDetailEpisodeCard(
                         ),
                 )
                 val dateLocale = currentFormatLocale()
-                val episodeBadgeLabel = remember(episode.episodeNumber, episode.airDate, episodeLabels, dateLocale) {
+                val episodeBadgeLabel = remember(episode.seasonNumber, episode.episodeNumber, episode.airDate, episodeLabels, dateLocale) {
                     if (EpisodeLabel.labelsByAirDate(episodeLabels)) {
                         abbreviatedEpisodeDate(episode.airDate, dateLocale) ?: "Episode ${episode.episodeNumber}"
+                    } else if (episode.seasonNumber > 0) {
+                        "S${episode.seasonNumber} · Ep ${episode.episodeNumber}"
                     } else {
                         "Episode ${episode.episodeNumber}"
                     }
@@ -550,9 +552,14 @@ private fun TvDetailEpisodeCard(
                     )
                 }
                 val epTitle = episode.title?.trim().orEmpty()
-                if (epTitle.isNotEmpty()) {
+                val epLabel = if (epTitle.isNotEmpty() && episode.runtime != null && episode.runtime!! > 0) {
+                    "$epTitle · ${episode.runtime}m"
+                } else {
+                    epTitle
+                }
+                if (epLabel.isNotEmpty()) {
                     Text(
-                        text = epTitle,
+                        text = epLabel,
                         fontSize = 10.5.sp,
                         lineHeight = 13.sp,
                         fontWeight = FontWeight.SemiBold,

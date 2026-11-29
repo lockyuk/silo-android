@@ -189,6 +189,7 @@ fun TvPersonDetailScreen(
                 onRequestExternalDetail = viewModel::prefetchExternalDetail,
                 onOpenItemDetail = onOpenItemDetail,
                 onOpenRequestDetail = onOpenRequestDetail,
+                onBack = onBack,
             )
         }
     }
@@ -207,6 +208,7 @@ private fun TvPersonDetailSplitContent(
     onRequestExternalDetail: (String, Int) -> Unit,
     onOpenItemDetail: (contentId: String) -> Unit,
     onOpenRequestDetail: (mediaType: String, tmdbId: Int) -> Unit,
+    onBack: () -> Unit,
 ) {
     val selectedFilterFocusRequester = remember { FocusRequester() }
     val firstCreditFocusRequester = remember { FocusRequester() }
@@ -425,8 +427,8 @@ private fun TvPersonDetailSplitContent(
         // 1. Subtle ambient backdrop of the focused credit + obsidian-peach scrim
         FilmographyAmbientBackdrop(credit = previewCredit)
 
-        // 2. Two-column split layout
-        Row(
+        // 2. Full-width top breadcrumb + status pill + Back pill, above two-column split
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
@@ -435,20 +437,58 @@ private fun TvPersonDetailSplitContent(
                     top = org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset,
                     bottom = 24.dp,
                 ),
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
-            verticalAlignment = Alignment.Top,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // ---- LEFT COLUMN: Person identity + live credit preview + bio ----
-            Column(
-                modifier = Modifier
-                    .weight(0.48f)
-                    .fillMaxHeight(),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(
                     text = "${stringResource(CommonR.string.person_filmography)}  ·  ${person.name.uppercase(Locale.getDefault())}",
                 )
+                if (externalCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xE00E141D))
+                            .border(1.dp, SiloPeach.copy(alpha = 0.50f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = "LIVE TMDB",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.9.sp,
+                            color = SiloPeach,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                org.siloserver.silo.tv.ui.components.TvHeroActionPill(
+                    label = "← Back",
+                    variant = org.siloserver.silo.tv.ui.components.TvPillVariant.Hollow,
+                    heightOverride = 24.dp,
+                    horizontalPaddingOverride = 10.dp,
+                    onClick = onBack,
+                )
+            }
 
-                Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                // ---- LEFT COLUMN: Person identity + live credit preview + bio ----
+                Column(
+                    modifier = Modifier
+                        .weight(0.46f)
+                        .fillMaxHeight(),
+                ) {
 
                 PersonIdentityBlock(
                     person = person,
@@ -517,7 +557,7 @@ private fun TvPersonDetailSplitContent(
             val panelShape = RoundedCornerShape(24.dp)
             Column(
                 modifier = Modifier
-                    .weight(0.52f)
+                    .weight(0.54f)
                     .fillMaxHeight()
                     .shadow(
                         elevation = 22.dp,
@@ -587,9 +627,9 @@ private fun TvPersonDetailSplitContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             listOf(
-                                TvPersonLibraryFilter.All to "All",
-                                TvPersonLibraryFilter.InLibrary to "In Lib",
-                                TvPersonLibraryFilter.External to "External",
+                                TvPersonLibraryFilter.All to "All (${inLibraryCount + externalCount})",
+                                TvPersonLibraryFilter.InLibrary to "In Lib ($inLibraryCount)",
+                                TvPersonLibraryFilter.External to "External ($externalCount)",
                             ).forEach { (libFilter, lbl) ->
                                 FilmographySegmentedTab(
                                     label = lbl,
@@ -617,7 +657,7 @@ private fun TvPersonDetailSplitContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             listOf(
-                                TvPersonRoleFilter.All to "All",
+                                TvPersonRoleFilter.All to "All Roles",
                                 TvPersonRoleFilter.Acting to "Acting",
                                 TvPersonRoleFilter.Crew to "Crew",
                             ).forEach { (roleFilter, lbl) ->
@@ -816,6 +856,7 @@ private fun TvPersonDetailSplitContent(
                 }
             }
         }
+        }
     }
 }
 
@@ -935,10 +976,10 @@ private fun PersonIdentityBlock(
 
 @Composable
 private fun PersonSquarePortrait(person: Person) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(10.5.dp)
     Box(
         modifier = Modifier
-            .size(96.dp)
+            .size(78.dp)
             .clip(shape)
             .background(DarkSurfaceElevated)
             .border(1.dp, Color.White.copy(alpha = 0.14f), shape),

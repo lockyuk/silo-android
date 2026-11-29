@@ -45,8 +45,7 @@ import org.siloserver.silo.common.settings.TitleArtStore
 import org.siloserver.silo.common.startup.StartupArtworkPlan
 import org.siloserver.silo.common.startup.warmAuthenticatedStartup
 import org.siloserver.silo.common.startup.warmProfileSelectionStartup
-import org.siloserver.silo.common.ui.components.StartupSplashVideo
-import org.siloserver.silo.common.ui.components.StartupSplashResizeMode
+import org.siloserver.silo.common.ui.marquee.MarqueeServerMark
 import org.siloserver.silo.network.IdentityTransition
 import org.siloserver.silo.network.IdentityTransitionBarrier
 import org.siloserver.silo.network.IdentityTransitionPhase
@@ -163,7 +162,10 @@ class MainTvActivity : ComponentActivity() {
         // start() can land after onStop()'s stop().
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                val receiver = get<TvSiloCastReceiver>(TvSiloCastReceiver::class.java)
+                kotlinx.coroutines.delay(2_500L)
+                val receiver = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    get<TvSiloCastReceiver>(TvSiloCastReceiver::class.java)
+                }
                 val identityTransitions =
                     get<IdentityTransitionBarrier>(IdentityTransitionBarrier::class.java)
                 var running = false
@@ -182,11 +184,13 @@ class MainTvActivity : ComponentActivity() {
 
         setContent {
             var startRoute by remember { mutableStateOf<String?>(null) }
-            var splashPlaybackComplete by remember { mutableStateOf(hasShownColdSplash) }
 
             LaunchedEffect(Unit) {
-                val route = resolveStartDestination()
+                val route = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    resolveStartDestination()
+                }
                 startRoute = route
+                hasShownColdSplash = true
                 launchAuthenticatedStartupWarmup(route)
             }
 
@@ -198,16 +202,11 @@ class MainTvActivity : ComponentActivity() {
 
             SiloTvTheme {
                 val resolvedRoute = startRoute
-                val splashVisible = resolvedRoute == null || !splashPlaybackComplete
+                val splashVisible = resolvedRoute == null
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .onPreviewKeyEvent {
-                            // Consume ALL input at the root while the splash
-                            // overlay is up: no input-dispatch-timeout ANR, and
-                            // no keys leak into the app pre-rendering below —
-                            // even after its content grabs focus. The profile
-                            // cover gates input the same way.
                             if (splashVisible) {
                                 TvFocusLog.d { "key swallowed by splash gate" }
                             }
@@ -215,12 +214,6 @@ class MainTvActivity : ComponentActivity() {
                         },
                 ) {
                     if (resolvedRoute != null) {
-                        // Compose the real app UNDER the splash overlay so Home
-                        // fetches, paints its rows/hero art, and settles entry
-                        // focus while the animation plays. Lifting the overlay
-                        // then reveals a finished screen — no spinner, no
-                        // image fade-up — mirroring tvOS "paint Home fully on
-                        // first frame after startup splash".
                         TvAppNavigation(
                             startDestination = resolvedRoute,
                             modifier = Modifier.fillMaxSize(),
@@ -231,13 +224,7 @@ class MainTvActivity : ComponentActivity() {
                     }
                     if (splashVisible) {
                         val splashFocus = remember { FocusRequester() }
-                        // PURE black — the splash video's encoded black is #000000, and any
-                        // off-black (the old 0xFF070509) reads as a visible box
-                        // around the small video layer (QA 2026-07-08).
-                        val splashBackground = Color.Black
-                        // Holds key-event routing until the app UI below exists;
-                        // its content may later claim focus, which is fine — the
-                        // root gate above still swallows every event.
+                        val splashBackground = Color(0xFF080B10)
                         LaunchedEffect(Unit) { runCatching { splashFocus.requestFocus() } }
                         Box(
                             modifier = Modifier
@@ -245,33 +232,14 @@ class MainTvActivity : ComponentActivity() {
                                 .background(splashBackground)
                                 .focusRequester(splashFocus)
                                 .focusable(),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            if (!splashPlaybackComplete) {
-                                // tvOS StartupSplashView parity: the video plays in a
-                                // SMALL centered box — min(25% of screen width, 440pt
-                                // → 220dp at Android TV scale) — on black, NOT
-                                // full-bleed (full-bleed rendered the logo 4x too
-                                // large; QA 2026-07-08).
-                                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                                    val videoWidth = minOf(maxWidth * 0.25f, 220.dp)
-                                    StartupSplashVideo(
-                                        modifier = Modifier
-                                            .align(Alignment.Center)
-                                            .width(videoWidth)
-                                            .aspectRatio(16f / 9f),
-                                        resizeMode = StartupSplashResizeMode.Fit,
-                                        backgroundColor = splashBackground,
-                                        // tvOS parity: the splash completes at video end
-                                        // or 4s, whichever comes first (StartupSplashView
-                                        // maximumDisplayDuration) — never a floor past it.
-                                        maxVisibleMillis = 4_000L,
-                                        onPlaybackComplete = {
-                                            splashPlaybackComplete = true
-                                            hasShownColdSplash = true
-                                        },
-                                    )
-                                }
-                            }
+                            MarqueeServerMark(
+                                name = "Silo",
+                                imageUrl = null,
+                                size = 76.dp,
+                                siloIconFallback = true,
+                            )
                         }
                     }
                 }
@@ -283,10 +251,12 @@ class MainTvActivity : ComponentActivity() {
         super.onStart()
         DiagnosticsLifecycleLogger.state("foreground")
         get<ProfileAwayTracker>(ProfileAwayTracker::class.java).onForeground()
-        val refresher = get<ServerDrivenConfigRefresher>(ServerDrivenConfigRefresher::class.java)
         val monitor = get<ServerReachabilityMonitor>(ServerReachabilityMonitor::class.java)
         monitor.startForeground()
-        lifecycleScope.launch(Dispatchers.IO) { refresher.refreshIfStale() }
+        lifecycleScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(2_000L)
+            get<ServerDrivenConfigRefresher>(ServerDrivenConfigRefresher::class.java).refreshIfStale()
+        }
         // A return to Silo: the open account's profiles may have changed
         // elsewhere. The launch refreshes every account once its start
         // route is resolved.
@@ -441,15 +411,11 @@ class MainTvActivity : ComponentActivity() {
             authRepository.awaitContractRefreshIfUnsettled()
         }
         lifecycleScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(2_000L)
             authRepository.refreshActiveServerName(knownContract = knownContract)
         }
-        // Accounts saved before multiple accounts existed lack their server
-        // user, which tells a new sign-in apart from a saved account. Then
-        // every account's cached profiles and profile limit: an account
-        // whose only profile opens without the picker never loads them
-        // there, and the profile menu's row reads both. Best effort, never
-        // awaited.
         lifecycleScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(2_000L)
             runCatching { authRepository.backfillAccountIdentities() }
             if (processStart) {
                 try {

@@ -6,6 +6,7 @@ import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.i18n.currentFormatLocale
 import org.siloserver.silo.common.i18n.uppercaseForUi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,46 +48,40 @@ internal fun TvDetailFactsTable(
     val facts = remember(detail, locale) { detail.assembleFacts(locale) }
     if (facts.isEmpty()) return
 
-    Column(
-        modifier = modifier.widthIn(max = 700.dp),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
+    val glassShape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    val columns = remember(facts) { facts.take(4) }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(glassShape)
+            .background(Color(0xE00E141D))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), glassShape)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        facts.forEachIndexed { index, fact ->
-            if (index > 0) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(Color.White.copy(alpha = 0.08f)),
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 11.dp),
-                horizontalArrangement = Arrangement.spacedBy(32.dp),
-                verticalAlignment = Alignment.Top,
+        columns.forEach { fact ->
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     text = stringResource(fact.label).uppercaseForUi(),
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.0.sp,
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
-                    ),
-                    color = Color.White.copy(alpha = 0.7f),
-                    modifier = Modifier.width(140.dp),
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.sp,
+                    fontSize = 9.sp,
+                    lineHeight = 12.sp,
+                    color = org.siloserver.silo.tv.ui.theme.SiloPeach,
+                    maxLines = 1,
                 )
                 Text(
                     text = fact.value,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
-                    ),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
                     color = Color.White,
-                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 3,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
         }
