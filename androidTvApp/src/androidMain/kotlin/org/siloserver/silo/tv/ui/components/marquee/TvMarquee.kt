@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,10 +36,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,8 +57,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -62,19 +67,17 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
-import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material3.CircularProgressIndicator
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.i18n.stringResourceWithNames
 import org.siloserver.silo.common.ui.marquee.MarqueeColors
-import org.siloserver.silo.common.ui.marquee.MarqueeScrim
-import org.siloserver.silo.common.ui.marquee.MarqueeScrimStyle
 import org.siloserver.silo.common.ui.marquee.MarqueeServerMark
 import org.siloserver.silo.common.ui.marquee.rememberReduceMotion
 import org.siloserver.silo.tv.R
-import org.siloserver.silo.tv.ui.theme.InterFamily
+import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 
 /**
  * First-run sizes on Android TV: the Apple TV values at half scale, since
@@ -82,28 +85,47 @@ import org.siloserver.silo.tv.ui.theme.InterFamily
  */
 object TvMarqueeMetrics {
     val ButtonHeight = 38.dp
-    val ButtonFont = 14.5.sp
-    val ButtonPadding = 20.dp
-    val FieldHeight = 42.dp
-    val FieldFont = 15.sp
-    val FieldCorner = 8.dp
-    val HeroFont = 44.sp
+    val ButtonFont = 13.5.sp
+    val ButtonPadding = 18.dp
+    val FieldHeight = 44.dp
+    val FieldFont = 14.sp
+    val FieldCorner = 14.dp
+    val HeroFont = 34.sp
     val LeadFont = 14.sp
     val CopyWidth = 450.dp
-    val CardWidth = 320.dp
+    val CardWidth = 340.dp
 }
 
 /**
- * Every TV first-run button rests as glass (plain ones as bare text) and
- * fills white when focused, like the rest of the TV app.
+ * Every TV first-run button follows Ops Monitor styling: Primary rests in warm SiloPeach,
+ * Glass rests in smoked obsidian glass, and focus highlights with crisp white rim.
  */
 enum class TvMarqueeButtonKind { Primary, Glass, Plain }
 
-/**
- * Not disabled while work runs by default: on TV a disabled control loses
- * focus. Callers ignore repeat presses instead, and pass [enabled] false only
- * when the action truly can't run.
- */
+@Composable
+internal fun TvOpsLiveStatusPill(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color(0xD60E141D))
+            .border(1.dp, Color(0xFF4FD08A).copy(alpha = 0.42f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 11.dp, vertical = 4.dp),
+    ) {
+        Text(
+            text = text,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.9.sp,
+            color = Color(0xFF4FD08A),
+            maxLines = 1,
+        )
+    }
+}
+
 @Composable
 fun TvMarqueeButton(
     onClick: () -> Unit,
@@ -117,13 +139,14 @@ fun TvMarqueeButton(
 ) {
     var focused by remember { mutableStateOf(false) }
     val reduceMotion = rememberReduceMotion()
-    val scale by animateFloatAsState(if (focused && !reduceMotion) 1.06f else 1f, label = "tvMarqueeButtonScale")
+    val scale by animateFloatAsState(if (focused && !reduceMotion) 1.04f else 1f, label = "tvMarqueeButtonScale")
     val ink = when {
-        focused -> Color.Black
-        kind == TvMarqueeButtonKind.Plain -> MarqueeColors.InkSecondary
-        else -> MarqueeColors.Ink
+        focused -> Color(0xFF0A0E14)
+        kind == TvMarqueeButtonKind.Primary -> Color(0xFF0A0E14)
+        kind == TvMarqueeButtonKind.Plain -> Color(0xFFB8C4D8)
+        else -> Color.White
     }
-    val height = if (compact) TvMarqueeMetrics.ButtonHeight * 0.8f else TvMarqueeMetrics.ButtonHeight
+    val height = if (compact) TvMarqueeMetrics.ButtonHeight * 0.82f else TvMarqueeMetrics.ButtonHeight
     Row(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -132,9 +155,16 @@ fun TvMarqueeButton(
             .clip(CircleShape)
             .then(
                 when {
-                    focused -> Modifier.background(MarqueeColors.Ink)
+                    focused -> Modifier
+                        .background(SiloPeach)
+                        .border(2.dp, Color.White, CircleShape)
+                    kind == TvMarqueeButtonKind.Primary -> Modifier
+                        .background(SiloPeach)
+                        .border(1.dp, SiloPeach, CircleShape)
                     kind == TvMarqueeButtonKind.Plain -> Modifier
-                    else -> Modifier.background(MarqueeColors.GlassFill).border(1.dp, MarqueeColors.Hairline, CircleShape)
+                    else -> Modifier
+                        .background(Color(0xD60E141D))
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                 },
             )
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -191,43 +221,73 @@ fun TvMarqueeScreen(
     modifier: Modifier = Modifier,
     /** The copy column scrolls only when it can't fit (large text, the keyboard up). */
     copyScroll: ScrollState = rememberScrollState(),
+    breadcrumb: String? = null,
     accessory: @Composable RowScope.() -> Unit = {},
     copy: @Composable ColumnScope.() -> Unit,
     card: @Composable () -> Unit,
 ) {
-    Box(modifier.fillMaxSize()) {
-        MarqueeScrim(MarqueeScrimStyle.Leading)
-        Column(Modifier.fillMaxSize().padding(horizontal = 45.dp, vertical = 30.dp)) {
-            Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(R.drawable.silo_wordmark),
-                    contentDescription = stringResource(CommonR.string.app_name),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.width(75.dp),
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(Color(0xFF080B10))
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            SiloPeach.copy(alpha = 0.20f),
+                            Color(0xFF080B10),
+                        ),
+                        center = Offset(size.width * 0.22f, size.height * 0.24f),
+                        radius = size.maxDimension * 0.68f,
+                    ),
                 )
+            },
+    ) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 45.dp, vertical = 26.dp)) {
+            Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (breadcrumb != null) {
+                    TvPageBreadcrumb(text = breadcrumb)
+                } else {
+                    Image(
+                        painter = painterResource(R.drawable.silo_wordmark),
+                        contentDescription = stringResource(CommonR.string.app_name),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.width(75.dp),
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 accessory()
             }
             Row(
-                Modifier.fillMaxWidth().weight(1f),
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clipToBounds(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(40.dp),
+                horizontalArrangement = Arrangement.spacedBy(30.dp),
             ) {
                 Column(
                     Modifier
-                        .width(TvMarqueeMetrics.CopyWidth)
+                        .weight(1.24f)
+                        .fillMaxHeight()
+                        .clipToBounds()
                         .verticalScroll(copyScroll)
                         .focusGroup(),
+                    verticalArrangement = Arrangement.Center,
                     content = copy,
                 )
-                Spacer(Modifier.weight(1f))
-                Box(Modifier.focusGroup()) { card() }
+                Box(
+                    Modifier
+                        .weight(0.92f)
+                        .focusGroup(),
+                    contentAlignment = Alignment.Center,
+                ) { card() }
             }
         }
     }
 }
 
-/** The right-hand glass card on TV first-run screens. */
+/** The right-hand smoked glass card on TV first-run screens. */
 @Composable
 fun TvMarqueeCard(
     modifier: Modifier = Modifier,
@@ -240,9 +300,9 @@ fun TvMarqueeCard(
             .width(width)
             .shadow(20.dp, shape, clip = false)
             .clip(shape)
-            .background(Color(0xFF1F1F1F).copy(alpha = 0.72f))
-            .border(1.dp, MarqueeColors.Hairline, shape)
-            .padding(26.dp),
+            .background(Color(0xDC0E141D))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content,
     )
@@ -254,11 +314,11 @@ fun TvMarqueeHeadline(text: String, modifier: Modifier = Modifier, maxLines: Int
     Text(
         text,
         modifier = modifier.semantics { heading() },
-        color = MarqueeColors.Ink,
+        color = Color.White,
         fontSize = TvMarqueeMetrics.HeroFont,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = (-1).sp,
-        lineHeight = 48.sp,
+        fontWeight = FontWeight.Black,
+        letterSpacing = (-0.8).sp,
+        lineHeight = 38.sp,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
@@ -407,34 +467,46 @@ fun TvMarqueeServerCard(name: String, address: String, markUrl: String?, secure:
  * size (72pt there).
  */
 @Composable
-fun TvMarqueeCodeTiles(code: String, modifier: Modifier = Modifier, maxWidth: Dp = 260.dp) {
-    val text = code.uppercase()
-    val shown = text.replace(' ', '\u2002')
-    val style = LocalTextStyle.current.copy(
-        color = MarqueeColors.Ink,
-        fontSize = 40.sp,
-        fontWeight = FontWeight.Bold,
-        fontFamily = InterFamily,
-        fontFeatureSettings = "tnum, zero",
-        textAlign = TextAlign.Center,
-    )
-    // Letters such as W and M are much wider than digits, so measure the code
-    // as drawn and scale it down to fit.
-    val measurer = rememberTextMeasurer()
-    val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
-    val fontSize = remember(shown, style, widthPx) {
-        val measured = measurer.measure(shown, style, softWrap = false, maxLines = 1).size.width
-        if (measured <= widthPx) 40f else 40f * widthPx / measured
+fun TvMarqueeCodeTiles(code: String, modifier: Modifier = Modifier, maxWidth: Dp = 320.dp) {
+    val text = code.uppercase().trim()
+    val nonSpaceCount = text.count { !it.isWhitespace() }.coerceAtLeast(1)
+    val tileW = when {
+        nonSpaceCount >= 8 -> 26.dp
+        nonSpaceCount >= 6 -> 32.dp
+        else -> 36.dp
     }
+    val tileShape = RoundedCornerShape(10.dp)
     val spoken = stringResource(CommonR.string.shell_marquee_codeSpoken, text.toList().joinToString(", "))
     // A code reads left to right in every locale.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Text(
-            shown,
+        Row(
             modifier = modifier.clearAndSetSemantics { contentDescription = spoken },
-            maxLines = 1,
-            softWrap = false,
-            style = style.copy(fontSize = fontSize.sp),
-        )
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            text.forEach { ch ->
+                if (ch.isWhitespace()) {
+                    Spacer(Modifier.width(4.dp))
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(width = tileW, height = 40.dp)
+                            .clip(tileShape)
+                            .background(Color(0xF00E141D))
+                            .border(1.5.dp, SiloPeach, tileShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = ch.toString(),
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = if (nonSpaceCount >= 8) 16.sp else 19.sp,
+                            color = SiloPeach,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

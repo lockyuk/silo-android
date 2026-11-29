@@ -11,14 +11,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontFamily
+import org.siloserver.silo.tv.ui.components.marquee.TvOpsLiveStatusPill
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -301,91 +307,80 @@ private fun PhoneFirst(
 ) {
     val enterAddressFocus = remember { FocusRequester() }
     var enterAddressFocused by remember { mutableStateOf(false) }
+    val tvName = rememberTvName()
     ClaimInitialFocus(enterAddressFocus, { enterAddressFocused }, "serverSetup.phone")
     TvMarqueeScreen(
-        accessory = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(Color(0xFF4FD08A).copy(alpha = 0.14f))
-                        .border(1.dp, Color(0xFF4FD08A).copy(alpha = 0.36f), RoundedCornerShape(99.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = "● BROADCASTING",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 9.sp,
-                        letterSpacing = 1.0.sp,
-                        color = Color(0xFF4FD08A),
-                    )
-                }
-                TvMarqueeStatusChip(rememberTvName(), icon = Icons.Outlined.Tv)
-            }
-        },
+        breadcrumb = "FIRST RUN  ·  NEARBY PHONE SETUP",
+        accessory = { TvOpsLiveStatusPill("● LAN DISCOVERY ACTIVE") },
         copy = {
-            Text(
-                text = "FIRST RUN  ·  NEARBY PHONE SETUP",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                letterSpacing = 1.4.sp,
-                color = SiloPeach,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
             Row(
+                modifier = Modifier
+                    .padding(bottom = 14.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(lerp(Color(0xFF0E141D), SiloPeach, 0.16f))
+                    .border(1.dp, SiloPeach.copy(alpha = 0.48f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 16.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(Color(0xFF4FD08A).copy(alpha = 0.14f))
-                        .border(1.dp, Color(0xFF4FD08A).copy(alpha = 0.36f), RoundedCornerShape(99.dp))
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = "● LAN DISCOVERY ACTIVE",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 8.5.sp,
-                        letterSpacing = 1.0.sp,
-                        color = Color(0xFF4FD08A),
-                    )
-                }
-                TvMarqueeStatusChip(
-                    stringResource(CommonR.string.tvSetup_phoneLooking),
-                    showsSpinner = true,
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(SiloPeach),
+                )
+                Text(
+                    text = "SEARCHING FOR NEARBY PHONE · _SILOPAIR._TCP",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.0.sp,
+                    color = SiloPeach,
+                    maxLines = 1,
                 )
             }
             TvMarqueeHeadline(stringResource(CommonR.string.setup_phone_headline))
             TvMarqueeBody(
-                stringResource(CommonR.string.setup_phone_body),
-                size = 16.sp,
-                modifier = Modifier.padding(top = 14.dp),
+                "Nothing to type on the remote. Open Silo on a phone or tablet on the same Wi-Fi network — this TV ($tvName) is already advertising nearby.",
+                size = 14.5.sp,
+                color = Color(0xFFC9D3E3),
+                modifier = Modifier.padding(top = 10.dp),
             )
-            Text(
-                stringResource(CommonR.string.setup_phone_aside),
-                color = MarqueeColors.InkTertiary,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(top = 32.dp),
-            )
-            // Servers found on this network connect with one press, above the
-            // way to type an address.
-            FoundServerRows(found, state, onPickFound, Modifier.padding(top = 9.dp))
-            state.discoveryError?.let { TvMarqueeErrorText(it.text(), Modifier.width(380.dp).padding(top = 8.dp)) }
-            Row(Modifier.fillMaxWidth().padding(top = 9.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 TvMarqueeButton(
                     text = stringResource(CommonR.string.setup_phone_enterAddress),
                     onClick = onEnterAddress,
-                    kind = TvMarqueeButtonKind.Glass,
+                    kind = TvMarqueeButtonKind.Primary,
                     icon = Icons.Outlined.Language,
                     focusRequester = enterAddressFocus,
                     modifier = Modifier.onFocusChanged { enterAddressFocused = it.isFocused },
                 )
             }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp, bottom = 10.dp)
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = 0.10f)),
+            )
+            Text(
+                text = "DISCOVERED SILO SERVERS ON YOUR NETWORK",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                letterSpacing = 1.0.sp,
+                color = Color(0xFF7E8DA3),
+            )
+            if (found.isNotEmpty()) {
+                FoundServerRows(found, state, onPickFound, Modifier.padding(top = 8.dp))
+            } else {
+                Text(
+                    text = "Scanning local network · ${stringResource(CommonR.string.setup_phone_aside)}",
+                    fontSize = 13.sp,
+                    color = Color(0xFF7E8DA3),
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            state.discoveryError?.let { TvMarqueeErrorText(it.text(), Modifier.fillMaxWidth().padding(top = 8.dp)) }
         },
         card = { TvMarqueeSetupSteps() },
     )
@@ -412,72 +407,86 @@ private fun AddressEntry(
     val connect = { if (!state.isLoading) onConnect() }
     TvMarqueeScreen(
         copyScroll = rememberTvImeAwareFormScrollState(),
-        accessory = { TvMarqueeStatusChip(rememberTvName(), icon = Icons.Outlined.Tv) },
+        breadcrumb = "FIRST RUN  ·  NEARBY PHONE SETUP",
+        accessory = { TvOpsLiveStatusPill("● LAN DISCOVERY ACTIVE") },
         copy = {
+            Text(
+                text = "MANUAL SERVER SETUP",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.2.sp,
+                color = SiloPeach,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
             TvMarqueeHeadline(stringResource(CommonR.string.setup_headline))
-            TvMarqueeBody(stringResource(CommonR.string.setup_body), modifier = Modifier.padding(top = 11.dp))
-            Box(Modifier.width(380.dp).padding(top = 20.dp).tvImeAwareFieldContext()) {
+            TvMarqueeBody(
+                stringResource(CommonR.string.setup_body),
+                size = 14.sp,
+                color = Color(0xFFC9D3E3),
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Box(Modifier.fillMaxWidth().padding(top = 12.dp).tvImeAwareFieldContext()) {
                 TvMarqueeField(
                     value = state.serverUrl,
                     onValueChange = onServerUrlChanged,
                     icon = Icons.Outlined.Language,
-                    placeholder = stringResource(CommonR.string.setup_placeholder),
+                    placeholder = "https://silo.local:8098",
                     keyboardType = KeyboardType.Uri,
                     imeAction = ImeAction.Go,
                     onImeAction = connect,
                     isError = state.error != null,
-                    // Fixed while the address is probed, so what's shown is
-                    // what's connecting.
                     enabled = !state.isLoading,
                     focusRequester = fieldFocus,
                     onFocusChange = { fieldFocused = it },
                 )
             }
-            state.error?.let { TvMarqueeErrorText(it.text(), Modifier.width(380.dp).padding(top = 8.dp)) }
+            state.error?.let { TvMarqueeErrorText(it.text(), Modifier.fillMaxWidth().padding(top = 6.dp)) }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TvMarqueeButton(
+                    text = "${stringResource(if (state.isLoading) CommonR.string.setup_connecting else CommonR.string.common_connect)} →",
+                    onClick = connect,
+                    kind = TvMarqueeButtonKind.Primary,
+                    isLoading = state.isLoading,
+                )
+                TvMarqueeButton(
+                    text = "← ${stringResource(CommonR.string.common_back)}",
+                    onClick = onBack,
+                    kind = TvMarqueeButtonKind.Glass,
+                )
+            }
             TvMarqueeButton(
                 text = stringResource(if (state.showsAdvancedOptions) CommonR.string.setup_advanced_hide else CommonR.string.setup_advanced_show),
                 onClick = { if (!state.isLoading) onToggleAdvancedOptions() },
                 kind = TvMarqueeButtonKind.Plain,
                 compact = true,
                 icon = Icons.Outlined.Settings,
-                modifier = Modifier.padding(top = 9.dp),
+                modifier = Modifier.padding(top = 8.dp),
             )
             if (state.showsAdvancedOptions) {
-                AdvancedOptions(state, onSchemeSelected, onPortChanged, onSubmit = connect, Modifier.padding(top = 7.dp))
+                AdvancedOptions(state, onSchemeSelected, onPortChanged, onSubmit = connect, Modifier.padding(top = 6.dp))
             }
             Text(
                 stringResource(
                     if (state.usesCleartext) CommonR.string.setup_cleartext_warning else CommonR.string.tvSignIn_server_httpsNote,
                 ),
-                color = if (state.usesCleartext) MarqueeColors.Warning else MarqueeColors.InkTertiary,
-                fontSize = 14.sp,
-                modifier = Modifier.width(380.dp).padding(top = 9.dp),
+                color = if (state.usesCleartext) MarqueeColors.Warning else Color(0xFF7E8DA3),
+                fontSize = 13.sp,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             )
-            Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                TvMarqueeButton(
-                    text = stringResource(if (state.isLoading) CommonR.string.setup_connecting else CommonR.string.common_connect),
-                    onClick = connect,
-                    isLoading = state.isLoading,
-                )
-                TvMarqueeButton(
-                    text = stringResource(CommonR.string.common_back),
-                    onClick = onBack,
-                    kind = TvMarqueeButtonKind.Plain,
-                )
-            }
             if (found.isNotEmpty()) {
                 Text(
                     stringResource(CommonR.string.setup_foundNearby),
-                    color = MarqueeColors.InkTertiary,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(top = 24.dp),
+                    color = Color(0xFF7E8DA3),
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 14.dp),
                 )
-                FoundServerRows(found, state, onPickFound, Modifier.padding(top = 9.dp))
+                FoundServerRows(found, state, onPickFound, Modifier.padding(top = 8.dp))
             }
-            state.discoveryError?.let { TvMarqueeErrorText(it.text(), Modifier.width(380.dp).padding(top = 8.dp)) }
+            state.discoveryError?.let { TvMarqueeErrorText(it.text(), Modifier.fillMaxWidth().padding(top = 6.dp)) }
         },
         card = {
-            TvUsePhoneCard(stringResource(CommonR.string.tvSignIn_server_phoneCard))
+            TvMarqueeSetupSteps()
         },
     )
 }

@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
@@ -29,6 +30,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,15 +40,46 @@ import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.ui.marquee.MarqueeColors
 import org.siloserver.silo.tv.R
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 
 /**
- * How to set this TV up from a phone: three numbered steps, one action each,
- * with a small picture of exactly that action. Short titles only, so they
- * read from across the room (silo-apple `MarqueeTVSetupSteps`).
+ * How to set this TV up from a phone: three numbered steps inside an Ops Monitor
+ * smoked-glass panel with `3-STEP PHONE SETUP` + `● BROADCASTING` header.
  */
 @Composable
 fun TvMarqueeSetupSteps(modifier: Modifier = Modifier) {
-    Column(modifier.width(350.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+    val cardShape = RoundedCornerShape(20.dp)
+    Column(
+        modifier
+            .width(365.dp)
+            .clip(cardShape)
+            .background(Color(0xDB0E141D))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), cardShape)
+            .padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "3-STEP PHONE SETUP",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.1.sp,
+                color = SiloPeach,
+            )
+            Text(
+                text = "● BROADCASTING",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.9.sp,
+                color = Color(0xFF4FD08A),
+            )
+        }
         Step(1, stringResource(CommonR.string.setup_step_open)) { AppIconPicture() }
         Step(2, stringResource(CommonR.string.shell_phoneSetup_tapSetUp)) { SetupCardPicture() }
         Step(3, stringResource(CommonR.string.setup_step_finish)) { DonePicture() }
@@ -58,51 +91,57 @@ private fun Step(number: Int, title: String, picture: @Composable () -> Unit) {
     val spoken = stringResource(CommonR.string.setup_step_audio, LocaleFormat.integer(number), title)
     Row(
         Modifier.clearAndSetSemantics { contentDescription = spoken },
-        horizontalArrangement = Arrangement.spacedBy(17.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box {
             Box(
                 Modifier
-                    .size(84.dp)
-                    .clip(RoundedCornerShape(17.dp))
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .border(1.dp, MarqueeColors.Hairline, RoundedCornerShape(17.dp)),
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.055f))
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center,
             ) { picture() }
             Box(
                 Modifier
-                    .offset(x = (-8).dp, y = (-8).dp)
+                    .offset(x = (-6).dp, y = (-6).dp)
                     .shadow(4.dp, CircleShape)
-                    .size(26.dp)
+                    .size(22.dp)
                     .clip(CircleShape)
-                    .background(MarqueeColors.Ink),
+                    .background(Color.White),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(number.toString(), color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                Text(number.toString(), color = Color(0xFF0A0E14), fontSize = 12.sp, fontWeight = FontWeight.Black)
             }
         }
-        Text(title, color = MarqueeColors.Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp)
+        Text(
+            title,
+            color = Color(0xFFF5F7FB),
+            fontSize = 15.sp,
+            lineHeight = 19.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.2).sp,
+        )
     }
 }
 
-/** The Silo app icon: the mark on the deep blue field. */
+/** The Silo app icon: deep navy monogram matching Ops Monitor step 1. */
 @Composable
 private fun AppIconPicture() {
     Box(
         Modifier
-            .size(46.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(colorResource(R.color.silo_icon_background))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(11.dp)),
+            .size(38.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF12243F), Color(0xFF0A1528))))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        // The icon draws the mark at 84% of its height.
-        Image(
-            painter = painterResource(R.drawable.silo_mark),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.height(38.5.dp),
+        Text(
+            text = "S",
+            color = SiloPeach,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Black,
         )
     }
 }

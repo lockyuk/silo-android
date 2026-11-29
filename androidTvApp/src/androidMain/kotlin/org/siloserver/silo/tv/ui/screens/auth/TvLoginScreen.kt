@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalContext
+import org.siloserver.silo.common.pairing.TvDeviceName
+import org.siloserver.silo.tv.ui.components.marquee.TvOpsLiveStatusPill
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
@@ -429,95 +433,249 @@ fun TvLoginScreen(
                 },
             )
 
-            else -> TvMarqueeScreen(
-                copy = {
-                    notices()
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(top = 18.dp),
-                    ) {
-                        Text(
-                            text = "SIGN IN  ·  PAIR THIS TV",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.4.sp,
-                            color = SiloPeach,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(Color(0xFF4FD08A).copy(alpha = 0.14f))
-                                .border(1.dp, Color(0xFF4FD08A).copy(alpha = 0.36f), RoundedCornerShape(99.dp))
-                                .padding(horizontal = 9.dp, vertical = 3.dp),
-                        ) {
-                            Text(
-                                text = "● DISCOVERY ACTIVE · LAN",
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 8.5.sp,
-                                letterSpacing = 0.9.sp,
-                                color = Color(0xFF4FD08A),
+            else -> {
+                val hostLabel = server?.hostLabel ?: state.serverHost.orEmpty()
+                val isSecure = server?.isSecure ?: false
+                val tvName = TvDeviceName.current(LocalContext.current)
+                TvMarqueeScreen(
+                    breadcrumb = "SIGN IN  ·  PAIR THIS TV",
+                    accessory = { TvOpsLiveStatusPill("● DISCOVERY ACTIVE · LAN") },
+                    copy = {
+                        if (state.sessionExpired && displayName.isNotBlank()) {
+                            TvMarqueeStatusChip(
+                                stringResource(CommonR.string.tvSignIn_sessionExpired, displayName),
+                                icon = Icons.Outlined.ErrorOutline,
+                                modifier = Modifier.padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
                             )
                         }
-                    }
-                    TvMarqueeHeadline(stringResource(CommonR.string.tvSignIn_title, displayName), Modifier.padding(top = 10.dp))
-                    if (network != null) {
-                        NetworkSignInButton(
-                            action = network,
-                            // The copy between holds nothing focusable: name the way down.
-                            below = codeActionBelowNetwork(device.status, state.passwordAvailable, actionFocus, usePasswordFocus, changeServerFocus),
+                        if (state.passwordTurnedOff) {
+                            TvMarqueeStatusChip(
+                                stringResource(CommonR.string.tvSignIn_error_localLoginDisabled),
+                                icon = Icons.Outlined.ErrorOutline,
+                                modifier = Modifier.padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                        TvMarqueeHeadline(stringResource(CommonR.string.tvSignIn_title, displayName))
+                        val activate = device.code?.activateText ?: state.serverActivateText.orEmpty()
+                        TvMarqueeBody(
+                            if (device.status == TvSignInStatus.Denied) {
+                                stringResource(CommonR.string.tvSignIn_declinedLead)
+                            } else {
+                                if (activate.isBlank()) {
+                                    stringResource(CommonR.string.tvSignIn_leadNoPage)
+                                } else {
+                                    stringResourceWithNames(CommonR.string.tvSignIn_lead, activate)
+                                }
+                            },
+                            size = 14.sp,
+                            color = Color(0xFFC9D3E3),
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+
+                        // Side-by-side QR code + peach obsidian code tiles
+                        val code = device.code
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 14.dp),
+                        ) {
+                            when {
+                                code != null -> {
+                                    val qrHost = code.activateText.removeSuffix("/activate")
+                                    Box(
+                                        Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Color.White)
+                                            .padding(8.dp),
+                                    ) {
+                                        QrCodePanel(
+                                            content = code.qrContent,
+                                            size = 88.dp,
+                                            description = stringResource(CommonR.string.tvSignIn_qrDescription, qrHost, code.spokenCode),
+                                        )
+                                    }
+                                }
+                                device.status == TvSignInStatus.SignedIn -> {
+                                    TvMarqueeCardSymbol(Icons.Filled.Check, tint = MarqueeColors.Live, size = 64.dp)
+                                }
+                                device.status.isProblem() -> {
+                                    TvMarqueeCardSymbol(Icons.Outlined.ErrorOutline, tint = MarqueeColors.Warning, size = 64.dp)
+                                }
+                                else -> Box(
+                                    Modifier
+                                        .size(104.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color.White),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (device.status == TvSignInStatus.GettingCode) {
+                                        CircularProgressIndicator(color = Color.Black.copy(alpha = 0.5f), strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
+                                    }
+                                }
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                if (code != null) {
+                                    Text(
+                                        text = "PAIRING CODE",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 9.5.sp,
+                                        letterSpacing = 1.0.sp,
+                                        color = Color(0xFF9AA7BB),
+                                    )
+                                    TvMarqueeCodeTiles(code = code.userCode)
+                                    var remainingSec by remember(code.userCode) { mutableIntStateOf(600) }
+                                    LaunchedEffect(code.userCode) {
+                                        remainingSec = 600
+                                        while (remainingSec > 0) {
+                                            delay(1_000L)
+                                            remainingSec--
+                                        }
+                                    }
+                                    Text(
+                                        text = "EXPIRES IN ${String.format(Locale.US, "%02d:%02d", remainingSec / 60, remainingSec % 60)} · ${code.activateText.uppercase(Locale.US)}",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 9.sp,
+                                        letterSpacing = 0.8.sp,
+                                        color = SiloPeach.copy(alpha = 0.88f),
+                                        maxLines = 1,
+                                    )
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                                ) {
+                                    if (device.status == TvSignInStatus.Waiting || device.status == TvSignInStatus.Opened || device.status == TvSignInStatus.GettingCode) {
+                                        CircularProgressIndicator(color = Color(0xFF9AA7BB), strokeWidth = 2.dp, modifier = Modifier.size(12.dp))
+                                    }
+                                    Text(
+                                        text = device.statusText(hostLabel),
+                                        color = if (device.status.isProblem()) MarqueeColors.Error else Color(0xFF9AA7BB),
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                            }
+                        }
+
+                        if (network != null) {
+                            NetworkSignInButton(
+                                action = network,
+                                below = codeActionBelowNetwork(device.status, state.passwordAvailable, actionFocus, usePasswordFocus, changeServerFocus),
+                                modifier = Modifier.padding(top = 14.dp),
+                            )
+                        }
+                        CodeActions(
+                            status = device.status,
+                            showPasswordAction = state.passwordAvailable,
+                            network = network,
+                            actionFocus = actionFocus,
+                            actionTracking = trackFocus("action"),
+                            usePasswordFocus = usePasswordFocus,
+                            usePasswordTracking = trackFocus("usePassword"),
+                            changeServerFocus = changeServerFocus,
+                            changeServerTracking = trackFocus("changeServer"),
+                            onAction = viewModel::restartDeviceLogin,
+                            onUsePassword = { if (!state.networkBusy) showPasswordForm = true },
+                            onChangeServer = changeServer,
                             modifier = Modifier.padding(top = 16.dp),
                         )
-                        Text(
-                            stringResource(CommonR.string.tvSignIn_network_orPhone),
-                            color = MarqueeColors.InkTertiary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(top = 15.dp),
-                        )
-                    }
-                    val activate = device.code?.activateText ?: state.serverActivateText.orEmpty()
-                    TvMarqueeBody(
-                        // A decline withdraws the code, so there is nothing left to scan.
-                        if (device.status == TvSignInStatus.Denied) {
-                            stringResource(CommonR.string.tvSignIn_declinedLead)
-                        } else {
-                            if (activate.isBlank()) {
-                                stringResource(CommonR.string.tvSignIn_leadNoPage)
-                            } else {
-                                stringResourceWithNames(CommonR.string.tvSignIn_lead, activate)
+                    },
+                    card = {
+                        TvMarqueeCard(width = 340.dp) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = "CONNECTED SERVER",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 9.5.sp,
+                                    letterSpacing = 1.1.sp,
+                                    color = Color(0xFF9AA7BB),
+                                )
+                                val srvShape = RoundedCornerShape(16.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(srvShape)
+                                        .background(SiloPeach.copy(alpha = 0.14f))
+                                        .border(1.5.dp, SiloPeach.copy(alpha = 0.72f), srvShape)
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = displayName.ifBlank { "Silo" },
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color.White,
+                                        )
+                                        Text(
+                                            text = "● LAN READY",
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 9.sp,
+                                            color = Color(0xFF4FD08A),
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = hostLabel,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 10.sp,
+                                            color = Color(0xFFB8C4D8),
+                                        )
+                                        Text(
+                                            text = if (isSecure) "SECURE HTTPS" else "HTTP",
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 8.5.sp,
+                                            letterSpacing = 0.8.sp,
+                                            color = if (isSecure) SiloPeach else MarqueeColors.Warning,
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(Color.White.copy(alpha = 0.10f)),
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Outlined.PhoneAndroid, contentDescription = null, tint = Color(0xFF9AA7BB), modifier = Modifier.size(14.dp))
+                                    Text(
+                                        text = stringResource(CommonR.string.tvSignIn_nearbyHint),
+                                        color = Color(0xFF9AA7BB),
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "TV: $tvName",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 9.5.sp,
+                                        color = Color(0xFF7E8DA3),
+                                    )
+                                }
                             }
-                        },
-                        modifier = Modifier.padding(top = if (network == null) 13.dp else 6.dp),
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(top = 12.dp),
-                    ) {
-                        Icon(Icons.Outlined.PhoneAndroid, contentDescription = null, tint = MarqueeColors.InkTertiary, modifier = Modifier.size(13.dp))
-                        Text(stringResource(CommonR.string.tvSignIn_nearbyHint), color = MarqueeColors.InkTertiary, fontSize = 14.sp)
-                    }
-                    CodeActions(
-                        status = device.status,
-                        showPasswordAction = state.passwordAvailable,
-                        network = network,
-                        actionFocus = actionFocus,
-                        actionTracking = trackFocus("action"),
-                        usePasswordFocus = usePasswordFocus,
-                        usePasswordTracking = trackFocus("usePassword"),
-                        changeServerFocus = changeServerFocus,
-                        changeServerTracking = trackFocus("changeServer"),
-                        onAction = viewModel::restartDeviceLogin,
-                        // The form would hide "Signing in…" while "Continue as …"
-                        // waits, and its Sign in would do nothing until then.
-                        onUsePassword = { if (!state.networkBusy) showPasswordForm = true },
-                        onChangeServer = changeServer,
-                        modifier = Modifier.padding(top = 24.dp),
-                    )
-                },
-                card = { TvMarqueeCard { CodeCard(device = device, serverHost = state.serverHost.orEmpty()) } },
-            )
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -701,88 +859,7 @@ private fun TvProviderMark(provider: SignInProvider) {
     }
 }
 
-/**
- * The card: the QR (dark on white, quiet zone), the code as tiles, the
- * typed-URL form, and a polite live status line. No countdown: codes renew
- * in place.
- */
-@Composable
-private fun CodeCard(device: TvDeviceSignInUi, serverHost: String) {
-    val code = device.code
-    when {
-        code != null -> {
-            val qrHost = code.activateText.removeSuffix("/activate")
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White)
-                    .padding(10.dp),
-            ) {
-                QrCodePanel(
-                    content = code.qrContent,
-                    size = QrSize,
-                    description = stringResource(CommonR.string.tvSignIn_qrDescription, qrHost, code.spokenCode),
-                )
-            }
-            TvMarqueeCodeTiles(code = code.userCode, modifier = Modifier.padding(top = 17.dp))
-            Text(
-                code.activateText,
-                color = MarqueeColors.InkSecondary,
-                fontSize = 14.sp,
-                maxLines = 2,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 9.dp),
-            )
-            var remainingSec by remember(code.userCode) { mutableIntStateOf(600) }
-            LaunchedEffect(code.userCode) {
-                remainingSec = 600
-                while (remainingSec > 0) {
-                    delay(1_000L)
-                    remainingSec--
-                }
-            }
-            Text(
-                text = "EXPIRES IN ${String.format(Locale.US, "%02d:%02d", remainingSec / 60, remainingSec % 60)}",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 9.5.sp,
-                letterSpacing = 1.0.sp,
-                color = SiloPeach.copy(alpha = 0.85f),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
-        device.status == TvSignInStatus.SignedIn -> TvMarqueeCardSymbol(Icons.Filled.Check, tint = MarqueeColors.Live, size = 70.dp)
-        device.status.isProblem() -> TvMarqueeCardSymbol(Icons.Outlined.ErrorOutline, tint = MarqueeColors.Warning)
-        else -> Box(
-            Modifier
-                .size(QrSize + 20.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (device.status == TvSignInStatus.GettingCode) {
-                CircularProgressIndicator(color = Color.Black.copy(alpha = 0.5f), strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
-            }
-        }
-    }
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .padding(top = 12.dp)
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-    ) {
-        if (device.status == TvSignInStatus.Waiting || device.status == TvSignInStatus.Opened || device.status == TvSignInStatus.GettingCode) {
-            CircularProgressIndicator(color = MarqueeColors.InkSecondary, strokeWidth = 2.dp, modifier = Modifier.size(13.dp))
-        }
-        Text(
-            device.statusText(serverHost),
-            color = if (device.status.isProblem()) MarqueeColors.Error else MarqueeColors.InkSecondary,
-            fontSize = 14.sp,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
+// Legacy CodeCard removed in favor of side-by-side Ops Monitor QR + pairing tiles above.
 
 private fun TvSignInStatus.isProblem(): Boolean = when (this) {
     TvSignInStatus.CouldntFinish,

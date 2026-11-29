@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -53,6 +55,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import org.siloserver.silo.common.ui.marquee.MarqueeColors
 import org.siloserver.silo.common.ui.marquee.rememberReduceMotion
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.components.tvShowImeOnSelect
 
 /**
@@ -86,9 +89,9 @@ fun TvMarqueeField(
     // than the invisible cursor.
     val imeVisible = WindowInsets.isImeVisible
     val reduceMotion = rememberReduceMotion()
-    val scale by animateFloatAsState(if (focused && !reduceMotion) 1.04f else 1f, label = "tvMarqueeFieldScale")
+    val scale by animateFloatAsState(if (focused && !reduceMotion) 1.02f else 1f, label = "tvMarqueeFieldScale")
     val shape = RoundedCornerShape(TvMarqueeMetrics.FieldCorner)
-    val ink = if (focused) Color.Black else MarqueeColors.Ink
+    val ink = Color.White
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -96,11 +99,13 @@ fun TvMarqueeField(
         singleLine = true,
         textStyle = TextStyle(
             color = ink,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.SemiBold,
             fontSize = TvMarqueeMetrics.FieldFont,
             textDirection = TextDirection.Content,
             textAlign = TextAlign.Left,
         ),
-        cursorBrush = SolidColor(if (focused) Color.Black else MarqueeColors.Ink),
+        cursorBrush = SolidColor(SiloPeach),
         visualTransformation = if (isSecure && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (isSecure) KeyboardType.Password else keyboardType,
@@ -113,13 +118,13 @@ fun TvMarqueeField(
             .fillMaxWidth()
             .height(TvMarqueeMetrics.FieldHeight)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .background(if (focused) MarqueeColors.Ink else Color.White.copy(alpha = if (isError) 0.06f else 0.08f), shape)
+            .background(Color(0xEB0E141D), shape)
             .border(
-                width = if (isError) 1.5.dp else 1.dp,
+                width = if (focused || isError) 1.5.dp else 1.dp,
                 color = when {
-                    isError -> MarqueeColors.Error.copy(alpha = 0.75f)
-                    focused -> Color.Transparent
-                    else -> Color.White.copy(alpha = 0.12f)
+                    isError -> MarqueeColors.Error.copy(alpha = 0.85f)
+                    focused -> SiloPeach
+                    else -> Color.White.copy(alpha = 0.14f)
                 },
                 shape = shape,
             )
@@ -148,14 +153,15 @@ fun TvMarqueeField(
                 Icon(
                     icon,
                     contentDescription = null,
-                    tint = if (focused) Color.Black.copy(alpha = 0.45f) else MarqueeColors.InkTertiary,
+                    tint = if (focused) SiloPeach else Color(0xFF8D9AB0),
                     modifier = Modifier.size(16.dp),
                 )
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
                         Text(
                             placeholder,
-                            color = if (focused) Color.Black.copy(alpha = 0.4f) else MarqueeColors.InkTertiary,
+                            color = Color(0xFF7E8DA3),
+                            fontFamily = FontFamily.Monospace,
                             fontSize = TvMarqueeMetrics.FieldFont,
                             maxLines = 1,
                         )
