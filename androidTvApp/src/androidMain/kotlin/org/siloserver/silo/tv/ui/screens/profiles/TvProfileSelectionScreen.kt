@@ -590,59 +590,61 @@ private fun TvProfileTile(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val reduceMotion = rememberReduceMotion()
-    val scale by animateFloatAsState(if (focused && !reduceMotion) 1.12f else 1f, label = "tvProfileTileScale")
     val pinProtected = stringResource(CommonR.string.profiles_pinProtected)
     val kidsProfile = stringResource(CommonR.string.profiles_kidsProfile)
     val editing = stringResource(CommonR.string.profiles_tile_edit)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = modifier
-                .onFocusChanged { focused = it.isFocused }
-                .clickable(
-                    role = Role.Button,
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick,
-                )
-                .semantics {
-                    contentDescription = profile.name
-                    stateDescription = listOfNotNull(
-                        pinProtected.takeIf { profile.hasPin },
-                        kidsProfile.takeIf { profile.isChild },
-                        editing.takeIf { manageMode },
-                    ).joinToString(", ")
-                }
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .shadow(if (focused) 18.dp else 0.dp, CircleShape, clip = false)
-                .focusRing(focused),
-        ) {
+    val tileShape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
+    val tileBg = if (focused) SiloPeach.copy(alpha = 0.16f) else Color(0xE80E141D)
+    val tileBorder = if (focused) SiloPeach else Color.White.copy(alpha = 0.14f)
+    Column(
+        modifier = modifier
+            .width(ProfileColumnWidth)
+            .clip(tileShape)
+            .background(tileBg, tileShape)
+            .border(if (focused) 2.dp else 1.dp, tileBorder, tileShape)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(
+                role = Role.Button,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .semantics {
+                contentDescription = profile.name
+                stateDescription = listOfNotNull(
+                    pinProtected.takeIf { profile.hasPin },
+                    kidsProfile.takeIf { profile.isChild },
+                    editing.takeIf { manageMode },
+                ).joinToString(", ")
+            }
+            .padding(horizontal = 10.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
             MarqueeProfileAvatar(
                 profile,
-                size = ProfileAvatarSize,
-                baseSize = 92.dp,
+                size = 84.dp,
+                baseSize = 84.dp,
                 modifier = Modifier.alpha(if (manageMode) 0.6f else 1f),
             )
             if (manageMode) {
-                // Pencil: the tile edits instead of selects.
-                Box(Modifier.size(ProfileAvatarSize), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
                 }
             } else if (profile.hasPin) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(3.dp)
                         .size(22.dp)
                         .clip(CircleShape)
-                        .background(Color(0xE00E141D))
-                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                        .background(Color(0xF00E141D))
+                        .border(1.dp, SiloPeach.copy(alpha = 0.7f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Lock,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = SiloPeach,
                         modifier = Modifier.size(12.dp),
                     )
                 }
@@ -650,34 +652,28 @@ private fun TvProfileTile(
         }
         Text(
             text = profile.name,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (focused) MarqueeColors.Ink else MarqueeColors.InkSecondary,
-            // Two centered lines, so names that share a beginning stay apart.
-            // Manage mode adds a Delete button under each name, and two full
-            // rows of two-line names plus those buttons push the footer (Done,
-            // Change account, Sign out) off a 540 dp screen.
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (focused) Color.White else MarqueeColors.InkSecondary,
             maxLines = if (manageMode) 1 else 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = if (focused) 22.dp else 13.dp),
+            modifier = Modifier.padding(top = 12.dp),
         )
         val roleLabel = when {
             profile.isChild -> "KIDS PROFILE"
             profile.hasPin -> "PIN PROTECTED"
-            else -> "STANDARD PROFILE"
+            else -> "STANDARD"
         }
         Text(
             text = roleLabel,
             fontFamily = FontFamily.Monospace,
-            fontSize = 9.5.sp,
+            fontSize = 9.sp,
             letterSpacing = 1.0.sp,
             color = if (focused) SiloPeach else MarqueeColors.InkTertiary,
             maxLines = 1,
-            modifier = Modifier.padding(top = 2.dp),
+            modifier = Modifier.padding(top = 3.dp),
         )
-        // The server never deletes the primary profile (409
-        // primary_profile_protected), so don't offer it.
         if (manageMode && !profile.isPrimary) {
             TvMarqueeButton(
                 text = stringResource(CommonR.string.profiles_delete_action),
@@ -685,13 +681,13 @@ private fun TvProfileTile(
                 kind = TvMarqueeButtonKind.Plain,
                 compact = true,
                 icon = Icons.Filled.Delete,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = 6.dp),
             )
         }
     }
 }
 
-/** The dashed round Add tile after the profiles. */
+/** Silo Ops cut-corner Add tile after the profiles. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun TvAddTile(
@@ -700,46 +696,54 @@ private fun TvAddTile(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val reduceMotion = rememberReduceMotion()
-    val scale by animateFloatAsState(if (focused && !reduceMotion) 1.12f else 1f, label = "tvActionTileScale")
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    val tileShape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
+    Column(
+        modifier = modifier
+            .width(ProfileColumnWidth)
+            .clip(tileShape)
+            .background(if (focused) SiloPeach else Color(0xCC0E141D), tileShape)
+            .border(if (focused) 2.dp else 1.dp, if (focused) SiloPeach else Color.White.copy(alpha = 0.16f), tileShape)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(
+                role = Role.Button,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = label }
+            .padding(horizontal = 10.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Box(
-            modifier = modifier
-                .onFocusChanged { focused = it.isFocused }
-                .clickable(
-                    role = Role.Button,
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick,
-                )
-                .semantics { contentDescription = label }
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .focusRing(focused)
-                .size(ProfileAvatarSize)
-                .background(Color.White.copy(alpha = if (focused) 0.14f else 0f), CircleShape)
-                .drawBehind {
-                    val stroke = 2.dp.toPx()
-                    drawCircle(
-                        color = Color.White.copy(alpha = if (focused) 0.7f else 0.25f),
-                        radius = size.minDimension / 2f - stroke / 2f,
-                        style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
-                    )
-                },
+            modifier = Modifier
+                .size(84.dp)
+                .clip(CircleShape)
+                .background(if (focused) Color(0x26171210) else Color.White.copy(alpha = 0.06f))
+                .border(1.dp, if (focused) Color(0x55171210) else Color.White.copy(alpha = 0.18f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 Icons.Filled.Add,
                 contentDescription = null,
-                tint = MarqueeColors.Ink.copy(alpha = if (focused) 1f else 0.4f),
-                modifier = Modifier.size(ProfileAvatarSize * 0.3f),
+                tint = if (focused) Color(0xFF171210) else SiloPeach,
+                modifier = Modifier.size(30.dp),
             )
         }
         Text(
             text = label,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MarqueeColors.Ink.copy(alpha = if (focused) 1f else 0.62f),
-            modifier = Modifier.padding(top = if (focused) 22.dp else 13.dp),
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (focused) Color(0xFF171210) else Color.White.copy(alpha = 0.85f),
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        Text(
+            text = "ADD NEW",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 9.sp,
+            letterSpacing = 1.0.sp,
+            color = if (focused) Color(0xBB171210) else MarqueeColors.InkTertiary,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 3.dp),
         )
     }
 }

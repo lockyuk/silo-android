@@ -265,6 +265,14 @@ fun MediaRow(
                     }
                 }
         }
+        val cappedRowItems = remember(rowItems, onExploreAllClick) {
+            if (onExploreAllClick != null && rowItems.size > 10) rowItems.take(10) else rowItems
+        }
+        val extraCount = (rowItems.size - cappedRowItems.size).coerceAtLeast(0)
+        val previewUrls = remember(rowItems, cappedRowItems) {
+            val overflow = rowItems.drop(cappedRowItems.size).mapNotNull { it.item.posterUrl ?: it.backdropUrl }
+            (overflow + rowItems.mapNotNull { it.item.posterUrl ?: it.backdropUrl }).distinct().take(4)
+        }
         DeferImagePresentationWhileScrolling(rowState) {
         CompositionLocalProvider(LocalViewConfiguration provides rowViewConfiguration) {
         LazyRow(
@@ -273,7 +281,7 @@ fun MediaRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(
-                items = rowItems,
+                items = cappedRowItems,
                 key = { rowItem -> rowItem.item.contentId },
                 contentType = { rowItem -> rowItem.contentType },
             ) { rowItem ->
@@ -332,7 +340,13 @@ fun MediaRow(
             if (onExploreAllClick != null) {
                 item(key = EXPLORE_ALL_KEY, contentType = "explore-all:${cardStyle.name}") {
                     CompositionLocalProvider(LocalViewConfiguration provides baseViewConfiguration) {
-                        ExploreAllCard(cardStyle = cardStyle, onClick = onExploreAllClick, posterAspectRatio = posterAspectRatio)
+                        ExploreAllCard(
+                            cardStyle = cardStyle,
+                            onClick = onExploreAllClick,
+                            posterAspectRatio = posterAspectRatio,
+                            previewUrls = previewUrls,
+                            extraCount = extraCount,
+                        )
                     }
                 }
             }
@@ -426,45 +440,94 @@ internal fun ExploreAllCard(
     width: Dp? = null,
     /** The row's poster shape: square in an audiobook row. */
     posterAspectRatio: Float = PosterArtworkAspectRatio,
+    previewUrls: List<String> = emptyList(),
+    extraCount: Int = 0,
 ) {
     val scale = LocalCardPresentation.current.posterSize.posterScale
-    val (defaultWidth, aspectRatio, shape) = when (cardStyle) {
-        CardStyle.Poster -> Triple(120.dp * scale, posterAspectRatio, MaterialTheme.shapes.small)
-        CardStyle.Backdrop -> Triple(280.dp * scale, 16f / 9f, RoundedCornerShape(10.dp))
+    val (defaultWidth, aspectRatio) = when (cardStyle) {
+        CardStyle.Poster -> (120.dp * scale) to posterAspectRatio
+        CardStyle.Backdrop -> (280.dp * scale) to (16f / 9f)
     }
+    val shape = org.siloserver.silo.android.ui.theme.SiloOpsCardShape
+    val badgeShape = org.siloserver.silo.android.ui.theme.SiloOpsCompactShape
+    val accent = org.siloserver.silo.android.ui.theme.MobileThemeState.accent
+    val onAccent = org.siloserver.silo.android.ui.theme.MobileThemeState.onAccent
+    val tiles = remember(previewUrls) { previewUrls.take(4) }
+    val ctx = LocalContext.current
+
     Box(
         modifier = Modifier
             .width(width ?: defaultWidth)
             .aspectRatio(aspectRatio)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), shape)
+            .background(org.siloserver.silo.android.ui.theme.OpsSurface)
+            .border(1.dp, accent.copy(alpha = 0.42f), shape)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        if (tiles.isNotEmpty()) {
+            Column(modifier = Modifier.matchParentSize()) {
+                Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    for (i in 0..1) {
+                        val url = tiles.getOrNull(i) ?: tiles.first()
+                        coil3.compose.AsyncImage(
+                            model = ImageRequest.Builder(ctx).data(url).size(160).build(),
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true),
+                        )
+                    }
+                }
+                Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    for (i in 2..3) {
+                        val url = tiles.getOrNull(i) ?: tiles[i % tiles.size]
+                        coil3.compose.AsyncImage(
+                            model = ImageRequest.Builder(ctx).data(url).size(160).build(),
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true),
+                        )
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(org.siloserver.silo.android.ui.theme.OpsSurface.copy(alpha = 0.78f)),
+            )
+        }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
         ) {
+            Text(
+                text = "See All",
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    platformStyle = org.siloserver.silo.android.ui.theme.SiloOpsAlignedPlatformStyle,
+                ),
+                color = androidx.compose.ui.graphics.Color.White,
+                maxLines = 1,
+            )
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                    .clip(badgeShape)
+                    .background(accent, badgeShape)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(22.dp),
+                Text(
+                    text = if (extraCount > 0) "+$extraCount more →" else "Browse →",
+                    fontSize = 11.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    color = onAccent,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        platformStyle = org.siloserver.silo.android.ui.theme.SiloOpsAlignedPlatformStyle,
+                    ),
+                    maxLines = 1,
                 )
             }
-            Text(
-                text = stringResource(CommonR.string.rows_exploreAll),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
         }
     }
 }

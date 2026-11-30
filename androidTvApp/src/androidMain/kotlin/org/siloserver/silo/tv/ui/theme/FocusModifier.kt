@@ -37,65 +37,38 @@ import org.siloserver.silo.common.ui.marquee.rememberReduceMotion
  */
 fun Modifier.siloFocus(
     interactionSource: MutableInteractionSource,
-    shape: Shape = RoundedCornerShape(6.dp),
-    focusedScale: Float = 1.06f,
+    shape: Shape = SiloOpsButtonShape,
+    focusedScale: Float = 1f,
     borderColor: Color = AccentLavender,
     borderWidth: androidx.compose.ui.unit.Dp = 2.dp,
 ): Modifier = composed {
     val focused by interactionSource.collectIsFocusedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (focused) focusedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = 380f,
+    this.border(
+        border = BorderStroke(
+            width = if (focused) borderWidth else 0.dp,
+            color = if (focused) borderColor else Color.Transparent,
         ),
-        label = "siloFocusScale",
+        shape = shape,
     )
-    val shadowElevation by animateFloatAsState(
-        targetValue = if (focused) 14f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "siloFocusShadow",
-    )
-    this
-        .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-            this.shadowElevation = shadowElevation
-            this.shape = shape
-            clip = false
-            ambientShadowColor = CardShadowColor
-            spotShadowColor = CardShadowColor
-        }
-        .border(
-            border = BorderStroke(
-                width = if (focused) borderWidth else 0.dp,
-                color = if (focused) borderColor else Color.Transparent,
-            ),
-            shape = shape,
-        )
 }
 
 /**
- * The white outline that marks a focused card, and the Series row's current
- * episode. Mirrors tvOS `TVCardOutline` and `TVCardOutlineButtonStyle`.
+ * Crisp accent outline marking a focused media card. Zero shadow/glow elevation
+ * keeps tiled mobile TV GPUs (Fire TV Stick) smooth at 60 FPS.
  */
 object CardOutline {
-    val width = 2.5.dp
-    val color = SiloPeach
-    /** Subtle warm lift on focused cards. */
-    const val FocusedScale = 1.05f
-    /** Focused card ambient warm glow shadow. */
-    val shadowColor = SiloPeachGlow
-    val shadowElevation = 14.dp
+    val width = 2.dp
+    val color: androidx.compose.ui.graphics.Color get() = SiloPeach
+    /** Zero/minimal lift so cards snap cleanly without shadow-map re-tessellation. */
+    const val FocusedScale = 1.02f
+    val shadowColor: androidx.compose.ui.graphics.Color get() = Color.Transparent
+    val shadowElevation = 0.dp
 }
 
-/** The [CardOutline] lift, or none when the system asks for reduced motion. */
+/** The [CardOutline] lift, disabled under reduced motion or Fire TV low-power mode. */
 @Composable
 fun cardFocusedScale(focusedScale: Float = CardOutline.FocusedScale): Float =
-    if (rememberReduceMotion()) 1f else focusedScale
+    if (rememberReduceMotion() || TvPerformanceProfile.lowPowerMode) 1f else focusedScale
 
 /**
  * Signature Card focus behavior for TV Material3 [androidx.tv.material3.Card]s
@@ -144,11 +117,6 @@ fun siloCardDefaults(
         } else {
             CardDefaults.border(focusedBorder = outline)
         },
-        glow = CardDefaults.glow(
-            focusedGlow = Glow(
-                elevationColor = CardOutline.shadowColor,
-                elevation = CardOutline.shadowElevation,
-            ),
-        ),
+        glow = CardDefaults.glow(focusedGlow = Glow.None),
     )
 }

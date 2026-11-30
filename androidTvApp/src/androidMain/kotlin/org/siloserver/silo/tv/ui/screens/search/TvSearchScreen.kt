@@ -252,11 +252,15 @@ fun TvSearchScreen(
         }
     }
     val requestMediaType = state.mediaType.toRequestMediaType()
-    val matchingRequestResults = requestState.results
-        .filterTvRequestResults()
-        .filter { state.mediaType.allowsRequestResult(it) }
-        .filter { state.showAudiobooks || it.mediaType != RequestMediaType.Audiobook }
-    val visibleRequestResults = matchingRequestResults.withoutLibraryTitles()
+    val matchingRequestResults = remember(requestState.results, state.mediaType, state.showAudiobooks) {
+        requestState.results
+            .filterTvRequestResults()
+            .filter { state.mediaType.allowsRequestResult(it) }
+            .filter { state.showAudiobooks || it.mediaType != RequestMediaType.Audiobook }
+    }
+    val visibleRequestResults = remember(matchingRequestResults) {
+        matchingRequestResults.withoutLibraryTitles()
+    }
     // Every match is already in the library results, so there is nothing to say here.
     val onlyLibraryRequestMatches = matchingRequestResults.isNotEmpty() && visibleRequestResults.isEmpty()
     val canSearchRequests = requestsEnabled && state.query.trim().length >= 2
@@ -754,16 +758,18 @@ fun TvSearchScreen(
                     },
                     isKeyboardOpen = isKeyboardOpen,
                     onKeyboardOpenChanged = setKeyboardOpen,
-                    focusedItemReadout = state.items.firstOrNull {
-                        tvSearchCatalogItemId(it.contentId) == focusedReturnItemId
-                    }?.let { item ->
-                        buildList {
-                            add(item.title.uppercase())
-                            if (item.year > 0) add(item.year.toString())
-                            item.ratingImdb?.takeIf { it > 0.0 }?.let {
-                                add("IMDB ${String.format(java.util.Locale.US, "%.1f", it)}")
-                            }
-                        }.joinToString(" · ")
+                    focusedItemReadout = remember(state.items, focusedReturnItemId) {
+                        state.items.firstOrNull {
+                            tvSearchCatalogItemId(it.contentId) == focusedReturnItemId
+                        }?.let { item ->
+                            buildList {
+                                add(item.title.uppercase())
+                                if (item.year > 0) add(item.year.toString())
+                                item.ratingImdb?.takeIf { it > 0.0 }?.let {
+                                    add("IMDB ${String.format(java.util.Locale.US, "%.1f", it)}")
+                                }
+                            }.joinToString(" · ")
+                        }
                     },
                     peopleRow = {
                         TvSearchPeopleRow(
@@ -1068,7 +1074,7 @@ private fun SearchStage(
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val mediaTypes = availableMediaTypes
-    val fieldShape = RoundedCornerShape(999.dp)
+    val fieldShape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
     val clearButtonFocusRequester = remember { FocusRequester() }
     val voiceButtonFocusRequester = remember { FocusRequester() }
     val canClear = query.isNotEmpty()
@@ -1273,6 +1279,7 @@ private fun SearchStage(
         ) {
             itemsIndexed(
                 mediaTypes,
+                key = { _, type -> type.name },
                 contentType = { _, _ -> "media-type-chip" },
             ) { index, type ->
                 val chipModifier = Modifier

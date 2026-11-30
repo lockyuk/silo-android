@@ -108,7 +108,7 @@ import org.siloserver.silo.tv.ui.theme.cardFocusedScale
 import org.siloserver.silo.tv.ui.theme.tvRailPinOnFocus
 import java.util.Locale
 
-private val DockRulerShape = RoundedCornerShape(100.dp)
+private val DockRulerShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 private val DockRulerBg = Color(0xB80E141D)
 private val DockRulerBorder = Color.White.copy(alpha = 0.12f)
 private val DockDividerColor = Color.White.copy(alpha = 0.12f)
@@ -118,7 +118,7 @@ private val DockDotBorder = Color.White.copy(alpha = 0.24f)
 private val DockCardWidth = 144.dp
 private val DockCardHeight = 81.dp
 private val DockCardShape = RoundedCornerShape(10.dp)
-private val DockBadgeShape = RoundedCornerShape(6.dp)
+private val DockBadgeShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 private val DockBadgeBg = Color(0xC2080B10)
 
 private data class CinemaDockCardModel(
@@ -874,12 +874,6 @@ private fun CinemaStillsDockRow(
                         .scale(scale)
                         .tvRailPinOnFocus(listState, index, TvDetailHorizontalInset)
                         .onFocusChanged { if (it.isFocused) onCardFocused?.invoke(index) }
-                        .shadow(
-                            elevation = if (isFocused) CardOutline.shadowElevation else 8.dp,
-                            shape = DockCardShape,
-                            ambientColor = if (isFocused) SiloPeachGlow else Color.Black,
-                            spotColor = if (isFocused) SiloPeachGlow else Color.Black,
-                        )
                         .clip(DockCardShape)
                         .background(DarkSurfaceElevated)
                         .border(

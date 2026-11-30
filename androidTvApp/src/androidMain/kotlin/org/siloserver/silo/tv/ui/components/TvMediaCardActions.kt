@@ -145,8 +145,8 @@ fun TvMediaCardContextMenu(
             Column(
                 modifier = Modifier
                     .width(276.dp)
-                    .background(DarkSurfaceElevated, RoundedCornerShape(14.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
+                    .background(org.siloserver.silo.tv.ui.theme.OpsSurface, org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape)
+                    .border(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderIdle, org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape)
                     .padding(8.dp)
                     .onPreviewKeyEvent { event ->
                         if (!awaitingOpeningPressRelease || event.key !in MenuSelectKeys) {
@@ -304,7 +304,7 @@ private fun TvMenuRow(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 
     Surface(
         onClick = onClick,
@@ -321,13 +321,11 @@ private fun TvMenuRow(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(
-                border = BorderStroke(1.5.dp, Color.White),
+                border = BorderStroke(1.dp, FocusedContainer),
                 shape = shape,
             ),
         ),
-        glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(Color.White.copy(alpha = 0.14f), 10.dp),
-        ),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
         modifier = modifier
             .fillMaxWidth()
             .height(38.dp),

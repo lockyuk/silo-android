@@ -535,9 +535,9 @@ class TvFocusMarqueeState internal constructor() {
     }
 }
 
-/** Tuned Skyline timing: 0.5 s with the tvOS `.easeInOut` curve. */
-const val TvMarqueeCrossfadeMs = 500
-const val TvMarqueeFocusRestMillis = 150L
+/** Tuned Skyline timing: fast 180 ms easeInOut for crisp TV responsiveness. */
+const val TvMarqueeCrossfadeMs = 180
+const val TvMarqueeFocusRestMillis = 120L
 val TvMarqueeEasing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
 /**

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.runtime.Composable
@@ -98,6 +99,7 @@ import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
 import org.siloserver.silo.tv.ui.theme.GlassBorderTop
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.i18n.currentNumberLocale
@@ -136,6 +138,8 @@ fun TvBrowseControlRow(
     onShuffle: (() -> Unit)? = null,
     unwatchedOnly: Boolean = false,
     onToggleUnwatched: (() -> Unit)? = null,
+    displayActive: Boolean = false,
+    onDisplay: (() -> Unit)? = null,
 ) {
     // Clearing removes the Clear pill from composition; focus must hop to the
     // Filter pill first or it would snap away to the nearest surviving scope.
@@ -201,7 +205,7 @@ fun TvBrowseControlRow(
             if (filterCount > 0) {
                 Box(
                     modifier = Modifier
-                        .background(Color.Black.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
+                        .background(Color.Black.copy(alpha = 0.25f), SiloOpsCompactButtonShape)
                         .padding(horizontal = 6.dp, vertical = 1.dp),
                 ) {
                     Text(
@@ -260,6 +264,27 @@ fun TvBrowseControlRow(
             }
         }
 
+        if (onDisplay != null) {
+            BrowseControlPill(
+                onClick = onDisplay,
+                active = displayActive,
+            ) { foreground ->
+                Icon(
+                    imageVector = Icons.Filled.Tune,
+                    contentDescription = null,
+                    tint = foreground,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = "Display",
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, lineHeight = 18.sp),
+                    color = foreground,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+        }
+
         if (onShuffle != null) TvShufflePill(onClick = onShuffle)
     }
 }
@@ -295,13 +320,14 @@ internal fun BrowseControlPill(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
+    val chipShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
     val container = when {
-        isFocused -> FocusedContainer
+        isFocused -> SiloPeach
         active -> SiloPeach.copy(alpha = 0.20f)
-        else -> DarkSurfaceElevated.copy(alpha = 0.78f)
+        else -> org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
     }
     val foreground = when {
-        isFocused -> FocusedContent
+        isFocused -> org.siloserver.silo.tv.ui.theme.SiloOnPeach
         active -> SiloPeach
         else -> Color.White.copy(alpha = 0.92f)
     }
@@ -309,27 +335,27 @@ internal fun BrowseControlPill(
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+        shape = ClickableSurfaceDefaults.shape(chipShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
             contentColor = foreground,
-            focusedContainerColor = FocusedContainer,
-            focusedContentColor = FocusedContent,
-            pressedContainerColor = FocusedContainer,
-            pressedContentColor = FocusedContent,
+            focusedContainerColor = SiloPeach,
+            focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
                 border = BorderStroke(
                     width = 1.dp,
-                    color = if (active) SiloPeach.copy(alpha = 0.48f) else GlassBorderTop,
+                    color = if (active) SiloPeach.copy(alpha = 0.55f) else org.siloserver.silo.tv.ui.theme.OpsBorderIdle,
                 ),
-                shape = RoundedCornerShape(999.dp),
+                shape = chipShape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(0.dp, Color.Transparent),
-                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright),
+                shape = chipShape,
             ),
         ),
         modifier = modifier,
@@ -340,6 +366,138 @@ internal fun BrowseControlPill(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
         ) {
             content(foreground)
+        }
+    }
+}
+
+// ============================================================================
+// Display options panel (per-library)
+// ============================================================================
+
+@Composable
+fun TvBrowseDisplayPanel(
+    libraryTitle: String,
+    showPosterLabels: Boolean,
+    onShowPosterLabelsChanged: (Boolean) -> Unit,
+    preserveFilters: Boolean? = null,
+    onPreserveFiltersChanged: ((Boolean) -> Unit)? = null,
+    onClose: () -> Unit,
+) {
+    val firstFocusRequester = remember { FocusRequester() }
+    var panelHasFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(50)
+        requestFocusUntilObserved(
+            maxAttempts = TvContentInitialFocusMaxAttempts,
+            awaitAttempt = { withFrameNanos { } },
+            requestFocus = firstFocusRequester::requestFocus,
+            isFocused = { panelHasFocus },
+        )
+    }
+
+    BrowsePanelScrim(onClose = onClose) {
+        Column(
+            modifier = Modifier
+                .padding(vertical = 48.dp)
+                .onFocusChanged { panelHasFocus = it.hasFocus }
+                .width(340.dp)
+                .tvSkylinePanelChrome()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            BrowsePanelMonoHeader(
+                text = "DISPLAY OPTIONS  ·  THIS LIBRARY",
+                modifier = Modifier.padding(start = 6.dp, top = 2.dp),
+            )
+            Text(
+                text = libraryTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
+            )
+
+            BrowsePanelRow(
+                onClick = { onShowPosterLabelsChanged(!showPosterLabels) },
+                focusRequester = firstFocusRequester,
+            ) { foreground ->
+                Text(
+                    text = "Show text below posters",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                    color = foreground,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .background(
+                            if (showPosterLabels) {
+                                if (foreground == FocusedContent) Color.Black.copy(alpha = 0.20f) else SiloPeach.copy(alpha = 0.22f)
+                            } else {
+                                Color.White.copy(alpha = 0.08f)
+                            },
+                            SiloOpsCompactButtonShape,
+                        )
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = if (showPosterLabels) "ON" else "OFF",
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = when {
+                            foreground == FocusedContent -> FocusedContent
+                            showPosterLabels -> SiloPeach
+                            else -> BrowseSecondaryText
+                        },
+                    )
+                }
+            }
+
+            if (preserveFilters != null && onPreserveFiltersChanged != null) {
+                BrowsePanelRow(
+                    onClick = { onPreserveFiltersChanged(!preserveFilters) },
+                ) { foreground ->
+                    Text(
+                        text = "Remember sort & filters",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                        color = foreground,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                if (preserveFilters) {
+                                    if (foreground == FocusedContent) Color.Black.copy(alpha = 0.20f) else SiloPeach.copy(alpha = 0.22f)
+                                } else {
+                                    Color.White.copy(alpha = 0.08f)
+                                },
+                                SiloOpsCompactButtonShape,
+                            )
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = if (preserveFilters) "ON" else "OFF",
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = when {
+                                foreground == FocusedContent -> FocusedContent
+                                preserveFilters -> SiloPeach
+                                else -> BrowseSecondaryText
+                            },
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "Saved for $libraryTitle on this profile",
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                color = BrowseSecondaryText,
+                modifier = Modifier.padding(start = 6.dp, top = 4.dp),
+            )
         }
     }
 }
@@ -930,7 +1088,7 @@ private fun BrowsePanelRow(
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+        shape = ClickableSurfaceDefaults.shape(SiloOpsCompactButtonShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
             contentColor = foreground,
@@ -961,7 +1119,7 @@ internal fun TvBrowseTelemetryStrip(
     item: org.siloserver.silo.model.catalog.BrowseItem,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(999.dp)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
     val meta = buildList {
         if (item.year > 0) add(item.year.toString())
         item.runtime?.takeIf { it > 0 }?.let { mins ->

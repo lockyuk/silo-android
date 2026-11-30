@@ -40,7 +40,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -60,6 +62,7 @@ import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.SiloPeachBright
 import org.siloserver.silo.tv.ui.theme.SiloPeachGlow
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -796,7 +799,10 @@ fun TvSkylineSectionFeed(
         val bandTopRow = rowBandState.firstVisibleItemIndex
         val currentRow = tvSkylineEffectiveRow(focusedRowIndex, bandTopRow, rows.size)
         if (inShowcaseFold && currentRow <= 0) {
-            if (!jumpInHasFocus && !isRepeat) {
+            if (jumpInHasFocus) {
+                return@rememberUpdatedState false
+            }
+            if (!isRepeat) {
                 runCatching { jumpInFocusRequester.requestFocus() }
             }
             return@rememberUpdatedState true
@@ -896,13 +902,17 @@ fun TvSkylineSectionFeed(
     var showcaseWrapTargetRowId by remember { mutableStateOf<String?>(null) }
     val showcaseTimerProgress = remember { Animatable(0f) }
     val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
-    val activeShowcaseItems = activeRow?.items.orEmpty()
+    val activeShowcaseItems = activeRow?.items?.take(TV_SECTION_ROW_DISPLAY_CAP).orEmpty()
     val activeShowcaseIndex = when {
         focusedItemIndex in activeShowcaseItems.indices -> focusedItemIndex
         marquee.content != null -> activeShowcaseItems.indexOfFirst { it.contentId == marquee.content?.contentId }.coerceAtLeast(0)
         else -> 0
     }
-    val showcaseAutoAdvanceArmed = inShowcaseFold &&
+    // Disable the 60Hz continuous carousel progress timer in low-power Fire TV
+    // mode so idle Home/Library screens draw 0 frames/sec instead of saturating
+    // the 4K GPU pipeline.
+    val showcaseAutoAdvanceArmed = !org.siloserver.silo.tv.ui.theme.TvPerformanceProfile.lowPowerMode &&
+        inShowcaseFold &&
         activeShowcaseItems.size > 1 &&
         !jumpInHasFocus &&
         !rowRelocationInFlight &&
@@ -1176,7 +1186,7 @@ fun TvSkylineSectionFeed(
                 ),
                 editorialShowcase = inShowcaseFold,
                 startPadding = TvSkyline.safeAreaX,
-                topPadding = TvPageBreadcrumbTopInset,
+                topPadding = org.siloserver.silo.tv.ui.shell.TvTopMenuLayout.contentTopInset,
                 bottomPadding = if (inShowcaseFold) {
                     bandHeight + TvShowcaseActionBarClearance
                 } else {
@@ -1208,7 +1218,7 @@ fun TvSkylineSectionFeed(
                         content = activeContent,
                         activeIndex = activeShowcaseIndex,
                         totalCount = activeShowcaseItems.size,
-                        timerProgress = showcaseTimerProgress.value,
+                        timerProgressProvider = { showcaseTimerProgress.value },
                         timerRunning = showcaseAutoAdvanceArmed,
                         focusRequester = jumpInFocusRequester,
                         downFocusRequester = rowContainerRequesterFor(activeRowIndex) ?: firstRowContainerFocusRequester,
@@ -1340,17 +1350,24 @@ fun TvSkylineSectionFeed(
                             return@itemsIndexed
                         }
                         val showProgress = showProgressForSection(section)
-                        val isShowcaseRow = showcaseFirstRow && rowIndex == 0 && !section.isCollectionRow
+                        val isShowcaseRow = showcaseFirstRow && !section.isCollectionRow
+                        val cappedItems = remember(section.items) { section.items.take(TV_SECTION_ROW_DISPLAY_CAP) }
+                        val overflowCount = (section.items.size - cappedItems.size).coerceAtLeast(0)
+                        val previewMosaicUrls = remember(section.items, cappedItems) {
+                            val overflow = section.items.drop(TV_SECTION_ROW_DISPLAY_CAP).take(4)
+                            val source = if (overflow.isNotEmpty()) overflow else cappedItems.takeLast(4)
+                            source.mapNotNull { it.backdropUrl ?: it.posterUrl }
+                        }
                         TvMediaRow(
                             title = sectionTitle(section),
-                            items = section.items,
+                            items = cappedItems,
                             onItemClick = { contentId ->
-                                val item = section.items.firstOrNull { it.contentId == contentId }
+                                val item = cappedItems.firstOrNull { it.contentId == contentId }
                                 returnTarget = TvReturnTarget(
                                     sectionId = section.id,
                                     itemId = item?.let { section.tvReturnItemId(it) } ?: contentId,
                                     sectionIndex = rowIndex,
-                                    itemIndex = section.items
+                                    itemIndex = cappedItems
                                         .indexOfFirst { it.contentId == contentId },
                                 )
                                 returnGeneration++
@@ -1411,7 +1428,7 @@ fun TvSkylineSectionFeed(
                                 longClickActionForSection(section, item)
                             },
                             onExploreAllClick = onExploreAllForSection
-                                ?.takeIf { !isShowcaseRow && section.showsExploreAll() }
+                                ?.takeIf { section.showsExploreAll() || overflowCount > 0 }
                                 ?.let { open ->
                                     {
                                         armExploreAllReturn(section, rowIndex)
@@ -1419,6 +1436,8 @@ fun TvSkylineSectionFeed(
                                     }
                                 },
                             onExploreAllFocused = { onExploreAllFocused(section, rowIndex) },
+                            exploreAllPreviewUrls = previewMosaicUrls,
+                            exploreAllExtraCount = overflowCount,
                             keyEpisodesBySeries = section.isTvProgressRow(),
                         )
                     }
@@ -1545,7 +1564,7 @@ private fun TvShowcaseActionDock(
     content: TvMarqueeContent,
     activeIndex: Int,
     totalCount: Int,
-    timerProgress: Float,
+    timerProgressProvider: () -> Float,
     timerRunning: Boolean,
     focusRequester: FocusRequester,
     downFocusRequester: FocusRequester,
@@ -1557,17 +1576,9 @@ private fun TvShowcaseActionDock(
     val isFocused by interactionSource.collectIsFocusedAsState()
     val detailsInteraction = remember { MutableInteractionSource() }
     val isDetailsFocused by detailsInteraction.collectIsFocusedAsState()
-    val pillShape = RoundedCornerShape(100.dp)
-    val pillBg by animateColorAsState(
-        targetValue = if (isFocused) SiloPeachBright else SiloPeach,
-        animationSpec = tween(160),
-        label = "showcaseJumpInBg",
-    )
-    val detailsBg by animateColorAsState(
-        targetValue = if (isDetailsFocused) Color.White else Color(0xCC0E141D),
-        animationSpec = tween(160),
-        label = "showcaseDetailsBg",
-    )
+    val btnShape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+    val pillBg = if (isFocused) SiloPeachBright else SiloPeach
+    val detailsBg = if (isDetailsFocused) SiloPeach else org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
 
     Row(
         modifier = Modifier
@@ -1576,27 +1587,20 @@ private fun TvShowcaseActionDock(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        // Left: warm peach "Jump In" / "Play" CTA + glass "Details" pill + remaining time readout
+        // Left: warm peach "Jump In" / "Play Now" CTA + obsidian "Details" button (zero shadows)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 modifier = Modifier
-                    .height(34.dp)
-                    .shadow(
-                        elevation = if (isFocused) 16.dp else 8.dp,
-                        shape = pillShape,
-                        clip = false,
-                        ambientColor = SiloPeachGlow,
-                        spotColor = SiloPeachGlow,
-                    )
-                    .clip(pillShape)
-                    .background(pillBg)
+                    .height(36.dp)
+                    .clip(btnShape)
+                    .background(pillBg, btnShape)
                     .border(
-                        width = if (isFocused) 2.dp else 1.dp,
-                        color = if (isFocused) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.22f),
-                        shape = pillShape,
+                        width = 1.dp,
+                        color = if (isFocused) Color.White.copy(alpha = 0.85f) else SiloPeachBright.copy(alpha = 0.65f),
+                        shape = btnShape,
                     )
                     .focusRequester(focusRequester)
                     .focusProperties { down = downFocusRequester }
@@ -1620,27 +1624,31 @@ private fun TvShowcaseActionDock(
                     color = SiloOnPeach,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle,
+                    ),
                     maxLines = 1,
                 )
             }
 
             Row(
                 modifier = Modifier
-                    .height(34.dp)
-                    .clip(pillShape)
-                    .background(detailsBg)
+                    .height(36.dp)
+                    .clip(btnShape)
+                    .background(detailsBg, btnShape)
                     .border(
-                        width = if (isDetailsFocused) 2.dp else 1.dp,
-                        color = if (isDetailsFocused) Color.White else Color.White.copy(alpha = 0.18f),
-                        shape = pillShape,
+                        width = 1.dp,
+                        color = if (isDetailsFocused) SiloPeachBright else org.siloserver.silo.tv.ui.theme.OpsBorderIdle,
+                        shape = btnShape,
                     )
+                    .siloOpsCornerNotch(visible = !isDetailsFocused, color = SiloPeach, notchSize = 7.dp)
                     .focusProperties { down = downFocusRequester }
                     .clickable(
                         interactionSource = detailsInteraction,
                         indication = null,
                         onClick = onDetails,
                     )
-                    .padding(horizontal = 15.dp),
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -1648,6 +1656,9 @@ private fun TvShowcaseActionDock(
                     color = if (isDetailsFocused) SiloOnPeach else Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle,
+                    ),
                     maxLines = 1,
                 )
             }
@@ -1707,6 +1718,7 @@ private fun TvShowcaseActionDock(
                             animationSpec = tween(220),
                             label = "showcaseSegColor",
                         )
+                        val activeAccentColor = SiloPeach
                         Box(
                             modifier = Modifier
                                 .width(segWidth)
@@ -1717,9 +1729,16 @@ private fun TvShowcaseActionDock(
                             if (active && timerRunning) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(timerProgress.coerceIn(0f, 1f))
-                                        .background(SiloPeach),
+                                        .fillMaxSize()
+                                        .drawBehind {
+                                            val p = timerProgressProvider().coerceIn(0f, 1f)
+                                            if (p > 0f) {
+                                                drawRect(
+                                                    color = activeAccentColor,
+                                                    size = Size(size.width * p, size.height),
+                                                )
+                                            }
+                                        },
                                 )
                             }
                         }
@@ -1729,3 +1748,5 @@ private fun TvShowcaseActionDock(
         }
     }
 }
+
+private const val TV_SECTION_ROW_DISPLAY_CAP = 10

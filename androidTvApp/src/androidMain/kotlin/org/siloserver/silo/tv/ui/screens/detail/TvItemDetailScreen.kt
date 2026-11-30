@@ -75,6 +75,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -168,8 +169,15 @@ import org.siloserver.silo.tv.ui.screens.watchparty.rememberTvWatchPartyDetailOp
 import org.siloserver.silo.tv.ui.screens.watchparty.rememberTvWatchPartyPlayGuard
 import org.siloserver.silo.tv.ui.screens.watchparty.tvWatchPartyItem
 import org.siloserver.silo.watchtogether.WatchPartyDestination
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.Spacing
 import org.siloserver.silo.tv.ui.theme.TvSmoothBringIntoViewSpec
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import org.siloserver.silo.viewmodel.WatchPartySpoilers
 import org.siloserver.silo.playback.detailPlaybackFileId
 import android.content.res.Resources
@@ -1120,7 +1128,7 @@ private fun TvDetailContent(
                 title = heroTitle,
                 backdropUrl = heroArtwork.url,
                 backdropThumbhash = heroArtwork.thumbhash,
-                scrimAlpha = backdropScrollScrim,
+                scrimAlphaProvider = { backdropScrollScrim },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -1267,7 +1275,7 @@ private fun TvDetailContent(
                             availabilityBadge = if (isDetailNotInLibrary) "Not in library" else null,
                             trailingEyebrowBadge = if (movieBoxSet != null && movieCollectionsBadge != null) {
                                 {
-                                    val pillShape = RoundedCornerShape(100.dp)
+                                    val pillShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
                                     Surface(
                                         onClick = { onOpenBoxSet(movieBoxSet.id, movieBoxSet.libraryId) },
                                         shape = ClickableSurfaceDefaults.shape(shape = pillShape),
@@ -1277,14 +1285,14 @@ private fun TvDetailContent(
                                             focusedContainerColor = SiloPeach,
                                             focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
                                         ),
-                                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+                                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                                         border = ClickableSurfaceDefaults.border(
                                             border = Border(
                                                 border = BorderStroke(1.dp, SiloPeach.copy(alpha = 0.65f)),
                                                 shape = pillShape,
                                             ),
                                             focusedBorder = Border(
-                                                border = BorderStroke(2.dp, Color.White),
+                                                border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright),
                                                 shape = pillShape,
                                             ),
                                         ),
@@ -2989,14 +2997,22 @@ private fun DetailsSection(
     // can never be brought into view deliberately. The section is a passive
     // stop — focusing it just scroll-anchors and highlights subtly.
     var factsFocused by remember { mutableStateOf(false) }
+    val factsShape = SiloOpsPanelShape
     Column(
         modifier = modifier
             .onFocusChanged { factsFocused = it.isFocused }
             .focusable()
+            .clip(factsShape)
             .background(
-                color = if (factsFocused) Color.White.copy(alpha = 0.06f) else Color.Transparent,
-                shape = RoundedCornerShape(18.dp),
+                color = if (factsFocused) OpsSurfaceTranslucent else Color.Transparent,
+                shape = factsShape,
             )
+            .border(
+                width = if (factsFocused) 1.dp else 0.dp,
+                color = if (factsFocused) SiloPeach else Color.Transparent,
+                shape = factsShape,
+            )
+            .siloOpsCornerNotch(visible = factsFocused, color = SiloPeach, notchSize = 7.dp)
             .padding(horizontal = TvDetailsFocusInset, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
@@ -3077,16 +3093,20 @@ private fun TvAudiobookAboutSection(
         Surface(
             onClick = { expanded = !expanded },
             interactionSource = interactionSource,
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+            shape = ClickableSurfaceDefaults.shape(SiloOpsPanelShape),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
                 contentColor = Color.White,
-                focusedContainerColor = Color.White.copy(alpha = 0.08f),
+                focusedContainerColor = OpsSurfaceTranslucent,
                 focusedContentColor = Color.White,
-                pressedContainerColor = Color.White.copy(alpha = 0.12f),
+                pressedContainerColor = OpsSurfaceTranslucent,
                 pressedContentColor = Color.White,
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            border = ClickableSurfaceDefaults.border(
+                border = Border.None,
+                focusedBorder = Border(BorderStroke(1.dp, SiloPeach), shape = SiloOpsPanelShape),
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .onPreviewKeyEvent { event ->
@@ -3241,32 +3261,34 @@ private fun TvAudiobookDetailActionRow(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val secondaryColor = if (isFocused) Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.58f)
+    val secondaryColor = if (isFocused) SiloOnPeach.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.58f)
+    val rowShape = SiloOpsButtonShape
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+        shape = ClickableSurfaceDefaults.shape(rowShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.06f),
+            containerColor = OpsSurfaceTranslucent,
             contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
-            pressedContainerColor = Color.White,
-            pressedContentColor = Color.Black,
+            focusedContainerColor = SiloPeach,
+            focusedContentColor = SiloOnPeach,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = SiloOnPeach,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.015f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, OpsBorderIdle),
+                shape = rowShape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(1.5.dp, Color.Black.copy(alpha = 0.18f)),
-                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, SiloPeach),
+                shape = rowShape,
             ),
         ),
         modifier = modifier
             .fillMaxWidth()
+            .siloOpsCornerNotch(visible = !isFocused, color = SiloPeach.copy(alpha = 0.35f), notchSize = 7.dp)
             .then(
                 if (onDirectionUp != null) {
                     Modifier.onPreviewKeyEvent { event ->

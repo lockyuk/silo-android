@@ -15,8 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurface
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -120,9 +124,9 @@ fun TvMediaInfoDialog(
         modifier = modifier
             .fillMaxWidth(0.36f)
             .fillMaxHeight(0.88f)
-            .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
-            .background(TvPlayerChrome.Card)
-            .border(1.dp, TvPlayerChrome.PanelStroke, RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
+            .clip(CutCornerShape(topStart = 12.dp, bottomStart = 2.dp))
+            .background(OpsSurface)
+            .border(1.dp, OpsBorderIdle, CutCornerShape(topStart = 12.dp, bottomStart = 2.dp))
             .onPreviewKeyEvent { ev ->
                 when {
                     ev.type == KeyEventType.KeyUp && (ev.key == Key.Back || ev.key == Key.Escape) -> {
@@ -302,16 +306,16 @@ private fun MediaInfoScrollAffordance(
             modifier = Modifier
                 .width(3.dp)
                 .height(28.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color.White.copy(alpha = 0.52f))
+                .clip(SiloOpsCompactButtonShape)
+                .background(SiloPeach.copy(alpha = 0.72f))
                 .alpha(if (canScrollBackward) 1f else 0.20f),
         )
         Box(
             modifier = Modifier
                 .width(3.dp)
                 .height(28.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color.White.copy(alpha = 0.52f))
+                .clip(SiloOpsCompactButtonShape)
+                .background(SiloPeach.copy(alpha = 0.72f))
                 .alpha(if (canScrollForward) 1f else 0.20f),
         )
     }

@@ -75,10 +75,14 @@ import org.siloserver.silo.model.settings.SeekDirection
 import org.siloserver.silo.model.settings.SeekIntervalSupport
 import org.siloserver.silo.model.settings.SeekIntervals
 import org.siloserver.silo.model.settings.SeekMedia
+import org.siloserver.silo.tv.data.preferences.TvAccentTheme
+import org.siloserver.silo.tv.data.preferences.TvThemePreferences
+import org.siloserver.silo.tv.data.preferences.TvThemeState
 import org.siloserver.silo.tv.ui.components.TvDialog
 import org.siloserver.silo.tv.ui.components.TvDialogAction
 import org.siloserver.silo.tv.ui.components.TvDialogActionStyle
 import org.siloserver.silo.tv.ui.components.TvSignOutDialog
+import org.siloserver.silo.tv.ui.components.TvTextInputDialog
 import org.siloserver.silo.tv.ui.components.tvDialogSurface
 import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
 import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
@@ -100,6 +104,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -157,10 +162,20 @@ import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
 import org.siloserver.silo.tv.ui.theme.GlassBorderTop
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.Spacing
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import org.siloserver.silo.network.ServerRegistry
+import org.siloserver.silo.network.localroute.LocalRoutes
+import org.siloserver.silo.tv.data.preferences.TvOpsLocalHostResolver
+import org.siloserver.silo.tv.data.preferences.TvOpsPortalPreferences
+import org.siloserver.silo.tv.data.preferences.maskOpsApiKey
+import org.siloserver.silo.tv.data.preferences.resolveActiveOpsHost
 import org.siloserver.silo.common.watchparty.WatchPartyExperiment
 import org.siloserver.silo.viewmodel.HomeViewModel
 import kotlinx.coroutines.delay
@@ -213,6 +228,12 @@ fun TvSettingsScreen(
     var detailFocusRequest by remember { mutableStateOf(0) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
 
+    LaunchedEffect(initialManageServersFocus) {
+        if (initialManageServersFocus) {
+            selectedCategory = TvSettingsCategory.Server
+        }
+    }
+
     // This ViewModel outlives a visit to Settings, so each visit re-reads the
     // learned limit and connection speed a playback may have changed, and
     // reads them again after a network change while it is open.
@@ -243,7 +264,7 @@ fun TvSettingsScreen(
                     categoryFocusRequesters.getValue(selectedCategory).requestFocus()
                 }
             },
-            isFocused = { categoryColumnHasFocus },
+            isFocused = { if (initialManageServersFocus) detailHasFocus else categoryColumnHasFocus },
         ) == TvObservedFocusResult.Focused
         if (initialManageServersFocus && focusRestored) onManageServersReturnFocusConsumed()
         if (focusRestored) onInitialContentFocus()
@@ -541,7 +562,7 @@ private fun SettingsSplitLayout(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalAlignment = Alignment.Top,
         ) {
-        val smokedGlassShape = RoundedCornerShape(20.dp)
+        val smokedGlassShape = SiloOpsPanelShape
         SettingsRail(
             state = state,
             visibleCategories = tvSettingsVisibleCategories(diagnosticsState.profileEligible),
@@ -560,8 +581,8 @@ private fun SettingsSplitLayout(
                 .width(265.dp)
                 .fillMaxHeight()
                 .clip(smokedGlassShape)
-                .background(Color(0xE60E141D))
-                .border(1.dp, Color.White.copy(alpha = 0.11f), smokedGlassShape)
+                .background(OpsSurfaceTranslucent)
+                .border(1.dp, OpsBorderIdle, smokedGlassShape)
                 .padding(16.dp),
         )
         SettingsDetailPane(
@@ -625,9 +646,9 @@ private fun SettingsSplitLayout(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xE60E141D))
-                .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(20.dp))
+                .clip(smokedGlassShape)
+                .background(OpsSurfaceTranslucent)
+                .border(1.dp, OpsBorderIdle, smokedGlassShape)
                 .padding(16.dp)
                 .onFocusChanged { onDetailFocusChanged(it.hasFocus) }
                 .focusGroup()
@@ -817,9 +838,9 @@ private fun SettingsRailCategoryRow(
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
+                        .clip(SiloOpsCompactButtonShape)
                         .background(badgeBg)
-                        .border(1.dp, badgeFg.copy(alpha = 0.40f), RoundedCornerShape(99.dp))
+                        .border(1.dp, badgeFg.copy(alpha = 0.40f), SiloOpsCompactButtonShape)
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 ) {
                     Text(
@@ -1115,6 +1136,9 @@ private fun TvGeneralSettingsPane(
     var showPosterSizePicker by remember { mutableStateOf(false) }
     var showProfileLaunchPicker by remember { mutableStateOf(false) }
     var showHomeSectionsEditor by remember { mutableStateOf(false) }
+    var showAccentThemePicker by remember { mutableStateOf(false) }
+    val themePreferences: TvThemePreferences = koinInject()
+    val activeAccentTheme = TvThemeState.selectedTheme
     val titleArtStore: TitleArtStore = koinInject()
     // Opening General is a refresh edge for a title art choice made on another
     // device. Kept out of the LazyColumn item, which re-enters composition on
@@ -1143,6 +1167,26 @@ private fun TvGeneralSettingsPane(
         }
         item {
             TvAppLanguageSettingsGroup(store = appLanguageStore)
+        }
+        item {
+            val perfContext = LocalContext.current
+            SettingsGroup(title = "APPEARANCE & PERFORMANCE") {
+                SettingsValueRow(
+                    label = "Accent colour",
+                    value = activeAccentTheme.label,
+                    onClick = { showAccentThemePicker = true },
+                )
+                SettingsToggleRow(
+                    label = "Low-Power Performance Mode (Fire TV)",
+                    checked = org.siloserver.silo.tv.ui.theme.TvPerformanceProfile.lowPowerMode,
+                    onCheckedChange = { enabled ->
+                        org.siloserver.silo.tv.ui.theme.TvPerformanceProfile.setLowPowerMode(perfContext, enabled)
+                    },
+                )
+                SettingsFooterText(
+                    text = "Choose the Silo Ops accent colour and toggle Fire TV low-power GPU/RAM optimisations (RGB_565 art, zero crossfade/shadows, capped hero decode).",
+                )
+            }
         }
         item {
             // Device-local, server/profile-specific visibility and order for
@@ -1263,6 +1307,31 @@ private fun TvGeneralSettingsPane(
         TvHomeSectionsEditor(
             onDismiss = { showHomeSectionsEditor = false },
             viewModel = homeSectionsViewModel,
+        )
+    }
+
+    if (showAccentThemePicker) {
+        TvSettingsPickerSheet(
+            title = "Accent colour",
+            options = TvAccentTheme.entries.map { theme ->
+                val swatch = if (theme == TvAccentTheme.DynamicArtwork) {
+                    TvThemeState.accent
+                } else {
+                    theme.baseAccent
+                }
+                PickerOption(
+                    id = theme.id,
+                    label = theme.label,
+                    detail = theme.description,
+                    swatch = swatch,
+                )
+            },
+            selectedId = activeAccentTheme.id,
+            onSelect = { id ->
+                themePreferences.setTheme(TvAccentTheme.fromId(id))
+                showAccentThemePicker = false
+            },
+            onDismiss = { showAccentThemePicker = false },
         )
     }
 }
@@ -2339,13 +2408,60 @@ private fun TvSettingsSubtitlePreview(appearance: SubtitleAppearance) {
     }
 }
 
+private enum class OpsSettingField {
+    SabPort,
+    SabKey,
+    SonarrPort,
+    SonarrKey,
+    RadarrPort,
+    RadarrKey,
+    UpsPort,
+}
+
+private fun opsPortLabel(port: Int): String = if (port <= 0) "Disabled (0)" else port.toString()
+
 @Composable
 private fun TvServerSettingsPane(
     state: TvSettingsViewModel.UiState,
     firstFocusRequester: FocusRequester,
     onManageServers: () -> Unit,
 ) {
+    val opsPrefs: TvOpsPortalPreferences = koinInject()
+    val opsPluginClient: org.siloserver.silo.tv.ui.screens.ops.TvOpsPortalPluginClient = koinInject()
+    val serverRegistry: ServerRegistry = koinInject()
+    val opsConfig by opsPrefs.config.collectAsState()
+    val activeLocalRoute by LocalRoutes.state.active.collectAsState()
+    val activeServerEntry by serverRegistry.activeEntry.collectAsState()
+    val context = LocalContext.current
+    var pluginState by remember {
+        mutableStateOf(org.siloserver.silo.tv.ui.screens.ops.TvOpsPortalPluginClient.PluginState(installed = false))
+    }
+    LaunchedEffect(activeServerEntry?.id, state.user?.role) {
+        if (state.user?.role?.equals("admin", ignoreCase = true) == true) {
+            pluginState = opsPluginClient.checkInstalled(forceRefresh = true)
+        }
+    }
+    val resolvedHost = remember(activeLocalRoute, activeServerEntry) {
+        resolveActiveOpsHost(context, serverRegistry)
+    }
+    val resolvedHostDisplay = remember(resolvedHost) {
+        val h = resolvedHost.host
+        if (h.isNullOrBlank()) {
+            "Not connected"
+        } else {
+            when (resolvedHost.source) {
+                TvOpsLocalHostResolver.HostSource.ACTIVE_LOCAL_ROUTE -> "$h (Local route)"
+                TvOpsLocalHostResolver.HostSource.SAVED_LOCAL_ROUTE -> "$h (Saved LAN)"
+                TvOpsLocalHostResolver.HostSource.ACTIVE_SERVER_URL -> "$h (Server host)"
+                TvOpsLocalHostResolver.HostSource.NONE -> "Not connected"
+            }
+        }
+    }
+    val isAdmin = state.user?.role?.equals("admin", ignoreCase = true) == true
+    var editingField by remember { mutableStateOf<OpsSettingField?>(null) }
+    var editError by remember { mutableStateOf<String?>(null) }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -2369,6 +2485,85 @@ private fun TvServerSettingsPane(
                 )
             }
         }
+        if (isAdmin) {
+            item {
+                SettingsGroup(title = "Ops Portal") {
+                    SettingsInfoRow(
+                        label = "Connection mode",
+                        value = if (pluginState.installed) {
+                            "Silo plugin (community.automation)"
+                        } else {
+                            "Direct local IP fallback"
+                        },
+                        singleLine = false,
+                    )
+                    SettingsInfoRow(
+                        label = "Local server IP",
+                        value = resolvedHostDisplay,
+                        singleLine = false,
+                    )
+                    SettingsValueRow(
+                        label = "SABnzbd port",
+                        value = opsPortLabel(opsConfig.sabnzbdPort),
+                        onClick = {
+                            editError = null
+                            editingField = OpsSettingField.SabPort
+                        },
+                    )
+                    SettingsValueRow(
+                        label = "SABnzbd API key",
+                        value = maskOpsApiKey(opsConfig.sabnzbdApiKey),
+                        onClick = {
+                            editError = null
+                            editingField = OpsSettingField.SabKey
+                        },
+                    )
+                    SettingsValueRow(
+                        label = "Sonarr port",
+                        value = opsPortLabel(opsConfig.sonarrPort),
+                        onClick = {
+                            editError = null
+                            editingField = OpsSettingField.SonarrPort
+                        },
+                    )
+                    SettingsValueRow(
+                        label = "Sonarr API key",
+                        value = maskOpsApiKey(opsConfig.sonarrApiKey),
+                        onClick = {
+                            editError = null
+                            editingField = OpsSettingField.SonarrKey
+                        },
+                    )
+                    SettingsValueRow(
+                        label = "Radarr port",
+                        value = opsPortLabel(opsConfig.radarrPort),
+                        onClick = {
+                            editError = null
+                            editingField = OpsSettingField.RadarrPort
+                        },
+                    )
+                    SettingsValueRow(
+                        label = "Radarr API key",
+                        value = maskOpsApiKey(opsConfig.radarrApiKey),
+                        onClick = {
+                            editError = null
+                            editingField = OpsSettingField.RadarrKey
+                        },
+                    )
+                    SettingsValueRow(
+                        label = "UPS (NUT) port",
+                        value = opsPortLabel(opsConfig.upsPort),
+                        onClick = {
+                            editError = null
+                            editingField = OpsSettingField.UpsPort
+                        },
+                    )
+                    SettingsFooterText(
+                        text = "Uses Silo's Automation dashboards plugin automatically when installed (no API keys needed on TV). Local IP & ports below are used only as a fallback.",
+                    )
+                }
+            }
+        }
         // Diagnostics used to hang off this pane as a "Diagnostics & Crash
         // Reports" drill-in to a route outside the shell. It is its own
         // category now (tvOS parity), so nothing here points at it.
@@ -2387,6 +2582,65 @@ private fun TvServerSettingsPane(
                 )
             }
         }
+    }
+
+    editingField?.let { field ->
+        val isPort = field == OpsSettingField.SabPort ||
+            field == OpsSettingField.SonarrPort ||
+            field == OpsSettingField.RadarrPort ||
+            field == OpsSettingField.UpsPort
+        val (title, label, initial) = when (field) {
+            OpsSettingField.SabPort -> Triple("SABnzbd port", "Port (0 to disable)", opsConfig.sabnzbdPort.toString())
+            OpsSettingField.SabKey -> Triple("SABnzbd API key", "API key", opsConfig.sabnzbdApiKey)
+            OpsSettingField.SonarrPort -> Triple("Sonarr port", "Port (0 to disable)", opsConfig.sonarrPort.toString())
+            OpsSettingField.SonarrKey -> Triple("Sonarr API key", "API key", opsConfig.sonarrApiKey)
+            OpsSettingField.RadarrPort -> Triple("Radarr port", "Port (0 to disable)", opsConfig.radarrPort.toString())
+            OpsSettingField.RadarrKey -> Triple("Radarr API key", "API key", opsConfig.radarrApiKey)
+            OpsSettingField.UpsPort -> Triple("UPS (NUT) port", "Port (0 to disable)", opsConfig.upsPort.toString())
+        }
+        TvTextInputDialog(
+            title = title,
+            label = label,
+            confirmLabel = stringResource(CommonR.string.common_save),
+            initialValue = initial,
+            allowBlank = !isPort,
+            keyboardType = if (isPort) KeyboardType.Number else KeyboardType.Text,
+            errorMessage = editError,
+            onConfirm = { raw ->
+                if (isPort) {
+                    val parsed = raw.trim().toIntOrNull()
+                    if (parsed == null || parsed !in 0..65535) {
+                        editError = "Enter a valid port between 0 and 65535."
+                        return@TvTextInputDialog
+                    }
+                    opsPrefs.update { cur ->
+                        when (field) {
+                            OpsSettingField.SabPort -> cur.copy(sabnzbdPort = parsed)
+                            OpsSettingField.SonarrPort -> cur.copy(sonarrPort = parsed)
+                            OpsSettingField.RadarrPort -> cur.copy(radarrPort = parsed)
+                            OpsSettingField.UpsPort -> cur.copy(upsPort = parsed)
+                            else -> cur
+                        }
+                    }
+                } else {
+                    val trimmed = raw.trim()
+                    opsPrefs.update { cur ->
+                        when (field) {
+                            OpsSettingField.SabKey -> cur.copy(sabnzbdApiKey = trimmed)
+                            OpsSettingField.SonarrKey -> cur.copy(sonarrApiKey = trimmed)
+                            OpsSettingField.RadarrKey -> cur.copy(radarrApiKey = trimmed)
+                            else -> cur
+                        }
+                    }
+                }
+                editError = null
+                editingField = null
+            },
+            onDismiss = {
+                editError = null
+                editingField = null
+            },
+        )
     }
 
     if (showPrivacyPolicy) {
@@ -2447,7 +2701,12 @@ private enum class SubtitlePicker {
 // ---------------------------------------------------------------------------
 
 /** [detail] is an optional second line explaining the choice (tvOS `TVSettingsOption.detail`). */
-data class PickerOption(val id: String, val label: String, val detail: String? = null)
+data class PickerOption(
+    val id: String,
+    val label: String,
+    val detail: String? = null,
+    val swatch: Color? = null,
+)
 
 /**
  * Reusable centered modal option picker. Renders a vertical list with a
@@ -2618,6 +2877,15 @@ private fun TvSettingsPickerOptionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            option.swatch?.let { swatch ->
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(swatch)
+                        .border(1.dp, foreground.copy(alpha = 0.45f), CircleShape),
+                )
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = option.label,
@@ -2756,7 +3024,7 @@ internal fun SettingsGroupHeaderStyle() =
 private fun SettingsRowTextStyle() =
     MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 19.sp)
 
-private val RowShape = RoundedCornerShape(10.dp)
+private val RowShape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
 private val RowMaxWidth = 560.dp
 
 /**
@@ -3118,12 +3386,12 @@ internal fun SettingsFooterText(text: String, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun invertedRowColors() = ClickableSurfaceDefaults.colors(
-    containerColor = DarkSurface.copy(alpha = 0.86f),
+    containerColor = org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent,
     contentColor = Color.White,
-    focusedContainerColor = FocusedContainer,
-    focusedContentColor = FocusedContent,
-    pressedContainerColor = FocusedContainer,
-    pressedContentColor = FocusedContent,
+    focusedContainerColor = SiloPeach,
+    focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
+    pressedContainerColor = SiloPeach,
+    pressedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
 )
 
 /**

@@ -88,9 +88,7 @@ fun TvMarqueeField(
     // between controls (the show-password button beside a field) rather
     // than the invisible cursor.
     val imeVisible = WindowInsets.isImeVisible
-    val reduceMotion = rememberReduceMotion()
-    val scale by animateFloatAsState(if (focused && !reduceMotion) 1.02f else 1f, label = "tvMarqueeFieldScale")
-    val shape = RoundedCornerShape(TvMarqueeMetrics.FieldCorner)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
     val ink = Color.White
     BasicTextField(
         value = value,
@@ -104,6 +102,7 @@ fun TvMarqueeField(
             fontSize = TvMarqueeMetrics.FieldFont,
             textDirection = TextDirection.Content,
             textAlign = TextAlign.Left,
+            platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle,
         ),
         cursorBrush = SolidColor(SiloPeach),
         visualTransformation = if (isSecure && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
@@ -117,7 +116,6 @@ fun TvMarqueeField(
         modifier = modifier
             .fillMaxWidth()
             .height(TvMarqueeMetrics.FieldHeight)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
             .background(Color(0xEB0E141D), shape)
             .border(
                 width = if (focused || isError) 1.5.dp else 1.dp,

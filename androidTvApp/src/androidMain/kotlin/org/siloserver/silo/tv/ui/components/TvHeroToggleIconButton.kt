@@ -30,10 +30,14 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
-import org.siloserver.silo.tv.ui.theme.SiloBlueGlow
-import org.siloserver.silo.tv.ui.theme.DarkBackground
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeachBright
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -50,21 +54,21 @@ internal fun TvHeroToggleIconButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(100.dp)
+    val shape = SiloOpsCompactButtonShape
     val restBackground = if (selected) {
         selectedContainerColor
     } else {
-        DarkBackground.copy(alpha = 0.48f)
+        OpsSurfaceTranslucent
     }
     val restContent = if (selected) {
         selectedContentColor
     } else {
-        Color.White.copy(alpha = 0.86f)
+        Color.White.copy(alpha = 0.88f)
     }
     val restBorder = if (selected) {
-        selectedContentColor.copy(alpha = 0.3f)
+        selectedContentColor.copy(alpha = 0.5f)
     } else {
-        Color.White.copy(alpha = 0.18f)
+        OpsBorderIdle
     }
 
     Surface(
@@ -79,24 +83,20 @@ internal fun TvHeroToggleIconButton(
             pressedContainerColor = FocusedContainer,
             pressedContentColor = FocusedContent,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
                 border = BorderStroke(1.dp, restBorder),
                 shape = shape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(3.dp, DarkBackground.copy(alpha = 0.78f)),
+                border = BorderStroke(1.dp, SiloPeachBright),
                 shape = shape,
             ),
         ),
-        glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(
-                elevationColor = SiloBlueGlow,
-                elevation = 24.dp,
-            ),
-        ),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
         modifier = modifier
+            .siloOpsCornerNotch(visible = !isFocused, color = SiloPeach, notchSize = 6.dp)
             .then(
                 if (downFocusRequester != null) {
                     Modifier.focusProperties { down = downFocusRequester }

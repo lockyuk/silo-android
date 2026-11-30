@@ -56,13 +56,16 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
 import org.siloserver.silo.tv.ui.theme.SiloOnPeach
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
+import org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle
+import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.SiloPeachBright
-import org.siloserver.silo.tv.ui.theme.SiloPeachGlow
-import org.siloserver.silo.tv.ui.theme.TvControlCorner
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 
 // ---------------------------------------------------------------------------
 // Squared control kit — Compose-for-TV port of the silo-apple tvOS
@@ -209,6 +212,7 @@ private fun SquaredPill(
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontSize = if (primary) 13.5.sp else 13.sp,
                     fontWeight = if (primary) FontWeight.Bold else FontWeight.SemiBold,
+                    platformStyle = SiloOpsAlignedPlatformStyle,
                 ),
                 color = foreground,
                 maxLines = 1,
@@ -239,117 +243,37 @@ internal fun SquaredPillSurface(
     content: @Composable (foreground: Color) -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
     var isFocused by remember { mutableStateOf(false) }
 
-    val shape = if (capsule) RoundedCornerShape(percent = 50) else RoundedCornerShape(TvControlCorner)
+    val shape = SiloOpsButtonShape
     val primary = kind == PillKind.Primary
 
-    // --- Body visuals (per kind) ---
-    val foreground by animateColorAsState(
-        targetValue = if (stableHero) {
-            if (isFocused) SiloOnPeach else SiloOnSurface
-        } else when (kind) {
-            PillKind.Primary -> SiloOnPeach
-            PillKind.Secondary -> if (isFocused) SiloOnPeach else SiloOnSurface
-        },
-        animationSpec = focusSpring(),
-        label = "pillForeground",
-    )
-    val fill by animateColorAsState(
-        targetValue = if (stableHero) {
-            if (isFocused) SiloPeach else DarkSurfaceElevated.copy(alpha = 0.72f)
-        } else when (kind) {
-            PillKind.Primary -> if (isFocused) SiloPeachBright else SiloPeach
-            PillKind.Secondary -> if (isFocused) SiloPeach else DarkSurfaceElevated.copy(alpha = 0.72f)
-        },
-        animationSpec = focusSpring(),
-        label = "pillFill",
-    )
-    val innerBorderColor by animateColorAsState(
-        targetValue = when {
-            isFocused && primary -> Color.White.copy(alpha = 0.40f)
-            isFocused -> Color.White.copy(alpha = 0.30f)
-            primary -> Color.White.copy(alpha = 0.22f)
-            else -> Color.White.copy(alpha = 0.16f)
-        },
-        animationSpec = focusSpring(),
-        label = "pillInnerBorder",
-    )
-    val innerBorderWidth by animateDpAsState(
-        targetValue = when {
-            isFocused && primary -> 1.dp
-            isFocused -> 0.9.dp
-            primary -> 0.8.dp
-            else -> 1.dp
-        },
-        animationSpec = focusSpring(),
-        label = "pillInnerBorderWidth",
-    )
-
-    // --- Compact focus treatment (shared by both pills) ---
-    val focusOutlineColor = if (primary) SiloPeachBright else SiloPeach
-    val focusOutlineShape = if (capsule) RoundedCornerShape(percent = 50) else RoundedCornerShape(TvControlCorner + 2.dp)
-    val shadowOpacity by animateFloatAsState(
-        targetValue = if (isFocused) 0.30f else 0.16f,
-        animationSpec = focusSpring(),
-        label = "pillShadowOpacity",
-    )
-    val shadowRadius by animateDpAsState(
-        targetValue = if (isFocused) 12.dp else 5.dp,
-        animationSpec = focusSpring(),
-        label = "pillShadowRadius",
-    )
-    val focusGlowAlpha by animateFloatAsState(
-        targetValue = if (isFocused) 0.34f else 0f,
-        animationSpec = focusSpring(),
-        label = "pillFocusGlow",
-    )
-
-    val focusScale by animateFloatAsState(
-        targetValue = if (isFocused && !stableHero) 1.025f else 1f,
-        animationSpec = focusSpring(),
-        label = "pillFocusScale",
-    )
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
-        animationSpec = pressTween(),
-        label = "pillPressScale",
-    )
-    val scale = focusScale * pressScale
+    // Zero-animation instant Silo Ops focus swap (no shadow maps, no bounce springs).
+    val foreground = if (stableHero) {
+        if (isFocused) SiloOnPeach else SiloOnSurface
+    } else when (kind) {
+        PillKind.Primary -> SiloOnPeach
+        PillKind.Secondary -> if (isFocused) SiloOnPeach else SiloOnSurface
+    }
+    val fill = if (stableHero) {
+        if (isFocused) SiloPeach else OpsSurfaceTranslucent
+    } else when (kind) {
+        PillKind.Primary -> if (isFocused) SiloPeachBright else SiloPeach
+        PillKind.Secondary -> if (isFocused) SiloPeach else OpsSurfaceTranslucent
+    }
+    val borderColor = when {
+        isFocused -> SiloPeachBright
+        primary && !stableHero -> SiloPeachBright.copy(alpha = 0.65f)
+        else -> OpsBorderIdle
+    }
+    val showDogEarNotch = !isFocused && (stableHero || !primary)
 
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            // Focus glow (onSurface@0.08, r6) — drawn outermost so it haloes the control.
-            .shadow(
-                elevation = if (focusGlowAlpha > 0f) 10.dp else 0.dp,
-                shape = focusOutlineShape,
-                clip = false,
-                ambientColor = SiloPeach.copy(alpha = focusGlowAlpha),
-                spotColor = SiloPeach.copy(alpha = focusGlowAlpha),
-            )
-            // Body lift shadow (black, opacity/radius animated).
-            .shadow(
-                elevation = shadowRadius,
-                shape = shape,
-                clip = false,
-                ambientColor = Color.Black.copy(alpha = shadowOpacity),
-                spotColor = Color.Black.copy(alpha = shadowOpacity),
-            )
-            // Compact focus outline, half-scale port of tvOS width 2.5 / inset 3.
-            .focusRing(
-                visible = isFocused && !stableHero,
-                color = focusOutlineColor,
-                width = 1.25.dp,
-                inset = 1.5.dp,
-                corner = if (capsule) 50.dp else TvControlCorner + 2.dp,
-            )
+            .clip(shape)
             .background(fill, shape)
-            .then(if (stableHero) Modifier else Modifier.border(innerBorderWidth, innerBorderColor, shape))
+            .border(1.dp, borderColor, shape)
+            .siloOpsCornerNotch(visible = showDogEarNotch, color = SiloPeach, notchSize = 7.dp)
             .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(
@@ -383,117 +307,57 @@ fun TvSquareToggleButton(
     titleOnFocus: String? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
     var isFocused by remember { mutableStateOf(false) }
 
-    val titleStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    val titleStyle = TextStyle(
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        platformStyle = SiloOpsAlignedPlatformStyle,
+    )
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val expandedWidth = remember(titleOnFocus, textMeasurer, density) {
         val textWidth = textMeasurer.measure(titleOnFocus.orEmpty(), titleStyle).size.width
         with(density) { textWidth.toDp() } + 48.dp
     }
-    val titleAlpha by animateFloatAsState(
-        targetValue = if (isFocused) 1f else 0f,
-        animationSpec = tween(durationMillis = 180, delayMillis = if (isFocused) 60 else 0),
-        label = "toggleTitleAlpha",
-    )
-    val showTitle = isFocused || titleAlpha > 0f
-    val capsuleWidth by animateDpAsState(
-        targetValue = if (showTitle && titleOnFocus != null) expandedWidth else 34.dp,
-        animationSpec = tween(durationMillis = 280),
-        label = "toggleWidth",
+    // Only horizontal slide-open expansion animates when titleOnFocus is supplied.
+    val showTitle = isFocused && titleOnFocus != null
+    val buttonWidth by animateDpAsState(
+        targetValue = if (showTitle) expandedWidth else 34.dp,
+        animationSpec = tween(durationMillis = 160),
+        label = "toggleSlideWidth",
     )
 
-    val shape = CircleShape
-
-    val fill by animateColorAsState(
-        targetValue = when {
-            isFocused -> SiloPeach
-            isActive -> SiloPeach.copy(alpha = 0.22f)
-            else -> DarkSurfaceElevated.copy(alpha = 0.72f)
-        },
-        animationSpec = focusSpring(),
-        label = "toggleFill",
-    )
-    val foreground by animateColorAsState(
-        targetValue = when {
-            isFocused -> SiloOnPeach
-            isActive -> SiloPeach
-            else -> SiloOnSurface
-        },
-        animationSpec = focusSpring(),
-        label = "toggleForeground",
-    )
-    val innerBorderColor by animateColorAsState(
-        targetValue = when {
-            isFocused -> Color.White.copy(alpha = 0.30f)
-            isActive -> SiloPeach.copy(alpha = 0.55f)
-            else -> Color.White.copy(alpha = 0.16f)
-        },
-        animationSpec = focusSpring(),
-        label = "toggleInnerBorder",
-    )
-    val innerBorderWidth by animateDpAsState(
-        targetValue = if (isFocused) 1.dp else 1.dp,
-        animationSpec = focusSpring(),
-        label = "toggleInnerBorderWidth",
-    )
-
-    val focusScale by animateFloatAsState(
-        targetValue = if (isFocused && titleOnFocus == null) 1.10f else 1f,
-        animationSpec = focusSpring(),
-        label = "toggleFocusScale",
-    )
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
-        animationSpec = pressTween(),
-        label = "togglePressScale",
-    )
-    val scale = focusScale * pressScale
-
-    val focusOutlineShape = CircleShape
+    val shape = SiloOpsCompactButtonShape
+    val fill = when {
+        isFocused -> SiloPeach
+        isActive -> SiloPeach.copy(alpha = 0.22f)
+        else -> OpsSurfaceTranslucent
+    }
+    val foreground = when {
+        isFocused -> SiloOnPeach
+        isActive -> SiloPeach
+        else -> SiloOnSurface
+    }
+    val borderColor = when {
+        isFocused -> SiloPeachBright
+        isActive -> SiloPeach.copy(alpha = 0.65f)
+        else -> OpsBorderIdle
+    }
 
     Box(
         modifier = modifier
             .then(
                 if (titleOnFocus != null) {
-                    Modifier.width(capsuleWidth).height(34.dp)
+                    Modifier.width(buttonWidth).height(34.dp)
                 } else {
                     Modifier.size(34.dp)
                 },
             )
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            // Focus glow (warm peach).
-            .shadow(
-                elevation = if (isFocused) 12.dp else 0.dp,
-                shape = focusOutlineShape,
-                clip = false,
-                ambientColor = SiloPeachGlow.copy(alpha = if (isFocused) 0.45f else 0f),
-                spotColor = SiloPeachGlow.copy(alpha = if (isFocused) 0.45f else 0f),
-            )
-            // Lift shadow (black@0.34, r16, y6).
-            .shadow(
-                elevation = if (isFocused) 16.dp else 0.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = Color.Black.copy(alpha = if (isFocused) 0.34f else 0f),
-                spotColor = Color.Black.copy(alpha = if (isFocused) 0.34f else 0f),
-            )
-            // Focus ring: warm peach highlight.
-            .focusRing(
-                visible = isFocused && titleOnFocus == null,
-                color = SiloPeachBright,
-                width = 1.5.dp,
-                inset = 2.5.dp,
-                corner = 22.dp,
-            )
+            .clip(shape)
             .background(fill, shape)
-            .then(if (titleOnFocus != null) Modifier.clip(shape) else Modifier)
-            .then(if (titleOnFocus == null) Modifier.border(innerBorderWidth, innerBorderColor, shape) else Modifier)
+            .border(1.dp, borderColor, shape)
+            .siloOpsCornerNotch(visible = !isFocused, color = SiloPeach, notchSize = 5.dp)
             .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
             .onFocusChanged { isFocused = it.isFocused }
             .semantics { this.contentDescription = contentDescription }
@@ -507,7 +371,7 @@ fun TvSquareToggleButton(
         Row(
             modifier = Modifier
                 .then(if (titleOnFocus != null) Modifier.requiredWidth(if (showTitle) expandedWidth else 34.dp) else Modifier)
-                .padding(horizontal = if (showTitle && titleOnFocus != null) 12.dp else 0.dp),
+                .padding(horizontal = if (showTitle) 12.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         ) {
@@ -522,7 +386,6 @@ fun TvSquareToggleButton(
                     text = titleOnFocus,
                     color = foreground,
                     style = titleStyle,
-                    modifier = Modifier.graphicsLayer { alpha = titleAlpha },
                     maxLines = 1,
                 )
             }

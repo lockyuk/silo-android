@@ -216,7 +216,8 @@ fun TvServerSetupScreen(
                     onClick = viewModel::cancelCleartextConnection,
                     kind = TvMarqueeButtonKind.Plain,
                 )
-            },            containerColor = Color(0xFF1C1C1E),
+            },            containerColor = org.siloserver.silo.tv.ui.theme.OpsSurface,
+            shape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape,
             titleContentColor = MarqueeColors.Ink,
             textContentColor = MarqueeColors.InkSecondary,
         )
@@ -313,12 +314,13 @@ private fun PhoneFirst(
         breadcrumb = "FIRST RUN  ·  NEARBY PHONE SETUP",
         accessory = { TvOpsLiveStatusPill("● LAN DISCOVERY ACTIVE") },
         copy = {
+            val lanBadgeShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
             Row(
                 modifier = Modifier
                     .padding(bottom = 14.dp)
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(lanBadgeShape)
                     .background(lerp(Color(0xFF0E141D), SiloPeach, 0.16f))
-                    .border(1.dp, SiloPeach.copy(alpha = 0.48f), RoundedCornerShape(999.dp))
+                    .border(1.dp, SiloPeach.copy(alpha = 0.48f), lanBadgeShape)
                     .padding(horizontal = 12.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,

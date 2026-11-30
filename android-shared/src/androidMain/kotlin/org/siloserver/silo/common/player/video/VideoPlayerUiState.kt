@@ -65,6 +65,8 @@ sealed interface VideoPlayerUiState {
         val title: String,
         val subtitle: String?,
         val artworkUrl: String?,
+        val logoUrl: String? = null,
+        val overview: String? = null,
         /** Initial position in the mounted Media3 timeline. */
         val startPositionSeconds: Double,
         /** Initial position in the full source/movie timeline. */

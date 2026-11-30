@@ -64,6 +64,14 @@ import org.siloserver.silo.common.ui.components.rememberNoticeCountdownFill
 import org.siloserver.silo.domain.player.BufferingQualityController
 import org.siloserver.silo.domain.player.BufferingQualityPill
 import org.siloserver.silo.tv.ui.focus.rememberTvContentInitialFocus
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurface
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
+import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 
 /** The buffering-pill action that has focus, so the screen's root Select can act on it. */
 enum class TvBufferingPillAction { Lower, Keep, Restore }
@@ -151,7 +159,8 @@ private fun TvNoticePill(notice: PlayerNotice) {
 
     Surface(
         color = backgroundColor,
-        shape = RoundedCornerShape(16.dp),
+        shape = SiloOpsPanelShape,
+        border = BorderStroke(1.dp, OpsBorderIdle),
         modifier = Modifier.widthIn(max = 480.dp),
     ) {
         Row(
@@ -291,12 +300,14 @@ private fun TvBufferingPillCard(
         onDispose { if (focusedAction != null) latestOnFocusChanged(null) }
     }
 
-    val shape = RoundedCornerShape(16.dp)
+    val shape = SiloOpsPanelShape
     Box(
         modifier = Modifier
             .widthIn(max = 560.dp)
             .clip(shape)
-            .background(Color.Black.copy(alpha = 0.72f), shape),
+            .background(OpsSurfaceTranslucent, shape)
+            .border(1.dp, OpsBorderIdle, shape)
+            .siloOpsCornerNotch(visible = true, color = SiloPeach.copy(alpha = 0.45f), notchSize = 7.dp),
     ) {
         // Sized to the card via matchParentSize; plain fillMaxWidth/Height
         // would take the screen's constraints instead.
@@ -305,7 +316,7 @@ private fun TvBufferingPillCard(
                 modifier = Modifier
                     .fillMaxWidth(progress.coerceIn(0f, 1f))
                     .fillMaxHeight()
-                    .background(Color.White.copy(alpha = 0.10f)),
+                    .background(SiloPeach.copy(alpha = 0.14f)),
             )
         }
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
@@ -377,21 +388,21 @@ private fun TvBufferingPillButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(percent = 50)
+    val shape = SiloOpsButtonShape
     val background = when {
-        isFocused -> Color.White
-        emphasized -> Color.White.copy(alpha = 0.24f)
-        else -> Color.Transparent
+        isFocused -> SiloPeach
+        emphasized -> OpsSurface
+        else -> OpsSurfaceTranslucent
     }
     val borderColor = when {
-        isFocused -> Color.White
-        emphasized -> Color.Transparent
-        else -> Color.White.copy(alpha = 0.35f)
+        isFocused -> SiloPeach
+        emphasized -> SiloPeach.copy(alpha = 0.55f)
+        else -> OpsBorderIdle
     }
     val textColor = when {
-        isFocused -> Color.Black
+        isFocused -> SiloOnPeach
         emphasized -> Color.White
-        else -> Color.White.copy(alpha = 0.8f)
+        else -> Color.White.copy(alpha = 0.86f)
     }
     Box(
         modifier = Modifier
@@ -399,7 +410,12 @@ private fun TvBufferingPillButton(
             .onFocusChanged { onFocused(it.isFocused) }
             .clip(shape)
             .background(background, shape)
-            .border(BorderStroke(2.dp, borderColor), shape)
+            .border(BorderStroke(1.dp, borderColor), shape)
+            .siloOpsCornerNotch(
+                visible = !isFocused && emphasized,
+                color = SiloPeach.copy(alpha = 0.65f),
+                notchSize = 6.dp,
+            )
             .clickable(interactionSource = interactionSource, indication = null) { onClick() },
     ) {
         Text(

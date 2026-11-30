@@ -34,9 +34,11 @@ fun TvLibrariesScreen(
     // User-created collections resolve via a different catalog source, so they
     // route to the user-collection detail rather than the library one (#69).
     onUserCollectionClick: (collectionId: String, title: String) -> Unit,
+    onOpenBoxSet: (org.siloserver.silo.model.catalog.CatalogBoxSet) -> Unit = {},
     onInitialContentFocus: () -> Unit = {},
     /** Plays a shuffle the library page started, bound to that library. */
     onPlayShuffle: (shuffle: org.siloserver.silo.model.shuffle.Shuffle, libraryId: Int?) -> Unit,
+    onPlayItem: ((contentId: String, type: String?, resumePositionSeconds: Double?) -> Unit)? = null,
     viewModel: TvLibrariesViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -82,8 +84,10 @@ fun TvLibrariesScreen(
                             )
                         }
                     },
+                    onBoxSetClick = onOpenBoxSet,
                     onInitialContentFocus = onInitialContentFocus,
                     onShuffleStarted = { shuffle -> onPlayShuffle(shuffle, selectedLibrary.id) },
+                    onPlayItem = onPlayItem,
                 )
             }
         }

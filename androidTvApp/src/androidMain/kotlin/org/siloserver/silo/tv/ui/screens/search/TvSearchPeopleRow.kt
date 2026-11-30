@@ -41,8 +41,12 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.model.catalog.Person
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
 import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import org.siloserver.silo.tv.ui.theme.Spacing
 import org.siloserver.silo.tv.ui.theme.TvRailScrollBehavior
 import org.siloserver.silo.tv.ui.theme.tvRailPinOnFocus
@@ -122,7 +126,7 @@ private fun SearchPersonPill(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused = interactionSource.collectIsFocusedAsState().value
-    val shape = RoundedCornerShape(999.dp)
+    val shape = SiloOpsButtonShape
     val initials = remember(person.name) {
         person.name.trim().split(" ").filter { it.isNotEmpty() }.take(2)
             .joinToString("") { it.first().uppercaseChar().toString() }
@@ -133,19 +137,21 @@ private fun SearchPersonPill(
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0xCC0E141D),
+            containerColor = OpsSurfaceTranslucent,
             contentColor = Color.White,
             focusedContainerColor = SiloPeach,
             focusedContentColor = SiloOnPeach,
             pressedContainerColor = SiloPeach,
             pressedContentColor = SiloOnPeach,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
+            border = Border(BorderStroke(1.dp, OpsBorderIdle), shape = shape),
+            focusedBorder = Border(BorderStroke(1.dp, SiloPeach), shape = shape),
         ),
-        modifier = modifier.height(36.dp),
+        modifier = modifier
+            .height(36.dp)
+            .siloOpsCornerNotch(visible = !isFocused, color = SiloPeach.copy(alpha = 0.35f), notchSize = 6.dp),
     ) {
         Row(
             modifier = Modifier.padding(start = 5.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),

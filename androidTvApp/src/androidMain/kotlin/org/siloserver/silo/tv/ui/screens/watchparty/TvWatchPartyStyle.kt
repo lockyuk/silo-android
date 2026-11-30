@@ -251,13 +251,13 @@ internal fun TvPartyButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(100.dp)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
     val (restFill, restContent, restBorder) = when (kind) {
-        TvPartyButtonKind.Primary -> Triple(SiloOnSurface, DarkBackground, Color.Transparent)
-        TvPartyButtonKind.Secondary -> Triple(PartyChromeFill, SiloOnSurface, PartyChromeBorder)
-        TvPartyButtonKind.Outlined -> Triple(Color.Transparent, SiloOnSurface, SiloOnSurface.copy(alpha = 0.8f))
+        TvPartyButtonKind.Primary -> Triple(org.siloserver.silo.tv.ui.theme.SiloPeach, org.siloserver.silo.tv.ui.theme.SiloOnPeach, org.siloserver.silo.tv.ui.theme.SiloPeachBright.copy(alpha = 0.65f))
+        TvPartyButtonKind.Secondary -> Triple(org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent, SiloOnSurface, org.siloserver.silo.tv.ui.theme.OpsBorderIdle)
+        TvPartyButtonKind.Outlined -> Triple(Color.Transparent, SiloOnSurface, org.siloserver.silo.tv.ui.theme.OpsBorderIdle)
     }
-    val content = if (isFocused) FocusedContent else restContent
+    val content = if (isFocused) org.siloserver.silo.tv.ui.theme.SiloOnPeach else restContent
     Surface(
         onClick = { state.perform(onClick) },
         enabled = state.focusable,
@@ -266,21 +266,19 @@ internal fun TvPartyButton(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = restFill,
             contentColor = restContent,
-            focusedContainerColor = FocusedContainer,
-            focusedContentColor = FocusedContent,
-            pressedContainerColor = FocusedContainer,
-            pressedContentColor = FocusedContent,
+            focusedContainerColor = org.siloserver.silo.tv.ui.theme.SiloPeach,
+            focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
+            pressedContainerColor = org.siloserver.silo.tv.ui.theme.SiloPeach,
+            pressedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
             disabledContainerColor = restFill,
             disabledContentColor = restContent,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, restBorder), shape = shape),
-            focusedBorder = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
+            focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = shape),
         ),
-        glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(elevationColor = Color.White.copy(alpha = 0.22f), elevation = 16.dp),
-        ),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
         modifier = modifier
             .alpha(if (state.actionable) 1f else 0.45f)
             .tvControlSemantics(state),
@@ -318,27 +316,25 @@ internal fun TvPartyButton(
 internal fun TvPartyCodePill(code: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(100.dp)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = PartyChromeFill,
+            containerColor = org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent,
             contentColor = SiloOnSurface,
-            focusedContainerColor = FocusedContainer,
-            focusedContentColor = FocusedContent,
-            pressedContainerColor = FocusedContainer,
-            pressedContentColor = FocusedContent,
+            focusedContainerColor = org.siloserver.silo.tv.ui.theme.SiloPeach,
+            focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
+            pressedContainerColor = org.siloserver.silo.tv.ui.theme.SiloPeach,
+            pressedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, PartyChromeBorder), shape = shape),
-            focusedBorder = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
+            border = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderIdle), shape = shape),
+            focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = shape),
         ),
-        glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(elevationColor = Color.White.copy(alpha = 0.22f), elevation = 16.dp),
-        ),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
         modifier = modifier,
     ) {
         Row(
@@ -353,7 +349,7 @@ internal fun TvPartyCodePill(code: String, onClick: () -> Unit, modifier: Modifi
                 fontSize = TvPartyMetrics.caption,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 1.4.sp,
-                color = if (isFocused) Color.Black.copy(alpha = 0.5f) else SiloSecondaryText,
+                color = if (isFocused) org.siloserver.silo.tv.ui.theme.SiloOnPeach.copy(alpha = 0.72f) else SiloSecondaryText,
             )
             Text(
                 text = code,
@@ -361,12 +357,12 @@ internal fun TvPartyCodePill(code: String, onClick: () -> Unit, modifier: Modifi
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
                 letterSpacing = 3.sp,
-                color = if (isFocused) FocusedContent else SiloOnSurface,
+                color = if (isFocused) org.siloserver.silo.tv.ui.theme.SiloOnPeach else SiloOnSurface,
             )
             Icon(
                 imageVector = Icons.Filled.QrCode2,
                 contentDescription = stringResource(CommonR.string.watchParty_invite_friends),
-                tint = if (isFocused) Color.Black.copy(alpha = 0.6f) else SiloSecondaryText,
+                tint = if (isFocused) org.siloserver.silo.tv.ui.theme.SiloOnPeach.copy(alpha = 0.75f) else SiloSecondaryText,
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -379,34 +375,32 @@ internal fun TvPartyCodePill(code: String, onClick: () -> Unit, modifier: Modifi
 internal fun TvPartyOptionsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(100.dp)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = PartyChromeFill,
+            containerColor = org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent,
             contentColor = SiloOnSurface,
-            focusedContainerColor = FocusedContainer,
-            focusedContentColor = FocusedContent,
-            pressedContainerColor = FocusedContainer,
-            pressedContentColor = FocusedContent,
+            focusedContainerColor = org.siloserver.silo.tv.ui.theme.SiloPeach,
+            focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
+            pressedContainerColor = org.siloserver.silo.tv.ui.theme.SiloPeach,
+            pressedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, PartyChromeBorder), shape = shape),
-            focusedBorder = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
+            border = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderIdle), shape = shape),
+            focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = shape),
         ),
-        glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(elevationColor = Color.White.copy(alpha = 0.22f), elevation = 16.dp),
-        ),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
         modifier = modifier,
     ) {
         Box(modifier = Modifier.size(width = 68.dp, height = 38.dp), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = Icons.Filled.MoreHoriz,
                 contentDescription = stringResource(CommonR.string.watchParty_options_title),
-                tint = if (isFocused) FocusedContent else SiloOnSurface,
+                tint = if (isFocused) org.siloserver.silo.tv.ui.theme.SiloOnPeach else SiloOnSurface,
                 modifier = Modifier.size(22.dp),
             )
         }

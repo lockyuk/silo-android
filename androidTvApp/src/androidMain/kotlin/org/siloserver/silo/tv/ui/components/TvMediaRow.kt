@@ -160,6 +160,10 @@ fun TvMediaRow(
     onExploreAllClick: (() -> Unit)? = null,
     /** Fired when the "Explore all" card gains focus. */
     onExploreAllFocused: (() -> Unit)? = null,
+    /** Up to 4 preview artwork URLs shown behind the Option 2 Frosted Mosaic "See All" card. */
+    exploreAllPreviewUrls: List<String> = emptyList(),
+    /** Number of additional titles beyond the row cap (e.g. "+32 more"). */
+    exploreAllExtraCount: Int = 0,
     /**
      * Poster rows: outlines this card and labels its bottom corner with [markedBadge], such as
      * the movie on screen in its box set row.
@@ -318,7 +322,7 @@ fun TvMediaRow(
                     },
                 )
                 .focusRestorer(
-                    restoreFocusRequester ?: firstItemFocusRequester ?: FocusRequester.Default,
+                    restoreFocusRequester ?: firstItemFocusRequester ?: wrapFirstItemRequester,
                 ),
             horizontalArrangement = Arrangement.spacedBy(itemSpacing),
             contentPadding = PaddingValues(
@@ -380,12 +384,14 @@ fun TvMediaRow(
                 // so report the new item here, or the feed would take the old
                 // one as removed and pull focus back as if it had been lost.
                 val focusedAs = remember { mutableStateOf<String?>(null) }
-                val reportFocus = {
-                    onItemFocused?.invoke(item)
-                    onItemFocusedAtIndex?.invoke(
-                        item,
-                        rawIndexByContentId[item.contentId] ?: index,
-                    )
+                val reportFocus = remember(item, rawIndexByContentId, index, onItemFocused, onItemFocusedAtIndex) {
+                    {
+                        onItemFocused?.invoke(item)
+                        onItemFocusedAtIndex?.invoke(
+                            item,
+                            rawIndexByContentId[item.contentId] ?: index,
+                        )
+                    }
                 }
                 SideEffect {
                     val focusedContentId = focusedAs.value
@@ -446,9 +452,11 @@ fun TvMediaRow(
                 // leaving the item equal (Codex).
                 val itemActions = remember(item, cardActions) { cardActions(item) }
                 val itemLongClick = remember(item, longClickAction) { longClickAction(item) }
-                val openItem = {
-                    DetailSeeds.offer(item)
-                    onItemClick(item.contentId)
+                val openItem = remember(item, onItemClick) {
+                    {
+                        DetailSeeds.offer(item)
+                        onItemClick(item.contentId)
+                    }
                 }
                 when (cardLayout) {
                     TvRowCardLayout.ShowcaseThumb -> TvShowcaseThumbCard(
@@ -553,6 +561,8 @@ fun TvMediaRow(
                         artworkAspectRatio = tvArtworkAspectRatioForMediaType(rowItems.lastOrNull()?.item?.type),
                         posterWidth = posterWidth ?: tvCardWidth(),
                         onClick = onExploreAllClick,
+                        previewUrls = exploreAllPreviewUrls,
+                        extraCount = exploreAllExtraCount,
                         cardModifier = itemCardModifier
                             .then(slotFocusModifier(index, isRestoreFocusTarget))
                             .then(

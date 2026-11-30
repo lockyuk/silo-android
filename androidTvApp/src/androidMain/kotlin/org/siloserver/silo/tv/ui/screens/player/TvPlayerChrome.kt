@@ -9,6 +9,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import org.siloserver.silo.tv.ui.theme.InterFamily
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurface
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 
 /**
  * The TV player's visual language, shared with the phone player: smoked
@@ -18,25 +23,25 @@ import org.siloserver.silo.tv.ui.theme.InterFamily
  */
 internal object TvPlayerChrome {
     val Paper = Color(0xFFF5F3F0)
-    val Accent = Color(0xFFF3AF93)
-    val Ink = Color(0xFF141210)
+    val Accent: Color get() = SiloPeach
+    val Ink: Color get() = SiloOnPeach
     val Graphite = Paper.copy(alpha = 0.64f)
     val Faint = Paper.copy(alpha = 0.40f)
-    val InkMuted = Ink.copy(alpha = 0.60f)
+    val InkMuted: Color get() = Ink.copy(alpha = 0.68f)
 
-    /** Panels and menus over the picture. Deep obsidian smoked glass. */
-    val Smoke = Color(0xFF10141E).copy(alpha = 0.955f)
+    /** Panels and menus over the picture. Deep obsidian smoked slate. */
+    val Smoke = OpsSurfaceTranslucent
 
     /** Dialog and anchored-menu cards: deep obsidian slate. */
-    val Card = Color(0xFF151923)
-    val PanelStroke = Color.White.copy(alpha = 0.14f)
+    val Card = OpsSurface
+    val PanelStroke = OpsBorderIdle
 
-    /** Transport buttons at rest: dark obsidian disc and subtle ring. */
-    val ButtonRest = Color(0xFF121620).copy(alpha = 0.62f)
-    val ButtonRing = Color.White.copy(alpha = 0.22f)
+    /** Transport buttons at rest: dark obsidian surface and subtle border. */
+    val ButtonRest = OpsSurfaceTranslucent
+    val ButtonRing = OpsBorderIdle
 
     /** A selected row that does not have focus. */
-    val Selected = Accent.copy(alpha = 0.14f)
+    val Selected: Color get() = Accent.copy(alpha = 0.14f)
     val Chip = Color.White.copy(alpha = 0.10f)
 
     /** Destructive: bright red text at rest, a red fill on focus. */

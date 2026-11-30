@@ -45,6 +45,10 @@ import org.siloserver.silo.common.ui.components.rememberNoticeCountdownFill
 import org.siloserver.silo.domain.player.IntroAutoSkipController
 import org.siloserver.silo.domain.player.IntroAutoSkipState
 import org.siloserver.silo.tv.ui.focus.rememberTvContentInitialFocus
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 
 /**
  * TV variant of the phone's `IntroAutoSkipBanner` — the single intro-skip pill.
@@ -177,8 +181,8 @@ private fun TvIntroPromptPill(
         contentKey = if (shouldFocus) Unit else null,
     )
 
-    val shape = RoundedCornerShape(28.dp)
-    val borderColor = if (isFocused) Color.White else Color.White.copy(alpha = 0.25f)
+    val shape = SiloOpsButtonShape
+    val borderColor = if (isFocused) TvPlayerChrome.Accent else OpsBorderIdle
     Column(horizontalAlignment = Alignment.End) {
         if (caption != null) {
             Text(
@@ -193,8 +197,13 @@ private fun TvIntroPromptPill(
             modifier = Modifier
                 .then(initialFocusModifier)
                 .clip(shape)
-                .background(Color.Black.copy(alpha = 0.65f), shape)
-                .border(BorderStroke(2.dp, borderColor), shape)
+                .background(OpsSurfaceTranslucent, shape)
+                .border(BorderStroke(if (isFocused) 2.dp else 1.dp, borderColor), shape)
+                .siloOpsCornerNotch(
+                    visible = !isFocused,
+                    color = TvPlayerChrome.Accent.copy(alpha = 0.45f),
+                    notchSize = 7.dp,
+                )
                 .focusRequester(focusRequester)
                 // With the controls up, Left/Right reach the focused pill rather
                 // than the player's remote bridge. Seek as they do with the
@@ -231,19 +240,19 @@ private fun TvIntroPromptPill(
                         .fillMaxHeight()
                         .background(
                             if (isFocused) {
-                                Color.White.copy(alpha = 0.40f)
+                                TvPlayerChrome.Accent.copy(alpha = 0.36f)
                             } else {
-                                Color.White.copy(alpha = 0.14f)
+                                TvPlayerChrome.Accent.copy(alpha = 0.16f)
                             },
                         ),
                 )
             }
             Text(
                 text = label,
-                color = if (isFocused) Color.White else Color.White.copy(alpha = 0.55f),
+                color = if (isFocused) Color.White else Color.White.copy(alpha = 0.72f),
                 fontSize = 18.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(horizontal = 32.dp, vertical = 18.dp),
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 14.dp),
             )
         }
     }

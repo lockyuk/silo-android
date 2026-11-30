@@ -26,39 +26,13 @@ import androidx.compose.ui.unit.dp
  * through the menu as a second layer of text.
  */
 fun Modifier.tvSkylinePanelChrome(corner: Dp = 11.dp): Modifier {
-    val shape = RoundedCornerShape(corner)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
     return this
-        .shadow(
-            elevation = 4.dp,
-            shape = shape,
-            clip = false,
-            ambientColor = Color.Black.copy(alpha = 0.35f),
-            spotColor = Color.Black.copy(alpha = 0.35f),
-        )
-        .shadow(
-            elevation = 20.dp,
-            shape = shape,
-            clip = false,
-            ambientColor = Color.Black.copy(alpha = 0.55f),
-            spotColor = Color.Black.copy(alpha = 0.55f),
-        )
         .clip(shape)
-        .background(
-            Brush.verticalGradient(
-                colors = listOf(
-                    Color(0xFF1A1F2B).copy(alpha = 0.96f),
-                    Color(0xFF121620).copy(alpha = 0.97f),
-                ),
-            ),
-        )
+        .background(Color(0xFF0E141D).copy(alpha = 0.96f))
         .border(
             width = 1.dp,
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.22f),
-                    Color.White.copy(alpha = 0.06f),
-                ),
-            ),
+            color = Color.White.copy(alpha = 0.16f),
             shape = shape,
         )
 }

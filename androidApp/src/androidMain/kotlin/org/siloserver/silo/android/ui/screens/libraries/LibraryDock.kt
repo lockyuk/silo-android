@@ -173,20 +173,22 @@ internal fun LibraryScopeSwitch(
         "movie" to stringResource(CommonR.string.filters_value_movie),
         "series" to stringResource(CommonR.string.filters_value_series),
     )
+    val containerShape = org.siloserver.silo.android.ui.theme.SiloOpsButtonShape
+    val itemShape = org.siloserver.silo.android.ui.theme.SiloOpsCompactShape
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(36.dp)
-            .clip(CircleShape)
+            .height(38.dp)
+            .clip(containerShape)
             .background(SiloNavPillSurface)
-            .border(1.dp, SiloNavPillBorder, CircleShape)
+            .border(1.dp, SiloNavPillBorder, containerShape)
             .padding(3.dp)
             .selectableGroup(),
     ) {
         options.forEach { (scope, label) ->
             val selected = scope == mediaScope
             val fill by animateColorAsState(
-                targetValue = if (selected) Color.White.copy(alpha = 0.22f) else Color.Transparent,
+                targetValue = if (selected) SiloNavPillSelected else Color.Transparent,
                 animationSpec = tween(SelectionMillis),
                 label = "scopeFill",
             )
@@ -194,7 +196,7 @@ internal fun LibraryScopeSwitch(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(CircleShape)
+                    .clip(itemShape)
                     .background(fill)
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(scope) }),
                 contentAlignment = Alignment.Center,
@@ -202,8 +204,8 @@ internal fun LibraryScopeSwitch(
                 Text(
                     text = label,
                     fontSize = 14.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) SiloNavPillSelectedContent else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
             }

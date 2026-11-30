@@ -113,7 +113,8 @@ class CatalogApi(client: HttpClient, private val v2: CatalogV2Api = CatalogV2Api
     suspend fun getItemCollections(id: String, libraryId: Int? = null, widths: ArtworkWidths? = null): ApiResult<ItemCollections> =
         v2.itemCollections(id, libraryId, widths)
 
-    suspend fun searchBoxSets(query: String, limit: Int = 5): ApiResult<List<CatalogBoxSet>> = v2.searchBoxSets(query, limit)
+    suspend fun searchBoxSets(query: String, limit: Int = 5, libraryId: String? = null): ApiResult<List<CatalogBoxSet>> =
+        v2.searchBoxSets(query, limit, libraryId)
 
     suspend fun searchPeople(query: String? = null, mediaScope: String? = null): ApiResult<List<Person>> =
         v2.people(query, mediaScope = mediaScope)

@@ -442,41 +442,42 @@ private fun FilterEntryButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val container = if (isFocused) FocusedContainer else DarkSurfaceElevated.copy(alpha = 0.78f)
-    val foreground = if (isFocused) FocusedContent else Color.White
+    val chipShape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+    val container = if (isFocused) SiloPeach else org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+    val foreground = if (isFocused) org.siloserver.silo.tv.ui.theme.SiloOnPeach else Color.White
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+        shape = ClickableSurfaceDefaults.shape(chipShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
             contentColor = foreground,
-            focusedContainerColor = FocusedContainer,
-            focusedContentColor = FocusedContent,
-            pressedContainerColor = FocusedContainer,
-            pressedContentColor = FocusedContent,
+            focusedContainerColor = SiloPeach,
+            focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
-                border = BorderStroke(1.dp, GlassBorderTop),
-                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderIdle),
+                shape = chipShape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(0.dp, Color.Transparent),
-                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright),
+                shape = chipShape,
             ),
         ),
         modifier = modifier,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleSmall.copy(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
             color = foreground,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
         )
     }
 }
@@ -486,22 +487,23 @@ private fun ActiveFilterPill(
     label: String,
     modifier: Modifier = Modifier,
 ) {
+    val pillShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
     Box(
         modifier = modifier
             .background(
-                color = Color.White.copy(alpha = 0.08f),
-                shape = RoundedCornerShape(999.dp),
+                color = org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent,
+                shape = pillShape,
             )
             .border(
                 width = 1.dp,
-                color = Color.White.copy(alpha = 0.06f),
-                shape = RoundedCornerShape(999.dp),
+                color = org.siloserver.silo.tv.ui.theme.OpsBorderSubtle,
+                shape = pillShape,
             )
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 7.dp),
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
             color = Color.White.copy(alpha = 0.85f),
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -530,14 +532,15 @@ private fun FilterChoiceChip(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val chipShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 
     val container = when {
-        isFocused -> FocusedContainer
+        isFocused -> SiloPeach
         selected -> SiloPeach.copy(alpha = 0.22f)
-        else -> DarkSurfaceElevated.copy(alpha = 0.72f)
+        else -> org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
     }
     val foreground = when {
-        isFocused -> FocusedContent
+        isFocused -> org.siloserver.silo.tv.ui.theme.SiloOnPeach
         selected -> SiloPeach
         else -> Color.White.copy(alpha = 0.88f)
     }
@@ -545,38 +548,38 @@ private fun FilterChoiceChip(
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+        shape = ClickableSurfaceDefaults.shape(chipShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
             contentColor = foreground,
-            focusedContainerColor = FocusedContainer,
-            focusedContentColor = FocusedContent,
-            pressedContainerColor = FocusedContainer,
-            pressedContentColor = FocusedContent,
+            focusedContainerColor = SiloPeach,
+            focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
+            pressedContainerColor = SiloPeach,
+            pressedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
                 border = BorderStroke(
                     width = 1.dp,
-                    color = if (selected) SiloPeach.copy(alpha = 0.50f) else GlassBorderTop,
+                    color = if (selected) SiloPeach.copy(alpha = 0.55f) else org.siloserver.silo.tv.ui.theme.OpsBorderIdle,
                 ),
-                shape = RoundedCornerShape(999.dp),
+                shape = chipShape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(0.dp, Color.Transparent),
-                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright),
+                shape = chipShape,
             ),
         ),
         modifier = modifier,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
             color = foreground,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
         )
     }
 }

@@ -49,6 +49,8 @@ import org.siloserver.silo.repository.ProfileRepository
 import org.siloserver.silo.repository.port.UserItemStatePort
 import org.siloserver.silo.tv.BuildConfig
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -89,28 +91,67 @@ class TvVideoPlaybackStarter(
         return try {
             var audioResetToAuto = false
             val landedBefore = seriesTrackChoiceWriter?.landedWrites ?: 0L
-            val watchDetail = when (val r = catalogRepository.getWatchDetail(request.contentId, expectedMetadataOwner, request.libraryId)) {
+            // Run independent pre-admission reads concurrently with getWatchDetail so
+            // profile, DataStore preferences, and codec/display route detection never
+            // add serial latency before POST /api/v2/playback/start.
+            val (
+                watchDetailResult,
+                activeProfile,
+                fallbackProfileId,
+                savedPreferredQuality,
+                configuredAudioLanguage,
+                dolbyVision,
+                forceHdrPassthrough,
+                rewindSecondsInt,
+                maxBitrateKbps,
+            ) = coroutineScope {
+                val watchDeferred = async {
+                    catalogRepository.getWatchDetail(request.contentId, expectedMetadataOwner, request.libraryId)
+                }
+                val profileDeferred = async { profileRepository.getActiveProfile() }
+                val fallbackProfileIdDeferred = async { profileRepository.getActiveProfileId() }
+                val qualityDeferred = async {
+                    request.preferredQualityOverride ?: playerSettingsStore.preferredQualityFlow.first()
+                }
+                val audioLangDeferred = async { playerSettingsStore.audioLanguageFlow.first().ifBlank { null } }
+                val dvDeferred = async { playerSettingsStore.dolbyVisionPolicySnapshot() }
+                val hdrDeferred = async { playerSettingsStore.forceHdrPassthroughFlow.first() }
+                val rewindDeferred = async { playerSettingsStore.resumeRewindSecondsFlow.first() }
+                val bitrateDeferred = async { playerSettingsStore.maxBitrateKbpsFlow.first() }
+                StartPrefetchBundle(
+                    watchDetail = watchDeferred.await(),
+                    activeProfile = profileDeferred.await(),
+                    fallbackProfileId = fallbackProfileIdDeferred.await(),
+                    preferredQualityRaw = qualityDeferred.await(),
+                    configuredAudioLanguage = audioLangDeferred.await(),
+                    dolbyVision = dvDeferred.await(),
+                    forceHdrPassthrough = hdrDeferred.await(),
+                    rewindSeconds = rewindDeferred.await(),
+                    maxBitrateKbps = bitrateDeferred.await(),
+                )
+            }
+            val watchDetail = when (watchDetailResult) {
                 is ApiResult.Success -> {
                     // An Auto set here and not landed: checked before and after
                     // the flush, which can land it after its overlay is taken.
-                    val key = org.siloserver.silo.model.playback.seriesTrackChoiceKey(r.data.seriesId, r.data.contentId)
+                    val key = org.siloserver.silo.model.playback.seriesTrackChoiceKey(watchDetailResult.data.seriesId, watchDetailResult.data.contentId)
                     suspend fun resetPending() = key?.let { seriesTrackChoiceWriter?.audioResetToAutoPending(it) } == true
                     audioResetToAuto = resetPending()
-                    val reconciled = seriesTrackChoiceWriter?.reconcileStart(landedBefore, r.data) {
+                    val reconciled = seriesTrackChoiceWriter?.reconcileStart(landedBefore, watchDetailResult.data) {
                         (catalogRepository.getWatchDetail(request.contentId, expectedMetadataOwner, request.libraryId) as? ApiResult.Success)?.data
-                    } ?: r.data
+                    } ?: watchDetailResult.data
                     audioResetToAuto = audioResetToAuto || resetPending()
                     reconciled
                 }
                 is ApiResult.Error -> return failure(
                     request.contentId,
-                    TvPlayerErrors.LOAD_FAILED_PREFIX + r.message,
+                    TvPlayerErrors.LOAD_FAILED_PREFIX + watchDetailResult.message,
                     diagnosticsCode = PlaybackDiagnosticsCode.CATALOG,
                 )
                 is ApiResult.NetworkError -> return failure(
                     request.contentId,
-                    TvPlayerErrors.NETWORK_PREFIX + r.exception.message,
-                    r.exception,
+                    TvPlayerErrors.NETWORK_PREFIX + watchDetailResult.exception.message,
+                    watchDetailResult.exception,
                     PlaybackDiagnosticsCode.NETWORK,
                 )
             }
@@ -124,9 +165,7 @@ class TvVideoPlaybackStarter(
 
             val serverUrl = playbackSessionManager.getServerUrl()
             // Never "original" for video: older servers read it as never convert.
-            val preferredQuality = videoQualityPreference(
-                request.preferredQualityOverride ?: playerSettingsStore.preferredQualityFlow.first(),
-            )
+            val preferredQuality = videoQualityPreference(savedPreferredQuality)
             val playbackQualityIntent = videoQualityPreference(request.playbackQualityIntent) ?: preferredQuality
             // What a renewal may carry over: a quality picked in the player or
             // named by the route, never one that came from the saved settings.
@@ -158,15 +197,12 @@ class TvVideoPlaybackStarter(
                 resolvedEpisodeSelection = resolvedEpisodeSelection,
                 requestedSubtitleTrackIndex = request.subtitleTrackIndex,
             )
-            val activeProfile = profileRepository.getActiveProfile()
-            val profileId = activeProfile?.id ?: profileRepository.getActiveProfileId()
+            val profileId = activeProfile?.id ?: fallbackProfileId
                 ?: return failure(
                     request.contentId,
                     TvPlayerErrors.NO_PROFILE,
                     diagnosticsCode = PlaybackDiagnosticsCode.NO_ACTIVE_PROFILE,
                 )
-            val configuredAudioLanguage = playerSettingsStore.audioLanguageFlow
-                .first().ifBlank { null }
             val preferredAudioLanguage = configuredAudioLanguage
                 ?: activeProfile?.language.orNullIfBlank()
             val carriedAudioIndex = resolvedEpisodeSelection.audioTrackIndex
@@ -190,8 +226,6 @@ class TvVideoPlaybackStarter(
                     diagnosticsCode = PlaybackDiagnosticsCode.NOT_AUTHENTICATED,
                 )
 
-            val dolbyVision = playerSettingsStore.dolbyVisionPolicySnapshot()
-            val forceHdrPassthrough = playerSettingsStore.forceHdrPassthroughFlow.first()
             val capabilities = request.recoveryStartParams?.capabilities
                 ?: capabilityDetector.detect(dolbyVision = dolbyVision, forceHdrPassthrough = forceHdrPassthrough)
             val playbackContext = request.recoveryStartParams?.clientPlaybackContext
@@ -227,7 +261,7 @@ class TvVideoPlaybackStarter(
             val suppressRewind = request.suppressResumeRewind || request.roomId != null || room != null ||
                 org.siloserver.silo.model.playback.isExplicitStartOver(request.resumePositionOverride)
             // Per-profile setting (default 7; 0 = off). Read once per start.
-            val rewindSeconds = playerSettingsStore.resumeRewindSecondsFlow.first().toDouble()
+            val rewindSeconds = rewindSecondsInt.toDouble()
             fun rewound(position: Double?): Double? = position?.let {
                 applyResumeRewind(
                     resolvedStartPosition = it,
@@ -244,7 +278,6 @@ class TvVideoPlaybackStarter(
                 ),
             )
 
-            val maxBitrateKbps = playerSettingsStore.maxBitrateKbpsFlow.first()
             if (!ownerCurrent() || profileId != expectedMetadataOwner.profileId || serverUrl != expectedMetadataOwner.serverUrl) {
                 return failure(request.contentId, TvPlayerErrors.VIEWER_CHANGED_BEFORE_ADMISSION, diagnosticsCode = PlaybackDiagnosticsCode.START_REQUEST)
             }
@@ -413,6 +446,12 @@ class TvVideoPlaybackStarter(
                 subtitle = null,
                 artworkUrl = watchDetail.backdropUrl?.takeIf { it.isNotBlank() }
                     ?: watchDetail.posterUrl?.takeIf { it.isNotBlank() },
+                logoUrl = watchDetail.logoUrl?.takeIf { it.isNotBlank() }
+                    ?: catalogRepository.getCachedItemDetail(
+                        watchDetail.seriesId ?: request.contentId,
+                        request.libraryId,
+                    )?.logoUrl?.takeIf { it.isNotBlank() },
+                overview = watchDetail.overview?.takeIf { it.isNotBlank() },
                 startPositionSeconds = playerStartPos,
                 sourceStartPositionSeconds = sourceStartPos,
                 serverUrl = serverUrl,
@@ -621,3 +660,15 @@ fun resolveTvServerSubtitleTrackIndex(
 } else {
     requestedSubtitleTrackIndex?.takeIf { it >= 0 }
 }
+
+private data class StartPrefetchBundle(
+    val watchDetail: ApiResult<org.siloserver.silo.model.catalog.WatchDetail>,
+    val activeProfile: org.siloserver.silo.model.profile.Profile?,
+    val fallbackProfileId: String?,
+    val preferredQualityRaw: String?,
+    val configuredAudioLanguage: String?,
+    val dolbyVision: org.siloserver.silo.player.DolbyVisionPolicy.Snapshot,
+    val forceHdrPassthrough: Boolean,
+    val rewindSeconds: Int,
+    val maxBitrateKbps: Int?,
+)

@@ -116,8 +116,12 @@ import org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset
 import org.siloserver.silo.tv.ui.screens.detail.TvDetailSectionHeader
 import org.siloserver.silo.tv.ui.screens.detail.TvRequestFirstFoldDock
 import org.siloserver.silo.tv.ui.screens.detail.tvDetailPageSurfaceColor
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
+import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import org.siloserver.silo.tv.ui.theme.TvRailScrollBehavior
 import org.siloserver.silo.tv.ui.theme.TvSmoothBringIntoViewSpec
 import org.siloserver.silo.tv.ui.theme.tvRailPinOnFocus
@@ -423,6 +427,24 @@ private fun RequestDetailContent(
     val requestsDisabledOnly = detail.request.reason == RequestReason.RequestsDisabled &&
         state.primaryAction !is RequestPrimaryAction.OpenInLibrary
 
+    // Live UK/locale JustWatch streaming availability + native Android TV deep links
+    var watchOffers by remember(detail.mediaType, detail.tmdbId, detail.title) {
+        mutableStateOf<List<WatchProviderOffer>>(emptyList())
+    }
+    LaunchedEffect(detail.mediaType, detail.tmdbId, detail.title, state.primaryAction) {
+        if (state.primaryAction !is RequestPrimaryAction.OpenInLibrary) {
+            watchOffers = TvWatchProvidersClient.fetchOffers(
+                context = context,
+                title = detail.title,
+                mediaType = detail.mediaType,
+                tmdbId = detail.tmdbId,
+                year = detail.year,
+            )
+        } else {
+            watchOffers = emptyList()
+        }
+    }
+
     val castMembers = remember(detail.cast, detail.crew) {
         val seen = HashSet<String>()
         buildList {
@@ -524,50 +546,24 @@ private fun RequestDetailContent(
                             horizontalArrangement = Arrangement.spacedBy(9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (requestsDisabledOnly && playPrimaryTrailer != null) {
-                                SquaredPillSurface(
-                                    kind = PillKind.Primary,
+                            RequestPrimaryActionPill(
+                                state = state,
+                                focusRequester = primaryActionFocusRequester,
+                                onClick = onPrimary,
+                                modifier = Modifier.onFocusChanged { onPrimaryFocusChanged(it.hasFocus) },
+                            )
+                            if (playPrimaryTrailer != null) {
+                                RequestActionPill(
+                                    icon = Icons.Filled.PlayArrow,
+                                    title = "Trailer",
                                     onClick = playPrimaryTrailer,
-                                    modifier = Modifier
-                                        .height(38.dp)
-                                        .onFocusChanged { onPrimaryFocusChanged(it.hasFocus) },
-                                    focusRequester = primaryActionFocusRequester,
-                                    capsule = true,
-                                    stableHero = true,
-                                    contentPadding = PaddingValues(horizontal = 20.dp),
-                                ) { foreground ->
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.PlayArrow,
-                                            contentDescription = null,
-                                            tint = foreground,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Text(
-                                            text = "Watch Trailer",
-                                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 14.sp),
-                                            color = foreground,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
-                            } else {
-                                RequestPrimaryActionPill(
-                                    state = state,
-                                    focusRequester = primaryActionFocusRequester,
-                                    onClick = onPrimary,
-                                    modifier = Modifier.onFocusChanged { onPrimaryFocusChanged(it.hasFocus) },
                                 )
-                                if (playPrimaryTrailer != null) {
-                                    RequestActionPill(
-                                        icon = Icons.Filled.PlayArrow,
-                                        title = "Trailer",
-                                        onClick = playPrimaryTrailer,
-                                    )
-                                }
+                            }
+                            if (watchOffers.isNotEmpty() && state.primaryAction !is RequestPrimaryAction.OpenInLibrary) {
+                                TvWatchProvidersRow(
+                                    offers = watchOffers,
+                                    onLaunch = { offer -> TvWatchProvidersClient.launchOffer(context, offer) },
+                                )
                             }
                             if (state.canCancel) {
                                 RequestActionPill(icon = Icons.Filled.Close, title = stringResource(CommonR.string.requests_action_cancel), onClick = onCancel, focusFallback = actionFocusFallback)
@@ -944,7 +940,7 @@ private fun RequestDetailsFactsSection(
     modifier: Modifier = Modifier,
 ) {
     var factsFocused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(18.dp)
+    val shape = SiloOpsPanelShape
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -956,12 +952,13 @@ private fun RequestDetailsFactsSection(
                 .onFocusChanged { factsFocused = it.isFocused }
                 .focusable()
                 .clip(shape)
-                .background(if (factsFocused) Color(0xEB0E141D) else Color(0xBD0E141D))
+                .background(OpsSurfaceTranslucent)
                 .border(
                     width = if (factsFocused) 1.5.dp else 1.dp,
-                    color = if (factsFocused) Color.White else Color.White.copy(alpha = 0.12f),
+                    color = if (factsFocused) SiloPeach else OpsBorderIdle,
                     shape = shape,
                 )
+                .siloOpsCornerNotch(visible = true, color = SiloPeach.copy(alpha = if (factsFocused) 1f else 0.35f), notchSize = 7.dp)
                 .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(28.dp),
         ) {

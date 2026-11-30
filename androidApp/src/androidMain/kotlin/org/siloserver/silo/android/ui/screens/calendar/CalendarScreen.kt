@@ -403,11 +403,13 @@ private fun CalendarFilterBar(
     val pillX by animateDpAsState(segmentX.value[selectedIndex], CalendarSpring, label = "filterPillX")
     val pillW by animateDpAsState(segmentW.value[selectedIndex], CalendarSpring, label = "filterPillW")
 
+    val barShape = org.siloserver.silo.android.ui.theme.SiloOpsButtonShape
+    val segShape = org.siloserver.silo.android.ui.theme.SiloOpsCompactShape
     Box(
         modifier = modifier
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+            .clip(barShape)
+            .background(org.siloserver.silo.android.ui.theme.OpsSurface)
+            .border(1.dp, org.siloserver.silo.android.ui.theme.OpsBorder, barShape)
             .padding(4.dp),
     ) {
         if (pillW > 0.dp) {
@@ -416,8 +418,8 @@ private fun CalendarFilterBar(
                     .offset(x = pillX)
                     .width(pillW)
                     .height(30.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurface),
+                    .clip(segShape)
+                    .background(org.siloserver.silo.android.ui.theme.MobileThemeState.accent),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -426,7 +428,7 @@ private fun CalendarFilterBar(
                 Box(
                     modifier = Modifier
                         .height(30.dp)
-                        .clip(CircleShape)
+                        .clip(segShape)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -450,10 +452,10 @@ private fun CalendarFilterBar(
                     Text(
                         text = label,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1,
-                        color = if (isSelected) MaterialTheme.colorScheme.background
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        color = if (isSelected) org.siloserver.silo.android.ui.theme.MobileThemeState.onAccent
+                        else org.siloserver.silo.android.ui.theme.OpsMuted,
                     )
                 }
             }

@@ -118,4 +118,5 @@ val networkModule = module {
     }
     single<DiagnosticsApi> { DefaultDiagnosticsApi(get(), gate = get()) }
     single { FanartPluginV2Api(get(), get()) }
+    single { AutomationPluginV2Api(get(), get()) }
 }

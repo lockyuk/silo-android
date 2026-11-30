@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -161,6 +162,7 @@ import org.siloserver.silo.tv.ui.screens.collections.TvCollectionsScreen
 import org.siloserver.silo.tv.ui.screens.home.TvHomeScreen
 import org.siloserver.silo.tv.ui.screens.home.tvHomeBrowseSectionId
 import org.siloserver.silo.tv.ui.screens.libraries.TvLibrariesScreen
+import org.siloserver.silo.tv.ui.screens.ops.TvOpsPortalScreen
 import org.siloserver.silo.tv.ui.screens.personal.TvFavoritesScreen
 import org.siloserver.silo.tv.ui.screens.personal.TvHistoryScreen
 import org.siloserver.silo.tv.ui.screens.personal.TvWatchlistScreen
@@ -743,8 +745,12 @@ fun TvMainShell(
             avatar = activeProfile?.avatarRef() ?: ProfileAvatarRef.None,
             subtitle = subtitle,
             serverName = activeServerEntry?.displayName.orEmpty(),
+            isAdmin = user?.role?.equals("admin", ignoreCase = true) == true &&
+                activeProfile?.isPrimary == true,
         )
     }
+
+    var openServerSettingsOnEntry by remember { mutableStateOf(false) }
 
     val selectedRoot by remember(currentRoute) {
         derivedStateOf { mapRouteToRoot(currentRoute) }
@@ -1060,38 +1066,32 @@ fun TvMainShell(
         )
     }
 
-    // Scroll-driven visibility for the top menu bar. Mirrors Apple's
-    // `TVTopMenuBar` hide-on-scroll behavior (spec A.1): scrolling content
-    // down fades/translates the menu out; scrolling up restores it. The
-    // animation lives entirely in `graphicsLayer` so layout doesn't reflow
-    // beneath the menu while it transitions.
-    // tvOS parity (QA 2026-07-08): the top bar NEVER hides — it floats over
-    // every page and dims to 70% while focus is down in content
-    // (TVTopMenuBar draws no band and has no scroll-hide). The old
-    // scroll-away fade let content slide under the wordmark and left users
-    // with an invisible bar to navigate back to.
-    val menuVisibility = remember { Animatable(1f) }
+    // Collapsible top menu: hidden behind the compact top-middle marker while
+    // browsing content, dropping open smoothly when focus enters the menu bar.
+    var isRailDrilled by remember { mutableStateOf(false) }
+    val menuVisibility = remember { Animatable(0f) }
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {}
     }
 
-    // When focus is handed back to the top menu (Up at the top content row, or
-    // closing the profile panel), the scroll-driven fade may have slid the menu
-    // off-screen (visibility 0). Snap it back to fully visible first so we don't
-    // focus an invisible bar. Guarded on >0 so it never runs on first compose.
     LaunchedEffect(focusState.menuFocusRequest) {
         if (focusState.menuFocusRequest > 0 && menuVisibility.value < 1f) {
-            menuVisibility.animateTo(1f)
+            menuVisibility.animateTo(1f, androidx.compose.animation.core.tween(160))
         }
     }
 
-    // Belt-and-braces for the same bug via ANY focus path (geometric D-pad Up,
-    // Back-to-menu, panel close): a bar that owns focus must be visible —
-    // QA 2026-07-08 reported the calendar's scroll-fade leaving an invisible,
-    // focused menu until the user scrolled all the way back up.
-    LaunchedEffect(focusState.isMenuFocused) {
-        if (focusState.isMenuFocused && menuVisibility.value < 1f) {
-            menuVisibility.animateTo(1f)
+    LaunchedEffect(focusState.isMenuFocused, isRailDrilled) {
+        val showBar = focusState.isMenuFocused || isRailDrilled
+        if (showBar) {
+            if (menuVisibility.value < 1f) {
+                menuVisibility.animateTo(1f, androidx.compose.animation.core.tween(160))
+            }
+        } else {
+            // Brief grace prevents flicker during tab -> sub-bar focus handoff.
+            kotlinx.coroutines.delay(90)
+            if (!focusState.isMenuFocused && !isRailDrilled && menuVisibility.value > 0f) {
+                menuVisibility.animateTo(0f, androidx.compose.animation.core.tween(140))
+            }
         }
     }
 
@@ -1136,7 +1136,13 @@ fun TvMainShell(
         }
     }
 
-    var isRailDrilled by remember { mutableStateOf(false) }
+    LaunchedEffect(accountSnapshot.isAdmin, accountSnapshot.displayName, accountSnapshot.serverName, currentRoute) {
+        val loaded = accountSnapshot.displayName != null || accountSnapshot.serverName.isNotEmpty()
+        if (loaded && !accountSnapshot.isAdmin && currentRoute == TvMainRoute.OpsPortal.route) {
+            navigateToRoute(firstTvRoute())
+        }
+    }
+
     var railDrillOutRequest by remember { mutableIntStateOf(0) }
 
     fun handleShellBack(): Boolean {
@@ -1314,20 +1320,6 @@ fun TvMainShell(
                     val railHidden = currentRoute == TvMainRoute.Settings.route ||
                         currentRoute == TvMainRoute.RequestDetail.ROUTE
                     when {
-                        !railHidden &&
-                            !(currentRoute == TvMainRoute.Search.route && searchInputHasFocus) &&
-                            ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft -> {
-                            val isRepeat = ev.nativeKeyEvent.repeatCount > 0
-                            val moved = focusManager.moveFocus(FocusDirection.Left)
-                            val escapedContent = moved && !contentHasFocus
-                            if (shouldRequestMenuAfterContentUp(moved && !escapedContent, isRepeat)) {
-                                focusState.requestMenuFocusIfAvailable(
-                                    selectedMenuFocusTarget,
-                                    allowNullTarget = currentRoute == TvMainRoute.Search.route,
-                                )
-                            }
-                            true
-                        }
                         ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp -> {
                             val isRepeat = ev.nativeKeyEvent.repeatCount > 0
                             val contentHandledUp = contentUpFallback?.invoke(isRepeat)
@@ -1335,7 +1327,8 @@ fun TvMainShell(
                                 if (shouldRequestMenuAfterContentUp(contentHandledUp, isRepeat)) {
                                     focusState.requestMenuFocusIfAvailable(
                                         selectedMenuFocusTarget,
-                                        allowNullTarget = currentRoute == TvMainRoute.Search.route,
+                                        allowNullTarget = currentRoute == TvMainRoute.Search.route ||
+                                            currentRoute == TvMainRoute.OpsPortal.route,
                                     )
                                 }
                             } else {
@@ -1344,7 +1337,8 @@ fun TvMainShell(
                                 if (shouldRequestMenuAfterContentUp(moved && !escapedContent, isRepeat)) {
                                     focusState.requestMenuFocusIfAvailable(
                                         selectedMenuFocusTarget,
-                                        allowNullTarget = currentRoute == TvMainRoute.Search.route,
+                                        allowNullTarget = currentRoute == TvMainRoute.Search.route ||
+                                            currentRoute == TvMainRoute.OpsPortal.route,
                                     )
                                 }
                             }
@@ -1360,8 +1354,20 @@ fun TvMainShell(
                 modifier = Modifier.fillMaxSize(),
                 // Middle ground between the 700ms default and phone-snappy 200ms
                 // for tab-content switches (matches TvPageFadeDurationMs = 500).
-                enterTransition = { fadeIn(tween(500)) },
-                exitTransition = { fadeOut(tween(500)) },
+                enterTransition = {
+                    if (org.siloserver.silo.tv.ui.theme.TvPerformanceProfile.lowPowerMode) {
+                        androidx.compose.animation.EnterTransition.None
+                    } else {
+                        fadeIn(tween(180))
+                    }
+                },
+                exitTransition = {
+                    if (org.siloserver.silo.tv.ui.theme.TvPerformanceProfile.lowPowerMode) {
+                        androidx.compose.animation.ExitTransition.None
+                    } else {
+                        fadeOut(tween(180))
+                    }
+                },
                 popEnterTransition = { fadeIn(tween(500)) },
                 popExitTransition = { fadeOut(tween(500)) },
             ) {
@@ -1453,8 +1459,10 @@ fun TvMainShell(
                         onExploreSection = { section, libraryId -> openLibrarySection(section, libraryId, null) },
                         onLibraryCollectionClick = openLibraryCollectionDetail,
                         onUserCollectionClick = openCollectionDetail,
+                        onOpenBoxSet = onOpenBoxSet,
                         onInitialContentFocus = { focusState.closeProfileMenuForContent() },
                         onPlayShuffle = onPlayShuffle,
+                        onPlayItem = onPlayItem,
                     )
                 }
                 shellComposable(TvMainRoute.Libraries.route) {
@@ -1463,8 +1471,10 @@ fun TvMainShell(
                         onExploreSection = { section, libraryId -> openLibrarySection(section, libraryId, null) },
                         onLibraryCollectionClick = openLibraryCollectionDetail,
                         onUserCollectionClick = openCollectionDetail,
+                        onOpenBoxSet = onOpenBoxSet,
                         onInitialContentFocus = { focusState.closeProfileMenuForContent() },
                         onPlayShuffle = onPlayShuffle,
+                        onPlayItem = onPlayItem,
                     )
                 }
                 // Content-type tabs (Skyline §3.1). Each renders the library
@@ -1485,10 +1495,12 @@ fun TvMainShell(
                         },
                         onLibraryCollectionClick = openLibraryCollectionDetail,
                         onUserCollectionClick = openCollectionDetail,
+                        onOpenBoxSet = onOpenBoxSet,
                         onExploreSection = openLibrarySection,
                         onInitialContentFocus = { focusState.closeProfileMenuForContent() },
                         onContentUpFallbackChanged = onContentUpFallback,
                         onPlayShuffle = onPlayShuffle,
+                        onPlayItem = onPlayItem,
                     )
                 }
                 shellComposable(TvMainRoute.Series.route) {
@@ -1508,6 +1520,7 @@ fun TvMainShell(
                         onInitialContentFocus = { focusState.closeProfileMenuForContent() },
                         onContentUpFallbackChanged = onContentUpFallback,
                         onPlayShuffle = onPlayShuffle,
+                        onPlayItem = onPlayItem,
                     )
                 }
                 shellComposable(TvMainRoute.Music.route) {
@@ -1527,6 +1540,7 @@ fun TvMainShell(
                         onInitialContentFocus = { focusState.closeProfileMenuForContent() },
                         onContentUpFallbackChanged = onContentUpFallback,
                         onPlayShuffle = onPlayShuffle,
+                        onPlayItem = onPlayItem,
                     )
                 }
                 shellComposable(TvMainRoute.Audiobooks.route) {
@@ -1546,12 +1560,14 @@ fun TvMainShell(
                         onInitialContentFocus = { focusState.closeProfileMenuForContent() },
                         onContentUpFallbackChanged = onContentUpFallback,
                         onPlayShuffle = onPlayShuffle,
+                        onPlayItem = onPlayItem,
                     )
                 }
                 shellComposable(TvMainRoute.ForYou.route) {
                     TvRecommendationsScreen(
                         onSavedListItemClick = openContentItemDetail,
                         onRecommendationItemClick = openForYouItemDetail,
+                        onPlayItem = onPlayItem,
                         onInitialContentFocus = { focusState.closeProfileMenuForContent() },
                         focusRequest = contentFocusRequest,
                         detailReturnFocusRequest = forYouDetailReturnFocusState.requestId,
@@ -1629,12 +1645,25 @@ fun TvMainShell(
                         homeSectionsViewModel = homeViewModel,
                         onManageServers = onManageServers,
                         onOpenDiagnosticsReport = onOpenDiagnosticsReport,
-                        initialManageServersFocus = returnToManageServers,
-                        onManageServersReturnFocusConsumed = onManageServersReturnFocusConsumed,
+                        initialManageServersFocus = returnToManageServers || openServerSettingsOnEntry,
+                        onManageServersReturnFocusConsumed = {
+                            openServerSettingsOnEntry = false
+                            onManageServersReturnFocusConsumed()
+                        },
                         onSignOut = onSignOut,
                         onSwitchProfile = onSwitchProfile,
                         onNavigateHome = {
                             navigateToRoute(firstTvRoute())
+                        },
+                        onInitialContentFocus = { focusState.closeProfileMenuForContent() },
+                    )
+                }
+                shellComposable(TvMainRoute.OpsPortal.route) {
+                    TvOpsPortalScreen(
+                        onOpenSettings = {
+                            openServerSettingsOnEntry = true
+                            navigateToRoute(TvMainRoute.Settings.route)
+                            moveFocusToContent(TvMainRoute.Settings.route)
                         },
                         onInitialContentFocus = { focusState.closeProfileMenuForContent() },
                     )
@@ -1718,7 +1747,9 @@ fun TvMainShell(
                 val activePill = pillSelections[type] ?: TvLibraryPill.Recommended
                 val onThisRoot = selectedRoot == TvRootDestination.LibraryType(type)
                 val pills = TvLibraryPill.set(type).filter { pill ->
-                    pill != TvLibraryPill.Collections || (librariesWithCollections?.contains(activeLib.id) ?: true)
+                    pill != TvLibraryPill.Collections ||
+                        type == TvLibraryTabType.Movies ||
+                        (librariesWithCollections?.contains(activeLib.id) ?: true)
                 }
                 buildList {
                     pills.forEach { pill ->
@@ -1906,6 +1937,8 @@ fun TvMainShell(
             } else {
                 menuVisibility.value
             },
+            showCollapsedMarker = currentRoute != TvMainRoute.Settings.route &&
+                currentRoute != TvMainRoute.RequestDetail.ROUTE,
             openPanel = null,
             onDwell = {},
             onEnterPanel = {},
@@ -1913,13 +1946,25 @@ fun TvMainShell(
             librarySubItems = buildLibrarySubItems,
             forYouSubItems = forYouSubItems,
             profileSubItems = profileSubItems,
+            extraRailItem = if (accountSnapshot.isAdmin) {
+                TvRailSubItem(
+                    id = "ops_portal",
+                    label = "Ops Portal",
+                    icon = Icons.Outlined.Dns,
+                    isActive = currentRoute == TvMainRoute.OpsPortal.route,
+                    onClick = { navigateToRoute(TvMainRoute.OpsPortal.route) },
+                )
+            } else {
+                null
+            },
             isProfileSectionActive = currentRoute == TvMainRoute.History.route ||
                 currentRoute == TvMainRoute.Requests.route ||
                 currentRoute == TvMainRoute.Settings.route,
             onDrillStateChanged = { isRailDrilled = it },
             drillOutRequest = railDrillOutRequest,
             modifier = Modifier
-                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
                 .zIndex(2f),
         )
 
@@ -1959,10 +2004,12 @@ private fun TvLibraryTypeContent(
         libraryType: String,
     ) -> Unit,
     onUserCollectionClick: (collectionId: String, title: String) -> Unit,
+    onOpenBoxSet: (CatalogBoxSet) -> Unit = {},
     onExploreSection: (org.siloserver.silo.model.section.ResolvedSection, Int, String?) -> Unit,
     onInitialContentFocus: () -> Unit,
     onContentUpFallbackChanged: ((((Boolean) -> Boolean)?) -> Unit)? = null,
     onPlayShuffle: (shuffle: org.siloserver.silo.model.shuffle.Shuffle, libraryId: Int?) -> Unit = { _, _ -> },
+    onPlayItem: ((contentId: String, type: String?, resumePositionSeconds: Double?) -> Unit)? = null,
 ) {
     if (library == null) {
         // Only assert "no libraries" once loading has settled AND this type
@@ -2006,12 +2053,14 @@ private fun TvLibraryTypeContent(
                     onLibraryCollectionClick(library.id, collectionId, title, library.type)
                 }
             },
+            onBoxSetClick = onOpenBoxSet,
             onExploreSection = { section -> onExploreSection(section, library.id, type.mediaScope(library)) },
             onInitialContentFocus = onInitialContentFocus,
             initialSection = selectedPill.toLibraryTab(),
             sectionRequestNonce = sectionRequestNonce,
             onContentUpFallbackChanged = onContentUpFallbackChanged,
             onShuffleStarted = { shuffle -> onPlayShuffle(shuffle, library.id) },
+            onPlayItem = onPlayItem,
         )
     }
 }

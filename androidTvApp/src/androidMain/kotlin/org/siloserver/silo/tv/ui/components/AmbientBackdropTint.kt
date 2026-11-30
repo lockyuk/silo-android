@@ -19,7 +19,11 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import org.siloserver.silo.model.section.SectionItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.siloserver.silo.tv.data.preferences.TvAccentTheme
+import org.siloserver.silo.tv.data.preferences.TvThemeState
+import org.siloserver.silo.tv.ui.theme.TvPerformanceProfile
 
 /**
  * Shared "ambient backdrop accent" published by the focused hero on Home and
@@ -64,6 +68,7 @@ class AmbientBackdropTintState internal constructor(
         // on, or after the backdrop upgraded under enrichment.
         if (pendingUrl.value == url) {
             _accent.value = accent
+            TvThemeState.updateDynamicTint(accent)
         }
     }
 
@@ -89,9 +94,17 @@ fun rememberAmbientBackdropTintState(): AmbientBackdropTintState {
     val context = LocalContext.current
     val state = remember { AmbientBackdropTintState() }
 
-    LaunchedEffect(state.pendingUrl.value) {
+    LaunchedEffect(state.pendingUrl.value, TvThemeState.selectedTheme, TvPerformanceProfile.lowPowerMode) {
         val url = state.pendingUrl.value
         if (url.isNullOrBlank()) {
+            state.acceptAccent(url, null)
+            return@LaunchedEffect
+        }
+
+        // Fixed Silo Ops themes (Warm Peach, Cobalt, etc.) and Fire TV low-power
+        // mode skip software-bitmap palette decodes entirely — eliminates GC
+        // pauses on every D-pad focus tick.
+        if (TvThemeState.selectedTheme != TvAccentTheme.DynamicArtwork || TvPerformanceProfile.lowPowerMode) {
             state.acceptAccent(url, null)
             return@LaunchedEffect
         }
@@ -104,6 +117,9 @@ fun rememberAmbientBackdropTintState(): AmbientBackdropTintState {
             state.acceptAccent(url, cached)
             return@LaunchedEffect
         }
+
+        // Skip intermediate software-bitmap palette decodes while scrubbing rapidly.
+        delay(120)
 
         val accent: Color? = withContext(Dispatchers.IO) {
             runCatching {

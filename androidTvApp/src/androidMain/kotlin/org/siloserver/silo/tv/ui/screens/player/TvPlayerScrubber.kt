@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import org.siloserver.silo.common.player.rememberPlayerEndTimeLabel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -74,6 +73,13 @@ import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.i18n.isRightToLeftText
 import org.siloserver.silo.domain.player.MarkerKind
 import org.siloserver.silo.domain.player.MarkerTimeline
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurface
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+import org.siloserver.silo.tv.ui.theme.SiloOpsCardShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 
 /**
  * Glass-capsule scrubber matching `iosApp/.../tvOS/TVPlayerScrubber.swift`.
@@ -256,18 +262,18 @@ fun TvPlayerScrubber(
 
     val trackHeight by animateDpAsState(
         targetValue = when {
-            isTimelineScrubbing -> 7.dp
-            isFocused -> 5.dp
-            else -> 4.dp
+            isTimelineScrubbing -> 5.5.dp
+            isFocused -> 4.5.dp
+            else -> 3.5.dp
         },
         animationSpec = tween(120),
         label = "scrubberTrackHeight",
     )
     val puckSize by animateDpAsState(
         targetValue = when {
-            isTimelineScrubbing -> 21.dp
-            isFocused -> 21.dp
-            else -> 15.dp
+            isTimelineScrubbing -> 13.dp
+            isFocused -> 12.dp
+            else -> 10.dp
         },
         animationSpec = tween(120),
         label = "scrubberPuckSize",
@@ -283,7 +289,7 @@ fun TvPlayerScrubber(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 6.dp),
+                .padding(bottom = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -300,40 +306,32 @@ fun TvPlayerScrubber(
                         append(it.uppercase())
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(TvPlayerChrome.Accent.copy(alpha = 0.16f))
-                        .border(1.dp, TvPlayerChrome.Accent.copy(alpha = 0.42f), RoundedCornerShape(99.dp))
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = chapterLabel,
-                        style = TvPlayerType.Chip.copy(color = TvPlayerChrome.Accent),
-                        maxLines = 1,
-                    )
-                }
+                Text(
+                    text = chapterLabel,
+                    style = TvPlayerType.Eyebrow.copy(
+                        color = TvPlayerChrome.Accent.copy(alpha = 0.88f),
+                    ),
+                    maxLines = 1,
+                )
             }
             Spacer(modifier = Modifier.weight(1f))
             val remainingSec = (durationSec - labelPositionSec).coerceAtLeast(0.0)
-            val endTimeLabel = rememberPlayerEndTimeLabel(remainingSec, playbackSpeed)
+            // Top-right HUD clock badge already shows ENDS HH:MM while controls are up,
+            // keeping this right-edge readout minimal (-HH:MM:SS).
             val remaining = formatRemainingTime(remainingSec)
                 .let { if (isRightToLeftText()) "\u2066$it\u2069" else it } // i18n-ignore: isolate marks
             Text(
-                text = listOfNotNull(
-                    remaining,
-                    endTimeLabel,
-                ).joinToString(" · "),
+                text = remaining,
                 style = TvPlayerType.Time.copy(color = TvPlayerChrome.Graphite),
             )
         }
-        Box(modifier = Modifier.fillMaxWidth().height(28.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().height(20.dp)) {
 
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.Center)
-                .requiredHeight(28.dp)
+                .requiredHeight(20.dp)
                 .focusRequester(onRequestFocus)
                 .onFocusChanged { /* state collected via interactionSource */ }
                 .focusable(interactionSource = interactionSource)
@@ -441,9 +439,9 @@ fun TvPlayerScrubber(
             // drawn as one segmented bar: chapter starts become 2dp gaps rather
             // than ticks.
             val trackAlpha = when {
-                isTimelineScrubbing -> 0.45f
-                isFocused -> 0.32f
-                else -> 0.22f
+                isTimelineScrubbing -> 0.36f
+                isFocused -> 0.28f
+                else -> 0.20f
             }
             val bandAlpha = if (isTimelineScrubbing || isFocused) 0.45f else 0.34f
             val markerBands = if (durationSec > 0) {
@@ -473,7 +471,7 @@ fun TvPlayerScrubber(
                 drawTvSegmentedTrack(
                     chapterFractions = chapterFractions,
                     trackColor = Color.White.copy(alpha = trackAlpha),
-                    bufferedColor = Color.White.copy(alpha = 0.20f),
+                    bufferedColor = Color.White.copy(alpha = 0.10f),
                     playedColor = TvPlayerChrome.Accent,
                     playedFraction = totalProgress,
                     bufferedFraction = bufferedFrac.coerceAtLeast(totalProgress),
@@ -481,28 +479,39 @@ fun TvPlayerScrubber(
                 )
             }
 
-            // Glowing warm-peach-ringed playhead puck (always visible as a sleek
-            // 12dp marker at rest, expanding cleanly when focused or scrubbing).
+            // Modern luminous solid Warm Peach playhead dot with subtle outer halo.
+            val haloSize = puckSize + if (isFocused || isTimelineScrubbing) 8.dp else 6.dp
+            val haloSizePx = with(density) { haloSize.toPx() }
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .offset {
                         IntOffset(
-                            x = (barWidthPx * totalProgress - puckSizePx / 2f).roundToInt(),
+                            x = (barWidthPx * totalProgress - haloSizePx / 2f).roundToInt(),
                             y = 0,
                         )
                     }
-                    .size(puckSize)
-                    .shadow(10.dp, CircleShape, clip = false)
+                    .size(haloSize)
                     .clip(CircleShape)
-                    .background(Color.White)
-                    .border(2.dp, TvPlayerChrome.Accent, CircleShape),
-            )
+                    .background(
+                        TvPlayerChrome.Accent.copy(
+                            alpha = if (isFocused || isTimelineScrubbing) 0.28f else 0.18f,
+                        ),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(puckSize)
+                        .clip(CircleShape)
+                        .background(TvPlayerChrome.Accent),
+                )
+            }
 
             if (isScrubbing && previewThumbnail != null) {
                 var cardSize by remember { mutableStateOf(IntSize.Zero) }
                 val liftPx = with(density) { (if (autoSeekRate != 0) 52.dp else 22.dp).toPx() }
-                val cardShape = RoundedCornerShape(12.dp)
+                val cardShape = SiloOpsPanelShape
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
@@ -514,9 +523,8 @@ fun TvPlayerScrubber(
                             val x = (barWidthPx * totalProgress - cardSize.width / 2f).roundToInt().coerceIn(0, maxX)
                             IntOffset(x, -(liftPx + cardSize.height / 2f).roundToInt())
                         }
-                        .shadow(14.dp, cardShape, clip = false)
                         .clip(cardShape)
-                        .background(TvPlayerChrome.Smoke)
+                        .background(OpsSurface)
                         .border(1.5.dp, TvPlayerChrome.Accent, cardShape)
                         .padding(5.dp),
                 ) {
@@ -527,7 +535,7 @@ fun TvPlayerScrubber(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(176.dp, 99.dp)
-                                .clip(RoundedCornerShape(8.dp)),
+                                .clip(SiloOpsCardShape),
                         )
                         if (activeChapter != null) {
                             val cardChapterLabel = buildString {
@@ -542,9 +550,9 @@ fun TvPlayerScrubber(
                                 modifier = Modifier
                                     .align(Alignment.TopStart)
                                     .padding(6.dp)
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .background(Color(0xD90E141D))
-                                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(99.dp))
+                                    .clip(SiloOpsCompactButtonShape)
+                                    .background(OpsSurfaceTranslucent)
+                                    .border(1.dp, TvPlayerChrome.Accent.copy(alpha = 0.45f), SiloOpsCompactButtonShape)
                                     .padding(horizontal = 7.dp, vertical = 2.dp),
                             ) {
                                 Text(
@@ -636,9 +644,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTvSegmentedTrac
 private fun TvScrubberAutoSeekChip(rate: Int, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
-            .shadow(8.dp, RoundedCornerShape(percent = 50), clip = false)
-            .clip(RoundedCornerShape(percent = 50))
-            .background(Color.White)
+            .clip(SiloOpsCompactButtonShape)
+            .background(TvPlayerChrome.Accent)
+            .border(1.dp, TvPlayerChrome.Accent, SiloOpsCompactButtonShape)
             .padding(horizontal = 9.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -646,12 +654,12 @@ private fun TvScrubberAutoSeekChip(rate: Int, modifier: Modifier = Modifier) {
         Icon(
             imageVector = if (rate < 0) Icons.Filled.FastRewind else Icons.Filled.FastForward,
             contentDescription = null,
-            tint = Color.Black,
+            tint = TvPlayerChrome.Ink,
             modifier = Modifier.size(12.dp),
         )
         Text(
             text = "${abs(rate)}x", // i18n-ignore
-            color = Color.Black,
+            color = TvPlayerChrome.Ink,
             maxLines = 1,
             softWrap = false,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),

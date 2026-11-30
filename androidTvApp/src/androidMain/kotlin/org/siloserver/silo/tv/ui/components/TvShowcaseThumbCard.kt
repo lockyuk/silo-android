@@ -23,6 +23,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -73,6 +74,7 @@ fun TvShowcaseThumbCard(
 
     val shape = TvShowcaseThumbShape
     val scale = cardFocusedScale(1.06f)
+    val decodeSizePx = with(LocalDensity.current) { width.roundToPx() }
 
     Box(modifier = modifier.width(width).aspectRatio(16f / 9f)) {
         Card(
@@ -108,6 +110,7 @@ fun TvShowcaseThumbCard(
                     thumbhash = imageThumbhash,
                     contentDescription = title,
                     contentScale = ContentScale.Crop,
+                    decodeSizePx = decodeSizePx,
                     modifier = Modifier.fillMaxSize(),
                     defaultArtwork = DefaultArtworkKind.forItemType(mediaType),
                 )
@@ -116,13 +119,7 @@ fun TvShowcaseThumbCard(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.00f to Color.Transparent,
-                                0.45f to Color.Transparent,
-                                1.00f to Color.Black.copy(alpha = if (isFocused) 0.76f else 0.84f),
-                            ),
-                        ),
+                        .background(if (isFocused) TvShowcaseThumbScrimFocused else TvShowcaseThumbScrimRest),
                 )
 
                 Text(
@@ -164,3 +161,13 @@ fun TvShowcaseThumbCard(
 
 val TvShowcaseThumbWidth: Dp = 156.dp
 private val TvShowcaseThumbShape = RoundedCornerShape(10.dp)
+private val TvShowcaseThumbScrimFocused = Brush.verticalGradient(
+    0.00f to Color.Transparent,
+    0.45f to Color.Transparent,
+    1.00f to Color.Black.copy(alpha = 0.76f),
+)
+private val TvShowcaseThumbScrimRest = Brush.verticalGradient(
+    0.00f to Color.Transparent,
+    0.45f to Color.Transparent,
+    1.00f to Color.Black.copy(alpha = 0.84f),
+)

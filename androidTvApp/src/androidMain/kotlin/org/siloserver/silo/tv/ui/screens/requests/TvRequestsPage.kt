@@ -9,6 +9,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.draw.clip
@@ -55,6 +56,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -67,6 +69,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.launch
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -124,9 +132,14 @@ import org.siloserver.silo.tv.ui.focus.TvReturnTarget
 import org.siloserver.silo.tv.ui.focus.resolveTvReturnTarget
 import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
 import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
 import org.siloserver.silo.tv.ui.theme.Spacing
 import org.siloserver.silo.tv.ui.theme.TvSkyline
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import org.siloserver.silo.viewmodel.MyRequestsViewModel
 import org.siloserver.silo.viewmodel.RequestsViewModel
 import org.siloserver.silo.common.i18n.LocaleInteger
@@ -175,7 +188,9 @@ fun TvRequestsPage(
 
     val mineTitle = stringResource(CommonR.string.requests_yourRequests)
     val discoverLabel = stringResource(CommonR.string.requests_hub_discover)
-    val rows = if (hasLoaded) tvRequestRows(hubState.myRequests, hubState.sections, mineTitle, discoverLabel) else emptyList()
+    val rows = remember(hasLoaded, hubState.myRequests, hubState.sections, mineTitle, discoverLabel) {
+        if (hasLoaded) tvRequestRows(hubState.myRequests, hubState.sections, mineTitle, discoverLabel) else emptyList()
+    }
     // A failed cancel's or removal's reason, or a removal's confirmation, shows
     // for a few seconds. The view models outlive this page's composition (a
     // detail push and Back re-enter it), so remember what was already shown
@@ -305,13 +320,14 @@ fun TvRequestsPage(
         }
         // Top-right mode switcher (Discover | Request Status)
         @OptIn(ExperimentalTvMaterial3Api::class)
+        val switcherShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = 22.dp, end = Spacing.safeArea)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xC7080B10))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                .clip(switcherShape)
+                .background(Color(0xD80E141D))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), switcherShape)
                 .padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -321,7 +337,7 @@ fun TvRequestsPage(
                 true to "Request Status (${hubState.myRequests.size})",
             ).forEach { (timelineMode, label) ->
                 val selected = showStatusTimeline == timelineMode
-                val pillShape = RoundedCornerShape(999.dp)
+                val pillShape = switcherShape
                 Surface(
                     onClick = { showStatusTimeline = timelineMode },
                     shape = ClickableSurfaceDefaults.shape(pillShape),
@@ -331,15 +347,17 @@ fun TvRequestsPage(
                         focusedContainerColor = SiloPeach,
                         focusedContentColor = SiloOnPeach,
                     ),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                     border = ClickableSurfaceDefaults.border(
                         border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
-                        focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = pillShape),
+                        focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = pillShape),
                     ),
                 ) {
                     Text(
                         text = label,
                         fontSize = 11.5.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                         maxLines = 1,
                     )
@@ -354,7 +372,7 @@ fun TvRequestsPage(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = TvSkyline.safeAreaX, bottom = 20.dp)
-                    .background(DarkSurfaceElevated.copy(alpha = 0.92f), RoundedCornerShape(50))
+                    .background(OpsSurfaceTranslucent, SiloOpsCompactButtonShape)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
@@ -420,9 +438,11 @@ private fun TvRequestsFeed(
 ) {
     val tintState = rememberAmbientBackdropTintState()
     val bandState = rememberLazyListState()
+    val feedScope = rememberCoroutineScope()
     val rowStates = remember { mutableMapOf<String, LazyListState>() }
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
     fun requesterFor(key: String) = requesters.getOrPut(key) { FocusRequester() }
+    var rowRelocationInFlight by remember { mutableStateOf(false) }
 
     var focusedKey by remember { mutableStateOf<String?>(null) }
     /** The card holding focus right now, for confirming an entry claim landed on its target. */
@@ -445,15 +465,18 @@ private fun TvRequestsFeed(
     }
     var previewKey by remember { mutableStateOf<String?>(null) }
     val latestRows by rememberUpdatedState(rows)
-
-    fun locate(key: String?): Pair<Int, Int>? {
-        if (key == null) return null
-        latestRows.forEachIndexed { rowIndex, row ->
-            val itemIndex = row.items.indexOfFirst { row.key(it) == key }
-            if (itemIndex >= 0) return rowIndex to itemIndex
+    val keyLocationMap = remember(rows) {
+        buildMap {
+            rows.forEachIndexed { rowIndex, row ->
+                row.items.forEachIndexed { itemIndex, item ->
+                    put(row.key(item), rowIndex to itemIndex)
+                }
+            }
         }
-        return null
     }
+    val latestKeyLocationMap by rememberUpdatedState(keyLocationMap)
+
+    fun locate(key: String?): Pair<Int, Int>? = key?.let { latestKeyLocationMap[it] }
 
     /** Scrolls [key]'s card into view and claims focus for it. */
     suspend fun focusCard(key: String): TvObservedFocusResult {
@@ -475,7 +498,11 @@ private fun TvRequestsFeed(
     LaunchedEffect(focusRequest) {
         val fromBar = focusRequest != appliedFocusRequest
         appliedFocusRequest = focusRequest
-        val first = latestRows.first().let { it.key(it.items.first()) }
+        val first = latestRows.firstOrNull { it.items.isNotEmpty() }?.let { it.key(it.items.first()) }
+            ?: run {
+                onFocusHandoffFailed()
+                return@LaunchedEffect
+            }
         val target = if (fromBar) first else lastFocusedKey?.takeIf { locate(it) != null } ?: first
         val result = focusCard(target)
         if (result == TvObservedFocusResult.Focused) onInitialContentFocus() else onFocusHandoffFailed()
@@ -543,12 +570,62 @@ private fun TvRequestsFeed(
             )
             preview?.let { previews[it.content.id] = it }
 
+            fun relocateRow(targetRowIndex: Int) {
+                val targetRow = latestRows.getOrNull(targetRowIndex) ?: return
+                if (targetRow.items.isEmpty()) return
+                val targetRowState = rowStates.getOrPut(targetRow.id) { LazyListState() }
+                val targetItemIdx = targetRowState.firstVisibleItemIndex.coerceIn(0, targetRow.items.lastIndex)
+                val targetKey = targetRow.key(targetRow.items[targetItemIdx])
+                rowRelocationInFlight = true
+                feedScope.launch {
+                    try {
+                        bandState.animateScrollToItem(targetRowIndex)
+                        requestFocusUntilObserved(
+                            maxAttempts = TvContentInitialFocusMaxAttempts,
+                            awaitAttempt = { withFrameNanos { } },
+                            requestFocus = { requesterFor(targetKey).requestFocus() },
+                            isFocused = { focusedCardKey == targetKey },
+                        )
+                    } finally {
+                        rowRelocationInFlight = false
+                    }
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(bandHeight)
                     .align(Alignment.BottomStart)
-                    .clipToBounds(),
+                    .clipToBounds()
+                    .onPreviewKeyEvent { ev ->
+                        if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        if (rowRelocationInFlight && (ev.key == Key.DirectionDown || ev.key == Key.DirectionUp)) {
+                            return@onPreviewKeyEvent true
+                        }
+                        val currentRow = focusedRowIndex ?: bandState.firstVisibleItemIndex.coerceIn(0, latestRows.lastIndex.coerceAtLeast(0))
+                        when (ev.key) {
+                            Key.DirectionDown -> {
+                                val nextRow = (currentRow + 1..latestRows.lastIndex).firstOrNull { latestRows[it].items.isNotEmpty() }
+                                if (nextRow != null) {
+                                    relocateRow(nextRow)
+                                    true
+                                } else {
+                                    true
+                                }
+                            }
+                            Key.DirectionUp -> {
+                                val prevRow = (currentRow - 1 downTo 0).firstOrNull { latestRows[it].items.isNotEmpty() }
+                                if (prevRow != null) {
+                                    relocateRow(prevRow)
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            else -> false
+                        }
+                    },
             ) {
                 LazyColumn(
                     state = bandState,
@@ -556,7 +633,11 @@ private fun TvRequestsFeed(
                     verticalArrangement = Arrangement.spacedBy(TvSkylineRowPreviewSpacing),
                     contentPadding = PaddingValues(bottom = trailingPadding),
                 ) {
-                    itemsIndexed(rows, key = { _, row -> row.id }) { rowIndex, row ->
+                    itemsIndexed(
+                        rows,
+                        key = { _, row -> row.id },
+                        contentType = { _, _ -> "request-row" },
+                    ) { rowIndex, row ->
                         val rowState = rowStates.getOrPut(row.id) { LazyListState() }
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             TvSectionHeader(
@@ -564,9 +645,18 @@ private fun TvRequestsFeed(
                                 eyebrow = row.label,
                                 modifier = Modifier.padding(start = TvSkyline.safeAreaX, end = Spacing.safeArea),
                             )
+                            val firstRowItemKey = row.items.firstOrNull()?.let(row::key)
                             LazyRow(
                                 state = rowState,
-                                modifier = Modifier.focusRestorer(),
+                                modifier = Modifier
+                                    .focusGroup()
+                                    .then(
+                                        if (firstRowItemKey != null) {
+                                            Modifier.focusRestorer(requesterFor(firstRowItemKey))
+                                        } else {
+                                            Modifier.focusRestorer()
+                                        },
+                                    ),
                                 horizontalArrangement = Arrangement.spacedBy(TvSkylineItemSpacing),
                                 contentPadding = PaddingValues(
                                     start = TvSkyline.safeAreaX,
@@ -575,7 +665,16 @@ private fun TvRequestsFeed(
                                     bottom = TvSkylineRowCardVerticalPadding,
                                 ),
                             ) {
-                                itemsIndexed(row.items, key = { _, item -> item.id }) { index, item ->
+                                itemsIndexed(
+                                    row.items,
+                                    key = { _, item -> item.id },
+                                    contentType = { _, item ->
+                                        when (item) {
+                                            is TvRequestItem.Record -> "request-record"
+                                            is TvRequestItem.Result -> "request-result"
+                                        }
+                                    },
+                                ) { index, item ->
                                     val key = row.key(item)
                                     val cardModifier = Modifier.onFocusChanged {
                                         if (it.hasFocus) {
@@ -947,10 +1046,11 @@ private fun TvRequestTimelineView(
         )
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xC20E141D))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+                .clip(SiloOpsPanelShape)
+                .background(OpsSurfaceTranslucent)
+                .border(1.dp, OpsBorderIdle, SiloOpsPanelShape)
+                .siloOpsCornerNotch(visible = true, color = SiloPeach.copy(alpha = 0.45f), notchSize = 6.dp)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -961,7 +1061,7 @@ private fun TvRequestTimelineView(
                 "READY" to "Ready",
             ).forEach { (key, label) ->
                 val selected = statusFilter == key
-                val pillShape = RoundedCornerShape(999.dp)
+                val pillShape = SiloOpsCompactButtonShape
                 Surface(
                     onClick = { onFilterSelected(key) },
                     shape = ClickableSurfaceDefaults.shape(pillShape),
@@ -973,7 +1073,7 @@ private fun TvRequestTimelineView(
                     ),
                     border = ClickableSurfaceDefaults.border(
                         border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
-                        focusedBorder = Border(BorderStroke(1.5.dp, Color.White), shape = pillShape),
+                        focusedBorder = Border(BorderStroke(1.5.dp, SiloPeach), shape = pillShape),
                     ),
                 ) {
                     Text(
@@ -993,13 +1093,13 @@ private fun TvRequestTimelineView(
         ) {
             itemsIndexed(filtered, key = { _, req -> req.id }) { _, record ->
                 val progress = RequestProgress.of(record)
-                val rowShape = RoundedCornerShape(16.dp)
+                val rowShape = SiloOpsPanelShape
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(rowShape)
-                        .background(Color(0xE00E141D))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), rowShape)
+                        .background(OpsSurfaceTranslucent)
+                        .border(1.dp, OpsBorderIdle, rowShape)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

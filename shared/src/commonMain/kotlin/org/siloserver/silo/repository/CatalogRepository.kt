@@ -31,8 +31,12 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * How long search holds its first page of titles for the box sets asked for
@@ -276,8 +280,61 @@ class CatalogRepository(
      * libraries with box sets in search, and a failed read answers none, so it
      * never fails the search it sits beside.
      */
-    suspend fun searchBoxSets(query: String, limit: Int = 5): List<CatalogBoxSet> =
-        (catalogApi.searchBoxSets(query, limit) as? ApiResult.Success)?.data.orEmpty()
+    suspend fun searchBoxSets(query: String, limit: Int = 5, libraryId: String? = null): List<CatalogBoxSet> =
+        (catalogApi.searchBoxSets(query, limit, libraryId) as? ApiResult.Success)?.data.orEmpty()
+
+    /**
+     * Discovers all TMDB box sets in [libraryId] via the server's box-set
+     * search endpoint (since the server does not expose a dedicated list-all
+     * box sets route). Probes `"a"` first so servers without box sets exit
+     * after one call, then fans out across `"b".."z"` and `"0".."9"` with
+     * bounded concurrency and deduplicates by box set ID.
+     */
+    suspend fun listLibraryBoxSets(libraryId: Int): List<CatalogBoxSet> {
+        val libId = libraryId.toString()
+        val first = catalogApi.searchBoxSets(query = "a", limit = 20, libraryId = libId)
+        val initial = when (first) {
+            is ApiResult.Success -> first.data
+            is ApiResult.Error, is ApiResult.NetworkError -> return emptyList()
+        }
+        val byId = LinkedHashMap<String, CatalogBoxSet>()
+        fun addFiltered(items: List<CatalogBoxSet>) {
+            for (item in items) {
+                if ((item.libraryId.isBlank() || item.libraryId == libId) && item.id !in byId) {
+                    byId[item.id] = item
+                }
+            }
+        }
+        addFiltered(initial)
+        val remaining = (('b'..'z') + ('0'..'9')).map { it.toString() }
+        val semaphore = Semaphore(6)
+        val batches = coroutineScope {
+            remaining.map { token ->
+                async {
+                    semaphore.withPermit {
+                        (catalogApi.searchBoxSets(query = token, limit = 20, libraryId = libId) as? ApiResult.Success)
+                            ?.data
+                            .orEmpty()
+                    }
+                }
+            }.awaitAll()
+        }
+        batches.forEach(::addFiltered)
+        return byId.values.sortedWith(
+            compareBy<CatalogBoxSet> { boxSetSortKey(it.title) }.thenBy { it.title.lowercase() },
+        )
+    }
+
+    private fun boxSetSortKey(title: String): String {
+        val trimmed = title.trim()
+        val lower = trimmed.lowercase()
+        return when {
+            lower.startsWith("the ") -> lower.removePrefix("the ").trimStart()
+            lower.startsWith("an ") -> lower.removePrefix("an ").trimStart()
+            lower.startsWith("a ") -> lower.removePrefix("a ").trimStart()
+            else -> lower
+        }
+    }
 
     suspend fun searchFacet(scope: org.siloserver.silo.network.apiv2.CatalogFacetScopeV2, facet: String, prefix: String) =
         catalogApi.searchFacet(scope, facet, prefix)

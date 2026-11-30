@@ -92,12 +92,13 @@ internal fun TvInlineReviewsCapsule(
             )
         }
     }
+    val capsuleShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
     Row(
         modifier = modifier
             .height(26.dp)
-            .clip(RoundedCornerShape(99.dp))
+            .clip(capsuleShape)
             .background(CapsuleSurfaceColor)
-            .border(1.dp, CapsuleBorderColor, RoundedCornerShape(99.dp))
+            .border(1.dp, CapsuleBorderColor, capsuleShape)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

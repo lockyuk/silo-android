@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,8 +66,9 @@ fun TvReferenceShelfCard(
     contentKey: Any? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = TvReferenceShelfCardShape
     val focus = siloCardDefaults(shape = shape, focusedScale = 1f)
+    val decodeSizePx = with(LocalDensity.current) { width.roundToPx() }
 
     var menuExpanded by remember(contentKey) { mutableStateOf(false) }
 
@@ -93,6 +95,7 @@ fun TvReferenceShelfCard(
                     thumbhash = imageThumbhash,
                     contentDescription = title,
                     contentScale = ContentScale.Crop,
+                    decodeSizePx = decodeSizePx,
                     modifier = Modifier.fillMaxSize(),
                     defaultArtwork = DefaultArtworkKind.forItemType(mediaType),
                 )
@@ -100,14 +103,7 @@ fun TvReferenceShelfCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            0.55f to Color.Transparent,
-                            0.83f to Color.Black.copy(alpha = 0.52f),
-                            1f to Color.Black.copy(alpha = 0.86f),
-                        ),
-                    ),
+                    .background(TvReferenceShelfCardScrimBrush),
             )
 
             Box(
@@ -181,3 +177,11 @@ fun TvReferenceShelfCard(
         )
     }
 }
+
+private val TvReferenceShelfCardShape = RoundedCornerShape(12.dp)
+private val TvReferenceShelfCardScrimBrush = Brush.verticalGradient(
+    0f to Color.Transparent,
+    0.55f to Color.Transparent,
+    0.83f to Color.Black.copy(alpha = 0.52f),
+    1f to Color.Black.copy(alpha = 0.86f),
+)

@@ -38,6 +38,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.siloserver.silo.android.ui.theme.MobileThemeState
+import org.siloserver.silo.android.ui.theme.OpsBorder
+import org.siloserver.silo.android.ui.theme.OpsSurface
+import org.siloserver.silo.android.ui.theme.SiloOpsCompactShape
+import org.siloserver.silo.android.ui.theme.siloOpsCornerNotch
 import org.siloserver.silo.common.ui.marquee.MarqueeColors
 import org.siloserver.silo.common.ui.marquee.MarqueeServerMark
 
@@ -62,9 +67,10 @@ fun MarqueeServerChip(
             modifier = Modifier
                 .height(36.dp)
                 .widthIn(max = 220.dp)
-                .clip(CircleShape)
-                .background(MarqueeColors.GlassFill)
-                .border(1.dp, MarqueeColors.Hairline, CircleShape)
+                .clip(SiloOpsCompactShape)
+                .background(OpsSurface)
+                .border(1.dp, OpsBorder, SiloOpsCompactShape)
+                .siloOpsCornerNotch(notchSize = 6.dp, color = MobileThemeState.accent.copy(alpha = 0.35f))
                 .clickable(enabled = enabled, role = Role.Button, interactionSource = interaction, indication = null) {
                     expanded = true
                 }

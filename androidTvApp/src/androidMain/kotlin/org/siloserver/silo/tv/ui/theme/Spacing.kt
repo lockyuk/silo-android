@@ -50,24 +50,24 @@ object Spacing {
  * mechanical.
  */
 object TvSkyline {
-    /** Root horizontal inset for chrome and content — clears the floating left glass rail (18 + 48 + 22 = 88dp). */
-    val safeAreaX = 88.dp
+    /** Root horizontal inset for chrome and content (full-width top bar layout). */
+    val safeAreaX = 48.dp
 
-    /** Floating left glass navigation rail geometry (Claude pill proportions on 540dp). */
+    /** Legacy rail geometry tokens retained for compatibility. */
     val railStartInset = 18.dp
-    val railTopInset = 62.dp
+    val railTopInset = 56.dp
     val railCollapsedWidth = 48.dp
     val railExpandedWidth = 188.dp
     val railPanelGap = 12.dp
 
-    /** Top inset kept compact now that navigation lives on the left rail. */
-    val barTopInset = 16.dp
+    /** Flush flat Top Silo Ops navigation bar geometry. */
+    val barTopInset = 0.dp
 
-    /** Legacy row height token retained for call sites. */
-    val barHeight = 32.dp
+    /** Flat top bar height (single-quad obsidian header). */
+    val barHeight = 46.dp
 
-    /** Active tab capsule height, aligned to the trailing search/profile chrome. */
-    val tabPillHeight = 30.dp
+    /** Active tab height inside the top bar. */
+    val tabPillHeight = 32.dp
 
     /** Gap between tab capsules in the bar's center cluster — tvOS `tabSpacing` (8pt). */
     val tabSpacing = 4.dp

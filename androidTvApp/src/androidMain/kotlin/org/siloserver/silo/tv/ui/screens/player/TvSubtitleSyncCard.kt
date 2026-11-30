@@ -34,6 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.siloserver.silo.playback.SubtitleSyncNotice
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
 
 private val SyncSuccessColor = Color(0xFF6EE7B7)
 private val SyncInfoColor = Color(0xFF7DD3FC)
@@ -63,14 +66,14 @@ internal fun TvSubtitleSyncCard(notice: SubtitleSyncNotice?, modifier: Modifier 
 private fun TvSubtitleSyncCardContent(notice: SubtitleSyncNotice) {
     val running = notice.tone == SubtitleSyncNotice.Tone.Progress
     val accent = when (notice.tone) {
-        SubtitleSyncNotice.Tone.Progress -> Color.White.copy(alpha = 0.15f)
+        SubtitleSyncNotice.Tone.Progress -> OpsBorderIdle
         SubtitleSyncNotice.Tone.Success -> SyncSuccessColor.copy(alpha = 0.45f)
         SubtitleSyncNotice.Tone.Info -> SyncInfoColor.copy(alpha = 0.45f)
         SubtitleSyncNotice.Tone.Warning -> SyncWarningColor.copy(alpha = 0.55f)
     }
     Surface(
-        color = Color.Black.copy(alpha = 0.82f),
-        shape = RoundedCornerShape(16.dp),
+        color = OpsSurfaceTranslucent,
+        shape = SiloOpsPanelShape,
         border = BorderStroke(1.dp, accent),
         modifier = Modifier.width(360.dp),
     ) {
@@ -116,9 +119,9 @@ internal fun TvSyncProgressBar(percent: Int, modifier: Modifier = Modifier) {
     ) {
         LinearProgressIndicator(
             progress = { progress },
-            color = Color.White.copy(alpha = 0.85f),
+            color = TvPlayerChrome.Accent,
             trackColor = Color.White.copy(alpha = 0.15f),
-            strokeCap = StrokeCap.Round,
+            strokeCap = StrokeCap.Butt,
             modifier = Modifier.weight(1f),
         )
         Text(text = "$percent%", color = Color.White.copy(alpha = 0.62f), fontSize = 14.sp) // i18n-ignore

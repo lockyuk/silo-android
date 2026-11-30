@@ -40,6 +40,8 @@ class SiloTvApplication : Application(), Configuration.Provider, SingletonImageL
     override fun onCreate() {
         super.onCreate()
         DiagnosticsStartup.installCrashCapture(this)
+        org.siloserver.silo.tv.ui.theme.TvPerformanceProfile.init(this)
+        org.siloserver.silo.tv.data.preferences.TvThemePreferences(this).load()
         // Before any request: v2 problem details show in the app's language.
         org.siloserver.silo.common.i18n.ServerText.install(this)
         org.siloserver.silo.common.i18n.LocaleFormat.refresh(this)

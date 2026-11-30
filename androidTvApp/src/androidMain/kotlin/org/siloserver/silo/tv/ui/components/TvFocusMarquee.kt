@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -167,7 +168,7 @@ private fun TvMarqueeBlock(
             val rawType = content.source.type.lowercase(Locale.US)
             val isVideo = rawType in setOf("movie", "movies", "series", "show", "tv", "season", "episode")
             if (isVideo) {
-                delay(140)
+                delay(220)
                 val mediaKind = if (rawType in setOf("movie", "movies")) "movie" else "series"
                 pluginLogo = fanartPluginApi.getTitleLogo(
                     mediaType = mediaKind,
@@ -278,10 +279,15 @@ private fun TvMarqueeBlock(
         // 2. Upper-third Clearlogo or Editorial Title (fixed full-box fit, identical size on every row)
         if (logoRequestKey != null) {
             val logoContext = LocalContext.current
+            val density = LocalDensity.current
+            val (logoMaxWidthPx, logoMaxHeightPx) = remember(density) {
+                with(density) { MarqueeLogoMaxWidth.roundToPx() to MarqueeLogoHeight.roundToPx() }
+            }
             val resolvedData: Any = logoBytes ?: logoUrl!!
-            val logoRequest = remember(logoRequestKey) {
+            val logoRequest = remember(logoRequestKey, logoMaxWidthPx, logoMaxHeightPx) {
                 ImageRequest.Builder(logoContext)
                     .data(resolvedData)
+                    .size(logoMaxWidthPx, logoMaxHeightPx)
                     .apply {
                         if (logoBytes != null && pluginLogo != null) {
                             memoryCacheKey(pluginLogo!!.cacheKey)

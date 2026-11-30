@@ -169,10 +169,10 @@ private val ObsidianPanel = Color(0xE60E141D)
 private val ObsidianCell = Color(0x14FFFFFF)
 private val ObsidianTrack = Color(0xCC0E141D)
 private val CalendarPosterBg = Color(0xFF121824)
-private val CalendarPillShape = RoundedCornerShape(100.dp)
-private val CalendarCardShape = RoundedCornerShape(10.dp)
-private val CalendarAgendaPanelShape = RoundedCornerShape(22.dp)
-private val CalendarAgendaRowShape = RoundedCornerShape(12.dp)
+private val CalendarPillShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+private val CalendarCardShape = org.siloserver.silo.tv.ui.theme.SiloOpsCardShape
+private val CalendarAgendaPanelShape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
+private val CalendarAgendaRowShape = RoundedCornerShape(10.dp)
 private val CalendarMiniPosterShape = RoundedCornerShape(3.dp)
 private val CalendarAgendaPosterShape = RoundedCornerShape(6.dp)
 private val CalendarPosterScrim = Brush.verticalGradient(
@@ -319,15 +319,14 @@ fun TvCalendarScreen(
                     .fillMaxSize()
                     .padding(
                         start = TvSkyline.safeAreaX,
-                        end = 30.dp,
-                        top = TvPageBreadcrumbTopInset,
+                        end = TvSkyline.safeAreaX,
+                        top = org.siloserver.silo.tv.ui.shell.TvTopMenuLayout.contentTopInset,
                         bottom = 18.dp,
                     ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CalendarHeaderAndControls(
                     state = state,
-                    focusedItem = focusedItem,
                     viewModeFocusRequesters = viewModeFocusRequesters,
                     filterFocusRequesters = filterFocusRequesters,
                     onControlsFocusChanged = { hasFocus ->
@@ -397,7 +396,6 @@ fun TvCalendarScreen(
 @Composable
 private fun CalendarHeaderAndControls(
     state: CalendarUiState,
-    focusedItem: CalendarItem?,
     viewModeFocusRequesters: Map<CalendarViewMode, FocusRequester>,
     filterFocusRequesters: Map<String, FocusRequester>,
     onControlsFocusChanged: (Boolean) -> Unit,
@@ -448,9 +446,9 @@ private fun CalendarHeaderAndControls(
             // Alternate View Switcher: Week | Month
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(100.dp))
+                    .clip(CalendarPillShape)
                     .background(ObsidianTrack)
-                    .border(1.dp, GlassBorderTop, RoundedCornerShape(100.dp))
+                    .border(1.dp, GlassBorderTop, CalendarPillShape)
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -499,9 +497,9 @@ private fun CalendarHeaderAndControls(
             )
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(100.dp))
+                    .clip(CalendarPillShape)
                     .background(ObsidianTrack)
-                    .border(1.dp, GlassBorderTop, RoundedCornerShape(100.dp))
+                    .border(1.dp, GlassBorderTop, CalendarPillShape)
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -605,7 +603,8 @@ private fun WeeklyCalendarGrid(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(top = 4.dp, bottom = 14.dp, start = 2.dp, end = 2.dp),
+                        // Safe padding prevents focused borders from ever clipping at column edges
+                        contentPadding = PaddingValues(top = 6.dp, bottom = 18.dp, start = 4.dp, end = 4.dp),
                     ) {
                         itemsIndexed(items, key = { _, it -> "$date-${it.contentId}" }) { _, item ->
                             WeeklyPosterCard(
@@ -642,14 +641,14 @@ private fun WeeklyPosterCard(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = CardDefaults.shape(shape = CalendarCardShape),
-        scale = CardDefaults.scale(focusedScale = 1.05f),
+        scale = CardDefaults.scale(focusedScale = 1f),
         border = CardDefaults.border(
             border = Border(
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                 shape = CalendarCardShape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(2.dp, Color.White),
+                border = BorderStroke(2.dp, SiloPeach),
                 shape = CalendarCardShape,
             ),
         ),
@@ -1005,6 +1004,8 @@ private fun MonthDayCell(
                             thumbhash = item.posterThumbhash,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
+                            decodeSizePx = 64,
+                            crossfadeMillis = 0,
                             defaultArtwork = DefaultArtworkKind.forItemType(item.type),
                             modifier = Modifier
                                 .size(width = 17.dp, height = 25.dp)
@@ -1270,30 +1271,31 @@ private fun CalendarPillSegment(
         shape = ClickableSurfaceDefaults.shape(shape = CalendarPillShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) SiloPeach else Color.Transparent,
-            contentColor = if (selected) SiloOnPeach else Color.White.copy(alpha = 0.76f),
+            contentColor = if (selected) SiloOnPeach else Color.White.copy(alpha = 0.78f),
             focusedContainerColor = SiloPeach,
             focusedContentColor = SiloOnPeach,
             pressedContainerColor = SiloPeach,
             pressedContentColor = SiloOnPeach,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border.None,
             focusedBorder = Border(
-                border = BorderStroke(2.dp, Color.White),
+                border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright),
                 shape = CalendarPillShape,
             ),
         ),
         modifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
                 fontSize = 12.5.sp,
-                lineHeight = 15.sp,
+                lineHeight = 14.sp,
+                style = MaterialTheme.typography.labelMedium.copy(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
@@ -1313,13 +1315,13 @@ private fun CalendarActionPill(
         shape = ClickableSurfaceDefaults.shape(shape = CalendarPillShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (highlighted) SiloPeach.copy(alpha = 0.22f) else ObsidianTrack,
-            contentColor = if (highlighted) SiloPeach else Color.White.copy(alpha = 0.84f),
+            contentColor = if (highlighted) SiloPeach else Color.White.copy(alpha = 0.86f),
             focusedContainerColor = SiloPeach,
             focusedContentColor = SiloOnPeach,
             pressedContainerColor = SiloPeach,
             pressedContentColor = SiloOnPeach,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
                 border = BorderStroke(
@@ -1329,19 +1331,20 @@ private fun CalendarActionPill(
                 shape = CalendarPillShape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(2.dp, Color.White),
+                border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright),
                 shape = CalendarPillShape,
             ),
         ),
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
                 fontSize = 12.sp,
-                lineHeight = 15.sp,
+                lineHeight = 14.sp,
+                style = MaterialTheme.typography.labelMedium.copy(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
@@ -1356,24 +1359,24 @@ private fun CalendarNavIconPill(
     contentDescription: String,
     onClick: () -> Unit,
 ) {
-    val shape = CircleShape
+    val shape = CalendarPillShape
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = ObsidianTrack,
-            contentColor = Color.White.copy(alpha = 0.84f),
+            contentColor = Color.White.copy(alpha = 0.86f),
             focusedContainerColor = SiloPeach,
             focusedContentColor = SiloOnPeach,
             pressedContainerColor = SiloPeach,
             pressedContentColor = SiloOnPeach,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, GlassBorderTop), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
+            focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = shape),
         ),
-        modifier = Modifier.size(28.dp),
+        modifier = Modifier.size(30.dp),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
             Icon(
@@ -1424,22 +1427,23 @@ private fun CalendarMessage(
             Spacer(modifier = Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 actions.forEach { action ->
+                    val btnShape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
                     Surface(
                         onClick = action.onClick,
-                        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(100.dp)),
+                        shape = ClickableSurfaceDefaults.shape(shape = btnShape),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = ObsidianTrack,
                             contentColor = Color.White,
-                            focusedContainerColor = FocusedContainer,
-                            focusedContentColor = FocusedContent,
-                            pressedContainerColor = FocusedContainer,
-                            pressedContentColor = FocusedContent,
+                            focusedContainerColor = SiloPeach,
+                            focusedContentColor = SiloOnPeach,
+                            pressedContainerColor = SiloPeach,
+                            pressedContentColor = SiloOnPeach,
                         ),
                         border = ClickableSurfaceDefaults.border(
-                            border = Border(BorderStroke(1.dp, GlassBorderTop), shape = RoundedCornerShape(100.dp)),
-                            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(100.dp)),
+                            border = Border(BorderStroke(1.dp, GlassBorderTop), shape = btnShape),
+                            focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = btnShape),
                         ),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                     ) {
                         Box(
                             modifier = Modifier
@@ -1451,6 +1455,7 @@ private fun CalendarMessage(
                                 text = action.label,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
                             )
                         }
                     }

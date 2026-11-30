@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -79,6 +80,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -129,6 +131,14 @@ import org.siloserver.silo.model.settings.SubtitleBackgroundStylePreset
 import org.siloserver.silo.playback.SubtitleTimingActions
 import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
 import org.siloserver.silo.tv.ui.components.tvDialogSurface
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsBorderSubtle
+import org.siloserver.silo.tv.ui.theme.OpsSurface
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import org.siloserver.silo.tv.ui.focus.TvContentInitialFocusMaxAttempts
 import org.siloserver.silo.tv.ui.focus.TvFocusLog
 import org.siloserver.silo.tv.ui.focus.TvFrameRelocationMaxAttempts
@@ -476,24 +486,33 @@ internal fun TvPlayerHud(
             ) {
                 TvPageBreadcrumb(text = "PLAYER HUD  ·  ${selectedTab.name.uppercase()}")
             }
-            // Floating capsule rail. The scroll is a safety net for very long
-            // localised labels; the six English tabs fit with room.
+            // One continuous full-width cut-corner Silo Ops tab rail matching the HUD card width.
             Row(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .background(HudSmokedFill)
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
-                    .padding(4.dp)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    .fillMaxWidth()
+                    .height(38.dp)
+                    .clip(SiloOpsPanelShape)
+                    .background(OpsSurfaceTranslucent)
+                    .border(1.dp, OpsBorderIdle, SiloOpsPanelShape)
+                    .siloOpsCornerNotch(visible = true, color = TvPlayerChrome.Accent.copy(alpha = 0.45f), notchSize = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                tabs.forEach { tab ->
+                tabs.forEachIndexed { index, tab ->
+                    if (index > 0) {
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .background(Color.White.copy(alpha = 0.09f)),
+                        )
+                    }
                     HudTabPill(
                         label = stringResource(tab.labelRes),
                         isSelected = tab == selectedTab,
                         enabled = activePicker == null,
                         focusRequester = tabFocusRequesters[tab]
                             ?: remember(tab) { FocusRequester() },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                         onFocused = {
                             // Focus-driven selection — no Select press required.
                             selectedTab = tab
@@ -504,9 +523,9 @@ internal fun TvPlayerHud(
 
             // The card: wraps its pane between the height bounds, so a
             // two-row Audio pane is a two-row card and a nine-row Stats pane
-            // scrolls inside a full one. Shadow sits outside the clip.
+            // scrolls inside a full one. Zero drop shadows.
             val panelWindow = remember { HudPanelWindow() }
-            val panelShape = RoundedCornerShape(HudPanelCorner)
+            val panelShape = SiloOpsPanelShape
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -540,12 +559,6 @@ internal fun TvPlayerHud(
                         }
                     }
                     .focusGroup()
-                    .shadow(
-                        elevation = 24.dp,
-                        shape = panelShape,
-                        ambientColor = Color.Black.copy(alpha = 0.6f),
-                        spotColor = Color.Black.copy(alpha = 0.6f),
-                    )
                     .clip(panelShape)
                     .onPlaced { panelWindow.panel = it }
                     // Smoked at 95.5%: the picture shows AROUND the card, not
@@ -553,19 +566,18 @@ internal fun TvPlayerHud(
                     // read from the sofa. The one exception is the subtitle
                     // sample, which cuts a window so it sits on the real frame.
                     .drawBehind {
-                        val corner = CornerRadius(HudPanelCorner.toPx())
-                        val outline = Path().apply { addRoundRect(RoundRect(size.toRect(), corner)) }
+                        val outline = Path().apply { addRect(size.toRect()) }
                         val window = panelWindow.bounds
                         if (window == null) {
-                            drawPath(outline, HudSmokedFill)
+                            drawPath(outline, OpsSurfaceTranslucent)
                         } else {
                             val hole = Path().apply {
                                 addRoundRect(RoundRect(window, CornerRadius(HudPreviewCorner.toPx())))
                             }
-                            drawPath(Path.combine(PathOperation.Difference, outline, hole), HudSmokedFill)
+                            drawPath(Path.combine(PathOperation.Difference, outline, hole), OpsSurfaceTranslucent)
                         }
                     }
-                    .border(width = 1.dp, color = Color.White.copy(alpha = 0.12f), shape = panelShape)
+                    .border(width = 1.dp, color = OpsBorderIdle, shape = panelShape)
                     .padding(HudPanelPadding),
             ) {
                 CompositionLocalProvider(LocalHudPanelWindow provides panelWindow) {
@@ -686,12 +698,17 @@ internal fun TvPlayerHud(
                 var backBtnFocused by remember { mutableStateOf(false) }
                 Box(
                     modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (backBtnFocused) TvPlayerChrome.Accent else HudSmokedFill)
+                        .clip(SiloOpsButtonShape)
+                        .background(if (backBtnFocused) TvPlayerChrome.Accent else OpsSurfaceTranslucent)
                         .border(
                             1.dp,
-                            if (backBtnFocused) TvPlayerChrome.Accent else Color.White.copy(alpha = 0.14f),
-                            CircleShape,
+                            if (backBtnFocused) TvPlayerChrome.Accent else OpsBorderIdle,
+                            SiloOpsButtonShape,
+                        )
+                        .siloOpsCornerNotch(
+                            visible = !backBtnFocused,
+                            color = TvPlayerChrome.Accent.copy(alpha = 0.35f),
+                            notchSize = 7.dp,
                         )
                         .onFocusChanged { backBtnFocused = it.isFocused }
                         .focusable(enabled = activePicker == null)
@@ -804,6 +821,7 @@ private fun HudTabPill(
     isSelected: Boolean,
     enabled: Boolean,
     focusRequester: FocusRequester,
+    modifier: Modifier = Modifier,
     onFocused: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -813,28 +831,35 @@ private fun HudTabPill(
         if (isFocused) onFocused()
     }
 
-    // The rail carries the ground, so an idle tab is just its label. Selection
-    // follows focus, so a focused tab is always the selected one; a selected
-    // tab that is NOT focused means focus is down in the pane, and it keeps a
-    // white-16% marker so the one Paper element on screen is the control
-    // you're on. Focus is an inversion, never a scale.
     val bg = when {
-        isFocused || isSelected -> TvPlayerChrome.Accent
+        isFocused -> TvPlayerChrome.Accent
+        isSelected -> TvPlayerChrome.Accent.copy(alpha = 0.16f)
         else -> Color.Transparent
     }
     val fg = when {
-        isFocused || isSelected -> TvPlayerChrome.Ink
+        isFocused -> TvPlayerChrome.Ink
+        isSelected -> TvPlayerChrome.Accent
         else -> TvPlayerChrome.Graphite
     }
+    val drawSelectedBottomBar = isSelected && !isFocused
 
     Box(
-        modifier = Modifier
-            .height(HudTabHeight)
-            .clip(CircleShape)
+        modifier = modifier
             .background(bg)
+            .drawWithContent {
+                drawContent()
+                if (drawSelectedBottomBar) {
+                    val barHeight = 2.dp.toPx()
+                    drawRect(
+                        color = TvPlayerChrome.Accent,
+                        topLeft = Offset(0f, size.height - barHeight),
+                        size = Size(size.width, barHeight),
+                    )
+                }
+            }
             .focusRequester(focusRequester)
             .focusable(enabled = enabled, interactionSource = interactionSource)
-            .padding(horizontal = 15.dp),
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text = label, style = TvPlayerType.Tab, color = fg, maxLines = 1)
@@ -1057,9 +1082,9 @@ private fun HudSectionSpacer() {
 private fun HudChip(text: String, onPaper: Boolean = false) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (onPaper) TvPlayerChrome.Ink.copy(alpha = 0.10f) else TvPlayerChrome.Chip)
-            .padding(horizontal = 5.dp, vertical = 2.dp),
+            .clip(SiloOpsCompactButtonShape)
+            .background(if (onPaper) TvPlayerChrome.Ink.copy(alpha = 0.12f) else TvPlayerChrome.Chip)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
         Text(
             text = text.uppercase(),
@@ -2496,10 +2521,10 @@ private data class HudRowColors(
 
 private fun hudRowColors(focused: Boolean, current: Boolean = false): HudRowColors = when {
     focused -> HudRowColors(
-        background = TvPlayerChrome.Paper,
+        background = TvPlayerChrome.Accent,
         content = TvPlayerChrome.Ink,
         detail = TvPlayerChrome.InkMuted,
-        chevron = TvPlayerChrome.Ink.copy(alpha = 0.45f),
+        chevron = TvPlayerChrome.Ink.copy(alpha = 0.6f),
     )
     current -> HudRowColors(
         background = TvPlayerChrome.Selected,
@@ -2515,10 +2540,10 @@ private fun hudRowColors(focused: Boolean, current: Boolean = false): HudRowColo
     )
 }
 
-/** The shared row ground: 34dp tall, a 10dp radius, filled by state. */
+/** The shared row ground: 34dp tall, cut-corner Silo Ops shape, filled by state. */
 private fun Modifier.hudRow(background: Color): Modifier =
     heightIn(min = HudRowHeight)
-        .clip(RoundedCornerShape(HudRowCorner))
+        .clip(SiloOpsCompactButtonShape)
         .background(background)
 
 /** The leading check column, kept even when empty so labels line up. */
@@ -3060,7 +3085,7 @@ internal fun HudPickerDialog(
             .then(optionFocusModifier)
             .width(360.dp)
             .heightIn(max = 470.dp)
-            .tvDialogSurface(RoundedCornerShape(HudPanelCorner))
+            .tvDialogSurface(SiloOpsPanelShape)
             .focusGroup()
             .focusProperties { exit = { FocusRequester.Cancel } }
             .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 14.dp),

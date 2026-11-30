@@ -541,35 +541,34 @@ private val SelectorMenuScrollEdgeHeight = 26.dp
  */
 private fun Modifier.selectorMenuEdgeFade(fadeTop: Boolean, fadeBottom: Boolean): Modifier {
     if (!fadeTop && !fadeBottom) return this
-    return this
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val fade = SelectorMenuScrollEdgeHeight.toPx()
-            if (fadeTop) {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black),
-                        startY = 0f,
-                        endY = fade,
-                    ),
-                    size = Size(size.width, fade),
-                    blendMode = BlendMode.DstIn,
-                )
-            }
-            if (fadeBottom) {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color.Black, Color.Transparent),
-                        startY = size.height - fade,
-                        endY = size.height,
-                    ),
-                    topLeft = Offset(0f, size.height - fade),
-                    size = Size(size.width, fade),
-                    blendMode = BlendMode.DstIn,
-                )
-            }
+    // Avoid CompositingStrategy.Offscreen + BlendMode.DstIn FBO stalls on
+    // tile-based TV GPUs; paint lightweight edge scrims matching OpsSurface.
+    val edgeColor = Color(0xFF0E141D)
+    return this.drawWithContent {
+        drawContent()
+        val fade = SelectorMenuScrollEdgeHeight.toPx()
+        if (fadeTop) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(edgeColor.copy(alpha = 0.88f), Color.Transparent),
+                    startY = 0f,
+                    endY = fade,
+                ),
+                size = Size(size.width, fade),
+            )
         }
+        if (fadeBottom) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, edgeColor.copy(alpha = 0.88f)),
+                    startY = size.height - fade,
+                    endY = size.height,
+                ),
+                topLeft = Offset(0f, size.height - fade),
+                size = Size(size.width, fade),
+            )
+        }
+    }
 }
 
 /** Chevron over the list edge that still has rows beyond it. */

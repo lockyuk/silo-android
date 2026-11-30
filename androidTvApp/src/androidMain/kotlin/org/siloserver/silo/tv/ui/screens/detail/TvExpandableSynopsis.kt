@@ -85,30 +85,8 @@ internal fun TvExpandableSynopsis(
 ) {
     require(collapsedMaxLines > 0) { "collapsedMaxLines must be positive" }
 
-    var showFullSynopsis by remember(overview, dialogTitle) { mutableStateOf(false) }
-    val synopsisFocus = remember { FocusRequester() }
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(4.dp)
-
     Column(
-        modifier = modifier
-            .widthIn(max = 500.dp)
-            .then(
-                if (isFocused) {
-                    Modifier.background(
-                        color = DarkSurfaceElevated.copy(alpha = 0.55f),
-                        shape = shape,
-                    )
-                } else {
-                    Modifier
-                },
-            )
-            .focusRequester(synopsisFocus)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-            ) { showFullSynopsis = true },
+        modifier = modifier.widthIn(max = 500.dp),
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Top,
     ) {
@@ -122,23 +100,6 @@ internal fun TvExpandableSynopsis(
             maxLines = collapsedMaxLines,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-
-    if (showFullSynopsis) {
-        TvSynopsisDialog(
-            title = dialogTitle,
-            overview = overview,
-            tagline = tagline,
-            onDismiss = { showFullSynopsis = false },
-        )
-        DisposableEffect(Unit) {
-            onDispose {
-                synopsisFocus.claimFocusOrReport(
-                    target = "detail_synopsis",
-                    action = "popup_dismissed",
-                )
-            }
-        }
     }
 }
 

@@ -60,6 +60,7 @@ import org.siloserver.silo.tv.ui.focus.TvRestoreFocusOnModalDismiss
 import org.siloserver.silo.tv.ui.focus.rememberTvContentInitialFocus
 import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
+import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
 import org.siloserver.silo.tv.ui.theme.SiloSecondaryText
 import org.siloserver.silo.viewmodel.WatchPartyHubViewModel
 import org.siloserver.silo.watchtogether.WatchPartyAvailability
@@ -168,7 +169,7 @@ fun TvWatchPartyHubScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         TvPartyBackdrop(url = null)
-        val glassShape = RoundedCornerShape(20.dp)
+        val glassShape = SiloOpsPanelShape
         Column(
             modifier = Modifier
                 .fillMaxSize()

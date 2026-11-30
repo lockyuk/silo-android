@@ -492,13 +492,14 @@ private fun PersonalGrid(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "history-filter-bar") {
+                        val barShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(32.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color(0xC20E141D))
-                                .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(999.dp))
+                                .clip(barShape)
+                                .background(Color(0xD60E141D))
+                                .border(1.dp, Color.White.copy(alpha = 0.11f), barShape)
                                 .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -516,7 +517,7 @@ private fun PersonalGrid(
                                 "IN_PROGRESS" to "In Progress",
                             ).forEach { (key, label) ->
                                 val selected = historyFilter == key
-                                val chipShape = RoundedCornerShape(999.dp)
+                                val chipShape = barShape
                                 Surface(
                                     onClick = { historyFilter = key },
                                     shape = ClickableSurfaceDefaults.shape(chipShape),
@@ -526,15 +527,17 @@ private fun PersonalGrid(
                                         focusedContainerColor = SiloPeach,
                                         focusedContentColor = SiloOnPeach,
                                     ),
+                                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                                     border = ClickableSurfaceDefaults.border(
                                         border = Border(BorderStroke(0.dp, Color.Transparent), shape = chipShape),
-                                        focusedBorder = Border(BorderStroke(1.5.dp, Color.White), shape = chipShape),
+                                        focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = chipShape),
                                     ),
                                 ) {
                                     Text(
                                         text = label,
                                         fontSize = 10.5.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                                         maxLines = 1,
                                     )

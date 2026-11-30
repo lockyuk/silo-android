@@ -3,9 +3,12 @@ package org.siloserver.silo.tv.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ColorScheme
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Shapes
@@ -13,17 +16,21 @@ import androidx.tv.material3.darkColorScheme
 import org.siloserver.silo.common.ui.components.LocalDefaultArtworkMarkMaxSize
 import org.siloserver.silo.common.ui.components.LocalWatchProgressBarFillColor
 
-private val SiloTvDarkColorScheme = darkColorScheme(
-    primary = SiloPrimary,
-    onPrimary = DarkOnPrimary,
+@OptIn(ExperimentalTvMaterial3Api::class)
+private fun buildSiloTvDarkColorScheme(
+    primary: Color,
+    onPrimary: Color,
+): ColorScheme = darkColorScheme(
+    primary = primary,
+    onPrimary = onPrimary,
     primaryContainer = DarkSurfaceElevated,
     onPrimaryContainer = SiloOnSurface,
     secondary = SiloOnSurface,
-    onSecondary = DarkOnPrimary,
+    onSecondary = onPrimary,
     secondaryContainer = DarkSurfaceVariant,
     onSecondaryContainer = SiloOnSurface,
     tertiary = SiloSecondaryText,
-    onTertiary = DarkOnPrimary,
+    onTertiary = onPrimary,
     tertiaryContainer = DarkSurfaceVariant,
     onTertiaryContainer = SiloSecondaryText,
     error = ErrorRed,
@@ -77,15 +84,21 @@ fun SiloTvTheme(
         fontScale = deviceDensity.fontScale * TvUiFontScale,
     )
 
+    val activePrimary = SiloPrimary
+    val activeOnPrimary = DarkOnPrimary
+    val colorScheme = remember(activePrimary, activeOnPrimary) {
+        buildSiloTvDarkColorScheme(activePrimary, activeOnPrimary)
+    }
+
     MaterialTheme(
-        colorScheme = SiloTvDarkColorScheme,
+        colorScheme = colorScheme,
         typography = SiloTvTypography,
         shapes = SiloTvShapes,
     ) {
         CompositionLocalProvider(
             LocalDensity provides tvDensity,
             LocalDefaultArtworkMarkMaxSize provides TvDefaultArtworkMarkMaxSize,
-            LocalWatchProgressBarFillColor provides SiloPeach,
+            LocalWatchProgressBarFillColor provides activePrimary,
         ) {
             content()
         }

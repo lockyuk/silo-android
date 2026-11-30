@@ -2,29 +2,24 @@ package org.siloserver.silo.android.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Plezy OLED Dark palette — mirrors iosApp/iosApp/Theme/Colors.swift exactly.
-// Pure-black backgrounds, EDEDED primary text, white-at-opacity for everything else.
+// Warm Peach Silo Ops Portal palette for Android Mobile.
+// Obsidian-midnight ground (#0A0C11), flat slate surfaces (#0E141D), reactive
+// Warm Peach (#F3AF93) default accent with dark ink (#171210).
 
-val SiloBackground = Color(0xFF000000)
-
-/**
- * The signed-in page canvas. iOS paints `ContinuumPageBackdrop` (#111111) under
- * every signed-in phone surface instead of pure black (silo-apple PR #222);
- * `SiloBackground` stays black for the ink and player roles that mirror
- * `continuumBackground`. Settings keeps `SiloSettingsBackground`.
- */
-val SiloPageBackground = Color(0xFF111111)
-val SiloSurface = Color(0xFF0A0A0A)
-val SiloSurfaceVariant = Color(0xFF0E0F12)
-val SiloSurfaceElevated = Color(0xFF15171C)
-val SiloPrimary = Color(0xFFEDEDED)
-val SiloOnSurface = Color(0xFFEDEDED)
-val SiloSecondaryText = Color(0xFFEDEDED).copy(alpha = 0.60f)
+val SiloBackground = Color(0xFF080A0F)
+val SiloPageBackground = Color(0xFF0A0C11)
+val SiloSurface = Color(0xFF0E141D)
+val SiloSurfaceVariant = Color(0xFF121924)
+val SiloSurfaceElevated = Color(0xFF151C28)
+val SiloPrimary: Color get() = MobileThemeState.accent
+val SiloOnPrimary: Color get() = MobileThemeState.onAccent
+val SiloOnSurface = Color(0xFFF5F7FB)
+val SiloSecondaryText = Color(0xFF9AA6B8)
 val SiloDisabled = Color(0xFF4B5563)
 
-val SiloOutline = Color.White.copy(alpha = 0.12f)
-val SiloDivider = Color.White.copy(alpha = 0.12f)
-val SiloOverlay = Color.Black.copy(alpha = 0.60f)
+val SiloOutline = Color.White.copy(alpha = 0.14f)
+val SiloDivider = Color.White.copy(alpha = 0.10f)
+val SiloOverlay = Color.Black.copy(alpha = 0.65f)
 
 // Restrained Android substitute for iOS Liquid Glass. These shared washes keep
 // every migrated circle/capsule in one light material family without a live
@@ -55,49 +50,36 @@ val SiloOpaqueControlBorder = Color.White.copy(alpha = 0.46f)
  * Settings page ground. Pure black, like the Apple apps' Settings backdrop
  * (`siloBackground`), so the grouped cells read as an inset list.
  */
-val SiloSettingsBackground = Color(0xFF000000)
+val SiloSettingsBackground = Color(0xFF0A0C11)
 
-// --- Settings grouped list (Apple Settings parity) ---
-//
-// The Apple apps draw Settings as a native inset-grouped list in Apple's
-// dark-mode grouped palette (silo-apple `Colors.swift`). Settings uses these
-// rather than the web card values above so both phones show the same list;
-// its text uses the chrome's `SiloOnSurface` / `SiloSecondaryText`, which are
-// already Apple's `siloOnSurface` / `siloSecondaryText`.
+/** Grouped row background — flat Silo Ops slate. */
+val SiloGroupedCell = Color(0xFF0E141D)
 
-/** Grouped row background. Apple `siloGroupedCell`. */
-val SiloGroupedCell = Color(0xFF1C1C1E)
+/** Graphite tile behind an overview row's glyph. */
+val SiloIconTile = Color(0xFF182231)
 
-/** Graphite tile behind an overview row's glyph. Apple `siloIconTile`. */
-val SiloIconTile = Color(0xFF3A3A3C)
+/** Switch track while on — follows active Silo Ops accent. */
+val SiloSwitchOn: Color get() = MobileThemeState.accent
 
-/** Switch track while on. Apple `siloSwitchOn`, the system dark-mode green. */
-val SiloSwitchOn = Color(0xFF30D158)
+/** Switch track while off. */
+val SiloSwitchOff = Color(0xFF232C3C)
 
-/** Switch track while off, Apple's dark grouped-cell switch fill. */
-val SiloSwitchOff = Color(0xFF39393D)
+/** Hairline between grouped rows. */
+val SiloGroupedSeparator = Color.White.copy(alpha = 0.08f)
 
-/** Hairline between grouped rows, Apple's dark-mode separator. */
-val SiloGroupedSeparator = Color(0xFF38383A)
+/** Grouped card surface. */
+val SiloSurfaceContainer = Color(0xFF0E141D)
 
-/** Grouped card surface. Web `--card`. */
-val SiloSurfaceContainer = Color(0xFF1C1C20)
+val SiloSurfaceContainerLowest = Color(0xFF080A0F)
+val SiloSurfaceContainerLow = Color(0xFF0E141D)
+val SiloSurfaceContainerHigh = Color(0xFF151C28)
+val SiloSurfaceContainerHighest = Color(0xFF1D2636)
+val SiloSurfaceDim = Color(0xFF080A0F)
+val SiloSurfaceBright = Color(0xFF1D2636)
 
-val SiloSurfaceContainerLowest = Color(0xFF060608)
-val SiloSurfaceContainerLow = Color(0xFF141417)
-val SiloSurfaceContainerHigh = Color(0xFF24242A)
-val SiloSurfaceContainerHighest = Color(0xFF2C2C33)
-val SiloSurfaceDim = Color(0xFF000000)
-val SiloSurfaceBright = Color(0xFF2C2C33)
-
-/** Hairline between rows and around inset controls. Web `--border`. */
-val SiloBorder = Color(0xFF28282E)
-
-/** Secondary copy on a grouped surface. Web `--muted-foreground`. */
-val SiloMutedText = Color(0xFF9696A0)
-
-/** Primary copy on a grouped surface. Web `--foreground`. */
-val SiloForeground = Color(0xFFE8E8EC)
+val SiloBorder = Color.White.copy(alpha = 0.12f)
+val SiloMutedText = Color(0xFF9AA6B8)
+val SiloForeground = Color(0xFFF5F7FB)
 
 /**
  * The single destructive tint.
@@ -152,11 +134,11 @@ val Scrim = SiloOverlay
 // reproduced by tinting alone. The previous 30%-white fill just lightened
 // whatever poster art scrolled underneath and swallowed the labels over bright
 // covers. The selected tab inverts to a light chip instead of a brighter wash.
-val SiloNavPillSurface = Color(0xFF15191F)
-val SiloNavPillBorder = Color.White.copy(alpha = 0.10f)
-val SiloNavPillSelected = Color(0xFFEDEDED)
-val SiloNavPillSelectedContent = Color(0xFF0B0B0C)
-val SiloNavPillContent = Color.White.copy(alpha = 0.58f)
+val SiloNavPillSurface = Color(0xFF0E141D)
+val SiloNavPillBorder = Color.White.copy(alpha = 0.14f)
+val SiloNavPillSelected: Color get() = MobileThemeState.accent
+val SiloNavPillSelectedContent: Color get() = MobileThemeState.onAccent
+val SiloNavPillContent = Color(0xFF9AA6B8)
 
 /**
  * Detail-page overlay buttons (close, remote). The bottom-nav pill made

@@ -51,6 +51,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import org.siloserver.silo.android.ui.components.siloKeyboardActions
+import org.siloserver.silo.android.ui.theme.MobileThemeState
+import org.siloserver.silo.android.ui.theme.OpsBorder
+import org.siloserver.silo.android.ui.theme.OpsSurface
 import org.siloserver.silo.common.ui.marquee.MarqueeColors
 
 private val LocalMarqueeFieldGrouped = compositionLocalOf { false }
@@ -79,8 +82,12 @@ fun MarqueeTextField(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     var reveal by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(MarqueeMetrics.FieldCorner)
-    val textStyle = TextStyle(color = MarqueeColors.Ink, fontSize = MarqueeMetrics.FieldFont)
+    val shape = org.siloserver.silo.android.ui.theme.SiloOpsButtonShape
+    val textStyle = TextStyle(
+        color = MarqueeColors.Ink,
+        fontSize = MarqueeMetrics.FieldFont,
+        platformStyle = org.siloserver.silo.android.ui.theme.SiloOpsAlignedPlatformStyle,
+    )
 
     Row(
         modifier = modifier
@@ -94,17 +101,16 @@ fun MarqueeTextField(
                         .clip(shape)
                         .background(
                             when {
-                                isError -> MarqueeColors.Error.copy(alpha = 0.08f)
-                                focused -> Color.White.copy(alpha = 0.10f)
-                                else -> Color.White.copy(alpha = 0.07f)
+                                isError -> MarqueeColors.Error.copy(alpha = 0.10f)
+                                else -> org.siloserver.silo.android.ui.theme.OpsSurface
                             },
                         )
                         .border(
-                            1.dp,
+                            if (focused || isError) 1.5.dp else 1.dp,
                             when {
-                                isError -> MarqueeColors.Error.copy(alpha = 0.65f)
-                                focused -> Color.White.copy(alpha = 0.45f)
-                                else -> Color.White.copy(alpha = 0.12f)
+                                isError -> MarqueeColors.Error.copy(alpha = 0.75f)
+                                focused -> org.siloserver.silo.android.ui.theme.MobileThemeState.accent
+                                else -> org.siloserver.silo.android.ui.theme.OpsBorder
                             },
                             shape,
                         )
@@ -130,7 +136,7 @@ fun MarqueeTextField(
                 enabled = enabled,
                 singleLine = true,
                 textStyle = textStyle,
-                cursorBrush = SolidColor(Color(0xFF0A84FF)),
+                cursorBrush = SolidColor(MobileThemeState.accent),
                 visualTransformation = if (isSecure && !reveal) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = if (isSecure) KeyboardType.Password else keyboardType,
@@ -174,13 +180,13 @@ fun MarqueeFieldGroup(
     isError: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(MarqueeMetrics.FieldCorner)
+    val shape = org.siloserver.silo.android.ui.theme.SiloOpsPanelShape
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, if (isError) MarqueeColors.Error.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.12f), shape),
+            .background(OpsSurface)
+            .border(1.dp, if (isError) MarqueeColors.Error.copy(alpha = 0.65f) else OpsBorder, shape),
     ) {
         CompositionLocalProvider(LocalMarqueeFieldGrouped provides true) { content() }
     }

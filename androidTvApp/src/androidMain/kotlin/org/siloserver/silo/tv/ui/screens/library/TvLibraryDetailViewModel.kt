@@ -16,6 +16,7 @@ import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.settings.BrowsePrefsStore
 import org.siloserver.silo.model.catalog.AudiobookGroup
 import org.siloserver.silo.model.catalog.BrowseItem
+import org.siloserver.silo.model.catalog.CatalogBoxSet
 import org.siloserver.silo.model.catalog.CatalogQueryGroup
 import org.siloserver.silo.model.catalog.CatalogQueryRule
 import org.siloserver.silo.model.section.LibraryCollection
@@ -25,6 +26,7 @@ import org.siloserver.silo.network.ApiResult
 import org.siloserver.silo.network.apiv2.CatalogContinuationV2
 import org.siloserver.silo.network.apiv2.CatalogLettersV2
 import org.siloserver.silo.repository.CatalogRepository
+import org.siloserver.silo.repository.CollectionRepository
 import org.siloserver.silo.repository.SectionRepository
 import org.siloserver.silo.tv.ui.util.tvCatalogMediaTypeFor
 import org.siloserver.silo.tv.ui.util.visibleOnTv
@@ -232,6 +234,7 @@ class TvLibraryDetailViewModel(
     private val mediaScope: String? = null,
     private val browsePrefs: BrowsePrefsStore? = null,
     catalogLanguage: org.siloserver.silo.domain.settings.CatalogLanguageRevision? = null,
+    private val collectionRepository: CollectionRepository? = null,
 ) : ViewModel() {
     /** Access changes this ViewModel has applied, kept while its screen is away. */
     val accessChanges = org.siloserver.silo.network.AccessChangeCursor()
@@ -265,10 +268,13 @@ class TvLibraryDetailViewModel(
         val selectedAudiobookGroup: AudiobookGroup? = null,
         val collections: List<LibraryCollection> = emptyList(),
         val collectionSections: List<TvCollectionSection> = emptyList(),
+        val boxSets: List<CatalogBoxSet> = emptyList(),
         val collectionsLoading: Boolean = false,
         val collectionsError: UiText? = null,
         /** "Preserve sort & filters" for this library's Browse grid (default ON). */
         val preserveFilters: Boolean = true,
+        /** Per-library display option: show title & year labels below poster cards (default ON). */
+        val showPosterLabels: Boolean = true,
         /** Letter currently highlighted on the right-edge A–Z jump rail (non-filtering). */
         val activeAlphabetLetter: String? = null,
         /** Pending scroll + focus jump target emitted when a user selects a letter in the A–Z rail. */
@@ -281,6 +287,7 @@ class TvLibraryDetailViewModel(
             libraryType = libraryType,
             mediaScope = mediaScope,
             preserveFilters = browsePrefs?.preserveEnabled(libraryId, mediaScope) ?: true,
+            showPosterLabels = browsePrefs?.showPosterLabels(libraryId, mediaScope) ?: true,
         ),
     )
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
@@ -828,6 +835,11 @@ class TvLibraryDetailViewModel(
         if (enabled) saveBrowseFilter(_uiState.value)
     }
 
+    fun onShowPosterLabelsChanged(show: Boolean) {
+        browsePrefs?.setShowPosterLabels(libraryId, show, mediaScope)
+        _uiState.update { it.copy(showPosterLabels = show) }
+    }
+
     private fun updateBrowseFilter(filter: TvLibraryBrowseFilter) {
         val previous = _uiState.value.browseFilter
         if (previous == filter) return
@@ -1210,46 +1222,136 @@ class TvLibraryDetailViewModel(
         }
     }
 
+    private fun supportsMovieBoxSets(): Boolean =
+        mediaScope.equals("movie", ignoreCase = true) ||
+            (mediaScope == null && libraryType.lowercase() in setOf("movie", "movies", "mixed"))
+
     private fun loadCollections() {
         loadedCollections = true
         // As in loadFilters: the newest load is the only one that publishes.
         collectionsJob?.cancel()
         collectionsJob = viewModelScope.launch {
             _uiState.update { it.copy(collectionsLoading = true, collectionsError = null) }
-            val result = sectionRepository.getLibraryCollectionsGrouped(libraryId)
+            val libraryDeferred = async { sectionRepository.getLibraryCollectionsGrouped(libraryId) }
+            val userDeferred = collectionRepository?.let { repo -> async { repo.listCollections() } }
+            val boxSetsDeferred = if (supportsMovieBoxSets()) {
+                async { catalogRepository.listLibraryBoxSets(libraryId) }
+            } else {
+                null
+            }
+            val result = libraryDeferred.await()
+            val userResult = userDeferred?.await()
+            val loadedBoxSets = boxSetsDeferred?.await().orEmpty()
             ensureActive()
+            val userSections = if (userResult is ApiResult.Success) {
+                buildUserCollectionSections(userResult.data)
+            } else {
+                emptyList()
+            }
             when (result) {
                 is ApiResult.Success -> {
-                    val sections = buildCollectionSections(result.data)
+                    val librarySections = buildCollectionSections(result.data)
+                    val existingIds = librarySections.flatMap { s -> s.collections.map { it.id } }.toHashSet()
+                    val extraUserSections = userSections.mapNotNull { sec ->
+                        val filtered = sec.collections.filter { it.id !in existingIds }
+                        if (filtered.isEmpty()) null else sec.copy(collections = filtered)
+                    }
+                    val sections = librarySections + extraUserSections
                     _uiState.update {
                         it.copy(
                             collections = sections.flatMap { section -> section.collections },
                             collectionSections = sections,
+                            boxSets = loadedBoxSets,
                             collectionsLoading = false,
                             collectionsError = null,
                         )
                     }
                 }
                 is ApiResult.Error -> {
-                    loadedCollections = false
-                    _uiState.update {
-                        it.copy(
-                            collectionsLoading = false,
-                            collectionsError = result.errorText(CommonR.string.collections_error_loadCollections),
-                        )
+                    if (userSections.isNotEmpty() || loadedBoxSets.isNotEmpty()) {
+                        _uiState.update {
+                            it.copy(
+                                collections = userSections.flatMap { s -> s.collections },
+                                collectionSections = userSections,
+                                boxSets = loadedBoxSets,
+                                collectionsLoading = false,
+                                collectionsError = null,
+                            )
+                        }
+                    } else {
+                        loadedCollections = false
+                        _uiState.update {
+                            it.copy(
+                                collectionsLoading = false,
+                                collectionsError = result.errorText(CommonR.string.collections_error_loadCollections),
+                            )
+                        }
                     }
                 }
                 is ApiResult.NetworkError -> {
-                    loadedCollections = false
-                    _uiState.update {
-                        it.copy(
-                            collectionsLoading = false,
-                            collectionsError = result.detailedErrorText(),
-                        )
+                    if (userSections.isNotEmpty() || loadedBoxSets.isNotEmpty()) {
+                        _uiState.update {
+                            it.copy(
+                                collections = userSections.flatMap { s -> s.collections },
+                                collectionSections = userSections,
+                                boxSets = loadedBoxSets,
+                                collectionsLoading = false,
+                                collectionsError = null,
+                            )
+                        }
+                    } else {
+                        loadedCollections = false
+                        _uiState.update {
+                            it.copy(
+                                collectionsLoading = false,
+                                collectionsError = result.detailedErrorText(),
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+
+    private fun buildUserCollectionSections(
+        response: org.siloserver.silo.model.personal.CollectionsResponse,
+    ): List<TvCollectionSection> {
+        if (response.collections.isEmpty()) return emptyList()
+        fun org.siloserver.silo.model.personal.Collection.toLibraryCollection() = LibraryCollection(
+            id = id,
+            name = name,
+            collectionType = collectionType,
+            itemCount = itemCount ?: 0,
+            posterUrl = posterUrl,
+            posterThumbhash = posterThumbhash,
+            kind = "user_collections",
+            creatorProfileId = creatorProfileId,
+        )
+        val byGroup = response.collections.groupBy { it.groupId }
+        val sections = mutableListOf<TvCollectionSection>()
+        response.groups.sortedBy { it.sortOrder }.forEach { group ->
+            val cards = byGroup[group.id].orEmpty().sortedBy { it.sortOrder }.map { it.toLibraryCollection() }
+            if (cards.isNotEmpty()) {
+                sections += TvCollectionSection(
+                    name = group.name,
+                    kind = "user_collections",
+                    collections = cards,
+                )
+            }
+        }
+        val groupIds = response.groups.map { it.id }.toSet()
+        val ungroupedCards = response.collections
+            .filter { it.groupId == null || it.groupId !in groupIds }
+            .sortedBy { it.sortOrder }
+            .map { it.toLibraryCollection() }
+        if (ungroupedCards.isNotEmpty()) {
+            sections += TvCollectionSection(
+                name = "Collections",
+                kind = "user_collections",
+                collections = ungroupedCards,
+            )
+        }
+        return sections
     }
 
     /**

@@ -377,19 +377,15 @@ private fun InboxFilterPill(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(999.dp)
-    val bg by animateColorAsState(
-        targetValue = when {
-            selected -> SiloPeach
-            isFocused -> Color.White.copy(alpha = 0.16f)
-            else -> Color.Transparent
-        },
-        animationSpec = tween(140),
-        label = "inboxFilterBg",
-    )
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+    val bg = when {
+        isFocused -> SiloPeach
+        selected -> SiloPeach
+        else -> Color.Transparent
+    }
     val fg = when {
+        isFocused -> InboxActiveInk
         selected -> InboxActiveInk
-        isFocused -> Color.White
         else -> Color(0xFFC9D3E3)
     }
     Surface(
@@ -399,13 +395,13 @@ private fun InboxFilterPill(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = bg,
             contentColor = fg,
-            focusedContainerColor = if (selected) SiloPeach else Color.White.copy(alpha = 0.18f),
-            focusedContentColor = if (selected) InboxActiveInk else Color.White,
+            focusedContainerColor = SiloPeach,
+            focusedContentColor = InboxActiveInk,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = shape),
-            focusedBorder = Border(border = BorderStroke(1.5.dp, Color.White), shape = shape),
+            focusedBorder = Border(border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = shape),
         ),
     ) {
         Text(

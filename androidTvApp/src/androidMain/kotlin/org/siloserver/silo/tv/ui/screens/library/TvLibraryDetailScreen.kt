@@ -4,6 +4,10 @@ import org.siloserver.silo.viewmodel.DetailSeeds
 import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.i18n.text
 import org.siloserver.silo.model.catalog.BrowseItem
+import org.siloserver.silo.model.catalog.CatalogBoxSet
+import org.siloserver.silo.model.catalog.boxSetFilmCount
+import org.siloserver.silo.model.catalog.cardCaption
+import org.siloserver.silo.model.catalog.watchedFraction
 import org.siloserver.silo.model.section.ResolvedSection
 import org.siloserver.silo.model.section.SectionCollectionCard
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -83,6 +87,7 @@ import org.siloserver.silo.tv.ui.components.TvErrorScreen
 import org.siloserver.silo.tv.ui.components.TvFilterChip
 import org.siloserver.silo.tv.ui.components.TvMediaCard
 import org.siloserver.silo.tv.ui.components.TvSkylineSectionFeed
+import org.siloserver.silo.tv.ui.components.isTvProgressRow
 import org.siloserver.silo.tv.ui.shell.TvTopMenuLayout
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.Spacing
@@ -119,6 +124,7 @@ fun TvLibraryDetailScreen(
     mediaScope: String? = null,
     onItemClick: (contentId: String) -> Unit,
     onCollectionClick: (collectionId: String, title: String, isUserCollection: Boolean) -> Unit,
+    onBoxSetClick: (CatalogBoxSet) -> Unit = {},
     /** Opens a Recommended row's full page from its "Explore all" card. */
     onExploreSection: ((ResolvedSection) -> Unit)? = null,
     onInitialContentFocus: () -> Unit = {},
@@ -134,6 +140,7 @@ fun TvLibraryDetailScreen(
     onContentUpFallbackChanged: ((((Boolean) -> Boolean)?) -> Unit)? = null,
     // Plays the first pick of a shuffle started from the Library tab.
     onShuffleStarted: (org.siloserver.silo.model.shuffle.Shuffle) -> Unit = {},
+    onPlayItem: ((contentId: String, type: String?, resumePositionSeconds: Double?) -> Unit)? = null,
     viewModel: TvLibraryDetailViewModel = koinViewModel(
         key = "library-$libraryId-${mediaScope.orEmpty()}",
         parameters = { parametersOf(libraryId, libraryTitle, libraryType, mediaScope) },
@@ -178,6 +185,7 @@ fun TvLibraryDetailScreen(
                 surfaceKey = "library-$libraryId-${mediaScope.orEmpty()}",
                 state = state,
                 onItemClick = onItemClick,
+                onPlayItem = onPlayItem,
                 onRetry = viewModel::retryRecommended,
                 onInitialContentFocus = onInitialContentFocus,
                 focusRequest = sectionRequestNonce,
@@ -203,6 +211,7 @@ fun TvLibraryDetailScreen(
                 onSortKeySelected = viewModel::onSortKeySelected,
                 onFacetSelectionApplied = viewModel::onFacetSelectionApplied,
                 onPreserveFiltersChanged = viewModel::onPreserveFiltersChanged,
+                onShowPosterLabelsChanged = viewModel::onShowPosterLabelsChanged,
                 onContentUpFallbackChanged = onContentUpFallbackChanged,
                 onShuffle = onShuffleLibrary,
             )
@@ -290,6 +299,7 @@ fun TvLibraryDetailScreen(
             TvLibraryTab.Collections -> CollectionsTab(
                 state = state,
                 onCollectionClick = onCollectionClick,
+                onBoxSetClick = onBoxSetClick,
                 onRetry = viewModel::retryCollections,
                 onInitialContentFocus = onInitialContentFocus,
             )
@@ -308,6 +318,7 @@ private fun RecommendedTab(
     surfaceKey: String,
     state: TvLibraryDetailViewModel.UiState,
     onItemClick: (String) -> Unit,
+    onPlayItem: ((contentId: String, type: String?, resumePositionSeconds: Double?) -> Unit)? = null,
     onRetry: () -> Unit,
     onInitialContentFocus: () -> Unit,
     focusRequest: Int,
@@ -348,6 +359,12 @@ private fun RecommendedTab(
                     surfaceKey = surfaceKey,
                     sections = rows,
                     onItemClick = onItemClick,
+                    showcaseFirstRow = true,
+                    onShowcasePlay = { item ->
+                        onPlayItem?.invoke(item.contentId, item.type, item.positionSeconds)
+                            ?: onItemClick(item.contentId)
+                    },
+                    showProgressForSection = { section -> section.isTvProgressRow() },
                     focusRequest = focusRequest,
                     onInitialContentFocus = onInitialContentFocus,
                     onContentUpFallbackChanged = onContentUpFallbackChanged,
@@ -356,12 +373,12 @@ private fun RecommendedTab(
                     // As the Collections grid: a Movies- or Series-scoped page
                     // would show the whole collection's count.
                     showCollectionCounts = state.mediaScope == null,
-                    showBackdropImage = false,
+                    showBackdropImage = true,
                 )
                 state.recommendedError?.let { message ->
                     Row(
                         modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface)
+                            .background(org.siloserver.silo.tv.ui.theme.OpsSurface)
                             .padding(horizontal = Spacing.safeArea, vertical = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -376,7 +393,7 @@ private fun RecommendedTab(
 }
 
 /** Which browse overlay panel is open over the grid (tvOS `TVBrowsePanel`). */
-private enum class TvBrowsePanel { Sort, Filter }
+private enum class TvBrowsePanel { Sort, Filter, Display }
 
 /**
  * The LazyGrid position of the [itemIndex]th card.
@@ -403,6 +420,7 @@ private fun LibraryTab(
     onSortKeySelected: (TvLibrarySortOption) -> Unit = {},
     onFacetSelectionApplied: (TvCatalogFacetSelection) -> Unit = {},
     onPreserveFiltersChanged: ((Boolean) -> Unit)? = null,
+    onShowPosterLabelsChanged: ((Boolean) -> Unit)? = null,
     /** Shell hook for overriding D-pad Up while the A–Z rail holds focus. */
     onContentUpFallbackChanged: ((((Boolean) -> Boolean)?) -> Unit)? = null,
     onClearAudiobookGroup: (() -> Unit)? = null,
@@ -440,8 +458,9 @@ private fun LibraryTab(
         pendingJumpItemIndex = null
     }
 
+    val browseItemIds = remember(state.browseItems) { state.browseItems.map { it.contentId } }
     val restoration = rememberTvFlatReturnRestoration(
-        itemIds = state.browseItems.map { it.contentId },
+        itemIds = browseItemIds,
         hasMore = state.browseHasMore,
         isLoadingMore = state.browseLoadingMore,
         errorMessage = state.browseError?.text(),
@@ -515,9 +534,10 @@ private fun LibraryTab(
                 onGenreChanged = onGenreChanged,
                 onClearAudiobookGroup = onClearAudiobookGroup,
                 showBrowseControls = showBrowseControls,
-                focusedItem = state.browseItems.getOrNull(lastFocusedGridIndex) ?: state.browseItems.firstOrNull(),
+                focusedItemProvider = { state.browseItems.getOrNull(lastFocusedGridIndex) ?: state.browseItems.firstOrNull() },
                 onOpenSortPanel = { openPanel = TvBrowsePanel.Sort },
                 onOpenFilterPanel = { openPanel = TvBrowsePanel.Filter },
+                onOpenDisplayPanel = onShowPosterLabelsChanged?.let { { openPanel = TvBrowsePanel.Display } },
                 onClearFilters = { onFacetSelectionApplied(TvCatalogFacetSelection()) },
                 onToggleUnwatched = {
                     val cur = state.browseFilter.facetSelection
@@ -564,6 +584,14 @@ private fun LibraryTab(
             onClose = { openPanel = null },
             preserve = onPreserveFiltersChanged?.let { TvBrowsePreserveToggle(state.preserveFilters, it) },
         )
+        TvBrowsePanel.Display -> TvBrowseDisplayPanel(
+            libraryTitle = state.title,
+            showPosterLabels = state.showPosterLabels,
+            onShowPosterLabelsChanged = { show -> onShowPosterLabelsChanged?.invoke(show) },
+            preserveFilters = if (onPreserveFiltersChanged != null) state.preserveFilters else null,
+            onPreserveFiltersChanged = onPreserveFiltersChanged,
+            onClose = { openPanel = null },
+        )
         null -> Unit
     }
 }
@@ -589,9 +617,10 @@ private fun LibraryGrid(
     onGenreChanged: (String?) -> Unit,
     onClearAudiobookGroup: (() -> Unit)?,
     showBrowseControls: Boolean = false,
-    focusedItem: BrowseItem? = null,
+    focusedItemProvider: () -> BrowseItem? = { null },
     onOpenSortPanel: () -> Unit = {},
     onOpenFilterPanel: () -> Unit = {},
+    onOpenDisplayPanel: (() -> Unit)? = null,
     onClearFilters: () -> Unit = {},
     onToggleUnwatched: () -> Unit = {},
     onShuffle: (() -> Unit)? = null,
@@ -746,10 +775,13 @@ private fun LibraryGrid(
                                 onShuffle = onShuffle,
                                 unwatchedOnly = state.browseFilter.facetSelection.watchStatus == TvWatchStatusFilter.Unwatched,
                                 onToggleUnwatched = onToggleUnwatched,
+                                displayActive = !state.showPosterLabels,
+                                onDisplay = onOpenDisplayPanel,
                             )
                         }
-                        if (focusedItem != null) {
-                            TvBrowseTelemetryStrip(item = focusedItem)
+                        val telemetryItem = focusedItemProvider()
+                        if (telemetryItem != null) {
+                            TvBrowseTelemetryStrip(item = telemetryItem)
                         }
                     }
                 }
@@ -821,6 +853,15 @@ private fun LibraryGrid(
                             }
                         }
                     }
+                    val itemOverlay = remember(item) {
+                        org.siloserver.silo.overlays.OverlayDataExtractor.fromBrowseItem(item)
+                    }
+                    val onCardClick = remember(item.contentId, item, onItemClick) {
+                        {
+                            DetailSeeds.offer(item)
+                            onItemClick(item.contentId)
+                        }
+                    }
                     TvMediaCard(
                         title = item.title,
                         posterUrl = item.posterUrl,
@@ -830,10 +871,7 @@ private fun LibraryGrid(
                         mediaType = item.type,
                         width = TvCardWidth,
                         fillWidth = true,
-                        onClick = {
-                            DetailSeeds.offer(item)
-                            onItemClick(item.contentId)
-                        },
+                        onClick = onCardClick,
                         focusRequester = when {
                             index == alphabetJumpItemIndex -> alphabetJumpFocusRequester
                             index == restoredItemIndex -> restoredItemFocusRequester
@@ -842,8 +880,9 @@ private fun LibraryGrid(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onFocusChanged { onItemFocused(index, it.hasFocus) },
-                        overlay = org.siloserver.silo.overlays.OverlayDataExtractor.fromBrowseItem(item),
+                        overlay = itemOverlay,
                         actions = actions,
+                        showLabels = state.showPosterLabels,
                     )
                 }
             }
@@ -1104,6 +1143,7 @@ private fun GenreChipCloud(
         )
         // One scrollable line, not a 3-row wall — the FlowRow cloud consumed
         // half the viewport and read as clutter (QA 2026-07-08).
+        val uniqueGenres = remember(genres) { genres.distinct() }
         androidx.compose.foundation.lazy.LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1119,7 +1159,11 @@ private fun GenreChipCloud(
             }
             // Server genre lists can contain duplicates — a repeated string
             // would collide as a Lazy key and crash (CodeRabbit PR#44).
-            items(genres.distinct(), key = { it }) { genre ->
+            items(
+                uniqueGenres,
+                key = { it },
+                contentType = { "genre-chip" },
+            ) { genre ->
                 TvFilterChip(
                     text = genre,
                     selected = selectedGenre == genre,
@@ -1135,6 +1179,7 @@ private fun GenreChipCloud(
 private fun CollectionsTab(
     state: TvLibraryDetailViewModel.UiState,
     onCollectionClick: (String, String, Boolean) -> Unit,
+    onBoxSetClick: (CatalogBoxSet) -> Unit,
     onRetry: () -> Unit,
     onInitialContentFocus: () -> Unit,
 ) {
@@ -1149,23 +1194,33 @@ private fun CollectionsTab(
     var lastFocusedCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Entry target: the remembered card when it still exists, else the first
-    // collection of the first non-empty group.
-    val allCollectionIds = remember(state.collectionSections) {
-        state.collectionSections.flatMap { section -> section.collections.map { it.id } }
+    // collection (or TMDB box set) of the first non-empty group.
+    val allCollectionIds = remember(state.collectionSections, state.boxSets) {
+        buildList {
+            state.collectionSections.forEach { section ->
+                section.collections.forEach { add(it.id) }
+            }
+            state.boxSets.forEach { add("boxset:${it.id}") }
+        }
     }
     val firstCollectionId = allCollectionIds.firstOrNull()
     val entryCollectionId = lastFocusedCollectionId?.takeIf { it in allCollectionIds } ?: firstCollectionId
+    val hasAnyCollections = state.collections.isNotEmpty() || state.boxSets.isNotEmpty()
 
     // Flat grid index of each collection (group headers occupy a slot each), so
     // a remembered card deep in the grid can be scrolled into composition
     // before its requester is asked to take focus.
-    val gridIndexById = remember(state.collectionSections) {
+    val gridIndexById = remember(state.collectionSections, state.boxSets) {
         buildMap {
             var index = 0
             state.collectionSections.forEach { section ->
                 if (section.collections.isEmpty()) return@forEach
                 if (section.name.isNotEmpty()) index++
                 section.collections.forEach { put(it.id, index++) }
+            }
+            if (state.boxSets.isNotEmpty()) {
+                index++ // Box sets group header
+                state.boxSets.forEach { put("boxset:${it.id}", index++) }
             }
         }
     }
@@ -1230,17 +1285,17 @@ private fun CollectionsTab(
             ),
         ) {
             when {
-                state.collectionsLoading && state.collections.isEmpty() -> {
+                state.collectionsLoading && !hasAnyCollections -> {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "loading") {
                         InlineLoadingState()
                     }
                 }
-                state.collectionsError != null && state.collections.isEmpty() -> {
+                state.collectionsError != null && !hasAnyCollections -> {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "error") {
                         TvErrorScreen(message = state.collectionsError.text(), onRetry = onRetry)
                     }
                 }
-                state.collections.isEmpty() -> {
+                !hasAnyCollections -> {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
                         TvCatalogEmptyState(message = stringResource(CommonR.string.library_noCollectionsInLibrary))
                     }
@@ -1249,37 +1304,75 @@ private fun CollectionsTab(
                 // shared row-style section header, then a grid of 2:3 poster
                 // cards. A section with an empty name (flat / ungrouped bucket)
                 // renders no header.
-                else -> state.collectionSections.forEachIndexed { sectionIndex, section ->
-                    if (section.collections.isEmpty()) return@forEachIndexed
-                    if (section.name.isNotEmpty()) {
-                        item(
-                            span = { GridItemSpan(maxLineSpan) },
-                            key = "group-header:$sectionIndex:${section.name}",
-                        ) {
-                            CollectionsGroupHeader(name = section.name)
+                else -> {
+                    state.collectionSections.forEachIndexed { sectionIndex, section ->
+                        if (section.collections.isEmpty()) return@forEachIndexed
+                        if (section.name.isNotEmpty()) {
+                            item(
+                                span = { GridItemSpan(maxLineSpan) },
+                                key = "group-header:$sectionIndex:${section.name}",
+                            ) {
+                                CollectionsGroupHeader(name = section.name)
+                            }
+                        }
+                        itemsIndexed(
+                            section.collections,
+                            key = { _, collection -> "$sectionIndex:${collection.id}" },
+                            contentType = { _, collection -> "collection" },
+                        ) { _, collection ->
+                            TvCollectionCard(
+                                collection = collection,
+                                onClick = {
+                                    lastFocusedCollectionId = collection.id
+                                    onCollectionClick(
+                                        collection.id,
+                                        collection.name,
+                                        section.kind == "user_collections",
+                                    )
+                                },
+                                focusRequester = entryFocusRequester
+                                    .takeIf { collection.id == entryCollectionId },
+                                modifier = Modifier.onFocusChanged {
+                                    if (it.isFocused) lastFocusedCollectionId = collection.id
+                                },
+                            )
                         }
                     }
-                    itemsIndexed(
-                        section.collections,
-                        key = { _, collection -> "$sectionIndex:${collection.id}" },
-                        contentType = { _, collection -> "collection" },
-                    ) { _, collection ->
-                        TvCollectionCard(
-                            collection = collection,
-                            onClick = {
-                                lastFocusedCollectionId = collection.id
-                                onCollectionClick(
-                                    collection.id,
-                                    collection.name,
-                                    section.kind == "user_collections",
-                                )
-                            },
-                            focusRequester = entryFocusRequester
-                                .takeIf { collection.id == entryCollectionId },
-                            modifier = Modifier.onFocusChanged {
-                                if (it.isFocused) lastFocusedCollectionId = collection.id
-                            },
-                        )
+                    if (state.boxSets.isNotEmpty()) {
+                        item(
+                            span = { GridItemSpan(maxLineSpan) },
+                            key = "group-header:boxsets",
+                        ) {
+                            CollectionsGroupHeader(name = stringResource(CommonR.string.search_boxSets))
+                        }
+                        itemsIndexed(
+                            state.boxSets,
+                            key = { _, boxSet -> "boxset:${boxSet.id}" },
+                            contentType = { _, _ -> "boxset" },
+                        ) { _, boxSet ->
+                            val boxSetKey = "boxset:${boxSet.id}"
+                            TvMediaCard(
+                                title = boxSet.title,
+                                posterUrl = boxSet.posterUrl,
+                                posterThumbhash = boxSet.posterThumbhash,
+                                onClick = {
+                                    lastFocusedCollectionId = boxSetKey
+                                    onBoxSetClick(boxSet)
+                                },
+                                progress = boxSet.watchedFraction,
+                                mediaType = "movie",
+                                fillWidth = true,
+                                focusRequester = entryFocusRequester
+                                    .takeIf { boxSetKey == entryCollectionId },
+                                cardModifier = Modifier.onFocusChanged {
+                                    if (it.isFocused) lastFocusedCollectionId = boxSetKey
+                                },
+                                cornerLabel = boxSetFilmCount(boxSet.movieCount).text(),
+                                caption = boxSet.cardCaption().text(),
+                                sleeves = org.siloserver.silo.tv.ui.theme.BoxSetSleeves,
+                                showLabels = state.showPosterLabels,
+                            )
+                        }
                     }
                 }
             }
@@ -1363,6 +1456,5 @@ private val LibraryGridColumnSpacing = 12.dp
 private val LibraryGridRowSpacing = 14.dp
 private const val LibraryGridLoadMoreRowsThreshold = 8
 
-// tvOS `ContinuumTheme.Skyline.libraryContentTopInset` (216pt) — the taller
-// clearance for the Browse pill's control-row embed.
-private val LibraryBrowseContentTopInset = org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset
+// Top clearance under the flat Top Silo Ops Navigation Bar.
+private val LibraryBrowseContentTopInset = TvTopMenuLayout.contentTopInset

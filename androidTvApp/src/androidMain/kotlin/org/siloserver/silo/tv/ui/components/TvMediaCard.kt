@@ -38,6 +38,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -113,6 +114,8 @@ fun TvMediaCard(
     sleeves: BoxSetSleeveColors? = null,
     /** Outlines the artwork at rest, such as the movie being viewed in its box set row. */
     highlighted: Boolean = false,
+    /** When false, hides the title and year/caption text below the poster (per-library display option). */
+    showLabels: Boolean = true,
 ) {
     val overlayState = LocalCardOverlayUiState.current
     val effectiveAspectRatio = artworkAspectRatio
@@ -124,6 +127,7 @@ fun TvMediaCard(
 
     val cardShape = TvMediaCardShape
     val cardFocus = siloCardDefaults(shape = cardShape, outlined = highlighted)
+    val decodeSizePx = with(LocalDensity.current) { width.roundToPx() }
 
     var menuExpanded by remember(contentKey) { mutableStateOf(false) }
 
@@ -198,6 +202,7 @@ fun TvMediaCard(
                         thumbhash = posterThumbhash,
                         contentDescription = title,
                         contentScale = ContentScale.Crop,
+                        decodeSizePx = decodeSizePx,
                         modifier = Modifier.fillMaxSize(),
                         defaultArtwork = DefaultArtworkKind.forItemType(mediaType),
                     )
@@ -252,7 +257,7 @@ fun TvMediaCard(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
                                 .padding(start = 6.dp, end = 6.dp, bottom = 8.dp)
-                                .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                                .background(TvMediaCornerLabelBg, TvMediaCornerLabelShape)
                                 .padding(horizontal = 5.dp, vertical = 1.dp),
                         )
                     }
@@ -268,37 +273,39 @@ fun TvMediaCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(11.dp))
+        if (showLabels) {
+            Spacer(modifier = Modifier.height(11.dp))
 
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontSize = 15.5.sp,
-                lineHeight = 18.5.sp,
-            ),
-            color = if (isFocused) {
-                Color.White
-            } else {
-                Color.White.copy(alpha = 0.78f)
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        val metadata = caption ?: year?.takeIf { it > 0 }?.let { LocaleFormat.integer(it, currentNumberLocale()) }
-        if (metadata != null) {
             Text(
-                text = metadata,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 15.5.sp,
+                    lineHeight = 18.5.sp,
                 ),
-                color = Color.White.copy(alpha = 0.70f),
+                color = if (isFocused) {
+                    Color.White
+                } else {
+                    Color.White.copy(alpha = 0.78f)
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Start,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            val metadata = caption ?: year?.takeIf { it > 0 }?.let { LocaleFormat.integer(it, currentNumberLocale()) }
+            if (metadata != null) {
+                Text(
+                    text = metadata,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp,
+                    ),
+                    color = Color.White.copy(alpha = 0.70f),
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
     }
@@ -322,3 +329,5 @@ private val SleeveScaleEasing = CubicBezierEasing(0f, 0f, 0.2f, 1f)
 
 /** Hoisted so every card shares one instance instead of allocating a shape per composition. */
 private val TvMediaCardShape = RoundedCornerShape(8.dp)
+private val TvMediaCornerLabelShape = RoundedCornerShape(4.dp)
+private val TvMediaCornerLabelBg = Color.Black.copy(alpha = 0.6f)

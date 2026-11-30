@@ -13,7 +13,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -151,28 +153,24 @@ fun TvRootHeroBackdrop(
             }
         }
 
-        if (animateTransition) {
+        if (animateTransition && !org.siloserver.silo.tv.ui.theme.TvPerformanceProfile.lowPowerMode) {
+            val artTarget = Triple(
+                content?.heroBackdropUrl,
+                content?.heroBackdropThumbhash,
+                content?.hidesStills == true,
+            )
             Crossfade(
-                targetState = content,
+                targetState = artTarget,
                 animationSpec = tween(
                     if (snapInitialArtwork) 0 else TvMarqueeCrossfadeMs,
                     easing = TvMarqueeEasing,
                 ),
                 label = "tvRootHeroBackdropArt",
-            ) { value ->
-                val art = when {
-                    value == null -> null
-                    // Protection turning on for the item still shown hides
-                    // its still at once instead of fading the sharp one out.
-                    content != null && value.id == content.id ->
-                        if (content.hidesStills && !value.hidesStills) content else value
-                    // A departing item follows the current preferences too.
-                    else -> value.underPrefs(spoilerPrefs)
-                }
-                if (art?.heroBackdropUrl != null) {
+            ) { (url, thumbhash, _) ->
+                if (url != null) {
                     CornerAnchoredArt(
-                        url = art.heroBackdropUrl,
-                        thumbhash = art.heroBackdropThumbhash,
+                        url = url,
+                        thumbhash = thumbhash,
                     )
                 } else {
                     Box(modifier = Modifier.fillMaxSize())
@@ -216,25 +214,24 @@ private fun CornerAnchoredArt(
     url: String?,
     thumbhash: String?,
 ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val artWidth = maxWidth * ArtWidthFraction
-        val artHeight = maxHeight * ArtHeightFraction
-
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopEnd,
+    ) {
         Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.TopEnd,
+            modifier = Modifier
+                .fillMaxWidth(ArtWidthFraction)
+                .fillMaxHeight(ArtHeightFraction),
         ) {
-            Box(modifier = Modifier.size(artWidth, artHeight)) {
-                ThumbhashImage(
-                    url = url,
-                    thumbhash = thumbhash,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    transparent = true,
-                    crossfadeMillis = 0,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            ThumbhashImage(
+                url = url,
+                thumbhash = thumbhash,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                transparent = true,
+                crossfadeMillis = 0,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
@@ -631,23 +628,14 @@ private fun DitheredWashOverlay(
     modifier: Modifier = Modifier,
 ) {
     val noise = remember { createBackdropNoiseBitmap() }
-    Canvas(modifier = modifier) {
-        val tileWidth = noise.width.toFloat()
-        val tileHeight = noise.height.toFloat()
-        var y = 0f
-        while (y < size.height) {
-            var x = 0f
-            while (x < size.width) {
-                drawImage(
-                    image = noise,
-                    topLeft = Offset(x, y),
-                    alpha = alpha,
-                )
-                x += tileWidth
+    Box(
+        modifier = modifier.drawWithCache {
+            val brush = ShaderBrush(ImageShader(noise, TileMode.Repeated, TileMode.Repeated))
+            onDrawBehind {
+                drawRect(brush = brush, alpha = alpha)
             }
-            y += tileHeight
-        }
-    }
+        },
+    )
 }
 
 private fun createBackdropNoiseBitmap(): ImageBitmap {

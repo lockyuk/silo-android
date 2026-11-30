@@ -626,6 +626,7 @@ val androidTvModule = module {
             mediaScope = params.values.getOrNull(3) as? String,
             browsePrefs = get(),
             catalogLanguage = get(),
+            collectionRepository = get(),
         )
     }
     viewModel { params ->
@@ -780,5 +781,8 @@ val androidTvModule = module {
         )
     }
     viewModel { TvDiagnosticsViewModel(get()) }
+    single { org.siloserver.silo.tv.data.preferences.TvOpsPortalPreferences(androidContext()) }
+    single { org.siloserver.silo.tv.data.preferences.TvThemePreferences(androidContext()) }
+    single { org.siloserver.silo.tv.ui.screens.ops.TvOpsPortalPluginClient(get()) }
 }
 

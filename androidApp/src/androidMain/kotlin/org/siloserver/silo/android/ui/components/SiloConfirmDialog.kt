@@ -46,8 +46,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.siloserver.silo.android.ui.theme.MobileThemeState
+import org.siloserver.silo.android.ui.theme.OpsBorder
+import org.siloserver.silo.android.ui.theme.OpsSurface
+import org.siloserver.silo.android.ui.theme.OpsSurfaceElevated
 import org.siloserver.silo.android.ui.theme.SiloDestructive
 import org.siloserver.silo.android.ui.theme.SiloForeground
+import org.siloserver.silo.android.ui.theme.SiloOpsButtonShape
+import org.siloserver.silo.android.ui.theme.SiloOpsCompactShape
+import org.siloserver.silo.android.ui.theme.SiloOpsPanelShape
+import org.siloserver.silo.android.ui.theme.siloOpsCornerNotch
 
 /**
  * How a dialog button reads: the safe default, the one recommended action, a
@@ -67,12 +75,12 @@ data class SiloDialogAction(
 
 /** The dialog card's palette: one raised surface over a dim, Paper and red for actions. */
 internal object SiloDialogColors {
-    val Surface = Color(0xFF1C1C1F)
-    val Stroke = Color.White.copy(alpha = 0.06f)
-    val Body = SiloForeground.copy(alpha = 0.62f)
-    val DefaultButton = Color.White.copy(alpha = 0.08f)
-    val Paper = Color(0xFFEDEDED)
-    val Ink = Color(0xFF0B0B0C)
+    val Surface = OpsSurface
+    val Stroke = OpsBorder
+    val Body = SiloForeground.copy(alpha = 0.68f)
+    val DefaultButton = OpsSurfaceElevated
+    val Paper = Color(0xFFF3AF93)
+    val Ink = Color(0xFF171210)
 }
 
 /**
@@ -100,7 +108,7 @@ fun SiloDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        val shape = RoundedCornerShape(28.dp)
+        val shape = SiloOpsPanelShape
         val initialFocus = remember { FocusRequester() }
         Column(
             modifier = modifier
@@ -118,7 +126,7 @@ fun SiloDialog(
                     modifier = Modifier
                         .padding(bottom = 16.dp)
                         .size(44.dp)
-                        .clip(CircleShape)
+                        .clip(SiloOpsCompactShape)
                         .background(iconTint.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -172,15 +180,17 @@ fun SiloDialog(
 
 @Composable
 private fun SiloDialogButton(action: SiloDialogAction, focusRequester: FocusRequester?) {
+    val activeAccent = MobileThemeState.accent
+    val activeOnAccent = MobileThemeState.onAccent
     val (fill, textColor) = when (action.style) {
-        SiloDialogActionStyle.Primary -> SiloDialogColors.Paper to SiloDialogColors.Ink
+        SiloDialogActionStyle.Primary -> activeAccent to activeOnAccent
         SiloDialogActionStyle.Destructive -> SiloDestructive to Color.White
         SiloDialogActionStyle.DestructiveQuiet -> SiloDialogColors.DefaultButton to SiloDestructive
         SiloDialogActionStyle.Default -> SiloDialogColors.DefaultButton to SiloForeground
     }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(24.dp)
+    val shape = SiloOpsButtonShape
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -189,7 +199,22 @@ private fun SiloDialogButton(action: SiloDialogAction, focusRequester: FocusRequ
             .alpha(if (action.enabled) 1f else 0.4f)
             .clip(shape)
             .background(fill)
-            .then(if (focused) Modifier.border(2.dp, SiloForeground, shape) else Modifier)
+            .border(
+                width = if (focused) 2.dp else 1.dp,
+                color = when {
+                    focused -> activeAccent
+                    action.style == SiloDialogActionStyle.Primary -> activeAccent
+                    else -> OpsBorder
+                },
+                shape = shape,
+            )
+            .then(
+                if (action.style == SiloDialogActionStyle.Default) {
+                    Modifier.siloOpsCornerNotch(notchSize = 8.dp, color = activeAccent.copy(alpha = 0.28f))
+                } else {
+                    Modifier
+                }
+            )
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .clickable(
                 enabled = action.enabled,

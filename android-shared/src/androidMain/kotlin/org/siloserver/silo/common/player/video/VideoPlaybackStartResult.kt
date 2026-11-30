@@ -30,6 +30,8 @@ sealed interface VideoPlaybackStartResult {
         val title: String,
         val subtitle: String?,
         val artworkUrl: String?,
+        val logoUrl: String? = null,
+        val overview: String? = null,
         /** Position in the mounted Media3 timeline. This may be zero for a
          * server-reanchored HLS stream whose movie-time origin is non-zero. */
         val startPositionSeconds: Double,

@@ -726,10 +726,9 @@ private fun BoxScope.NavPill(
                 val placeable = measurable.measure(Constraints.fixed(width, pillPx))
                 layout(width, pillPx) { placeable.place(0, 0) }
             }
-            .shadow(elevation = 20.dp, shape = CircleShape, clip = false)
-            .clip(CircleShape)
+            .clip(org.siloserver.silo.android.ui.theme.SiloOpsPanelShape)
             .background(SiloNavPillSurface)
-            .border(1.dp, SiloNavPillBorder, CircleShape)
+            .border(1.dp, SiloNavPillBorder, org.siloserver.silo.android.ui.theme.SiloOpsPanelShape)
             // Minimized, the whole 60dp capsule is the control: a tap in the
             // item inset around the current tab's item expands too. The item
             // itself carries the semantics, so this adds none.
@@ -855,7 +854,7 @@ private fun PillTabItem(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .clip(CircleShape)
+                .clip(org.siloserver.silo.android.ui.theme.SiloOpsButtonShape)
                 .background(chip)
                 .indication(interaction, ripple(bounded = true, color = tint)),
         )

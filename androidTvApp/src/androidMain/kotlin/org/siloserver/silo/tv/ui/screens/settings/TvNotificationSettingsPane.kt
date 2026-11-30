@@ -52,7 +52,12 @@ import org.siloserver.silo.model.notifications.NotificationPreferences
 import org.siloserver.silo.model.notifications.NotificationPreferencesUpdate
 import org.siloserver.silo.network.ApiResult
 import org.siloserver.silo.network.api.NotificationsApi
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
 import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 
 private enum class NotificationSettingsTab(val label: String) {
@@ -779,7 +784,7 @@ private fun NotifSegPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(99.dp)
+    val shape = SiloOpsCompactButtonShape
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
@@ -791,7 +796,7 @@ private fun NotifSegPill(
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border.None,
-            focusedBorder = Border(BorderStroke(1.5.dp, Color.White), shape = shape),
+            focusedBorder = Border(BorderStroke(1.5.dp, SiloPeach), shape = shape),
         ),
         modifier = modifier,
     ) {
@@ -899,7 +904,7 @@ private fun NotifTriggerMatrixRow(
                         fontWeight = FontWeight.Bold,
                         color = SiloPeach,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(99.dp))
+                            .clip(SiloOpsCompactButtonShape)
                             .background(SiloPeach.copy(alpha = 0.16f))
                             .padding(horizontal = 6.dp, vertical = 1.dp),
                     )
@@ -925,7 +930,7 @@ private fun NotifChannelChip(
     active: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(99.dp)
+    val shape = SiloOpsCompactButtonShape
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
@@ -936,8 +941,8 @@ private fun NotifChannelChip(
             focusedContentColor = SiloOnPeach,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, if (active) SiloPeach.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.12f)), shape = shape),
-            focusedBorder = Border(BorderStroke(1.5.dp, Color.White), shape = shape),
+            border = Border(BorderStroke(1.dp, if (active) SiloPeach.copy(alpha = 0.55f) else OpsBorderIdle), shape = shape),
+            focusedBorder = Border(BorderStroke(1.5.dp, SiloPeach), shape = shape),
         ),
     ) {
         Text(
@@ -977,9 +982,9 @@ private fun NotifSegTrackRow(
         }
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(99.dp))
-                .background(Color(0xC7080B10))
-                .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(99.dp))
+                .clip(SiloOpsPanelShape)
+                .background(OpsSurfaceTranslucent)
+                .border(1.dp, OpsBorderIdle, SiloOpsPanelShape)
                 .padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
@@ -1089,14 +1094,14 @@ private fun NotifActionPill(
     primary: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(99.dp)
+    val shape = SiloOpsButtonShape
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (primary) SiloPeach else NotifCardBg,
             contentColor = if (primary) SiloOnPeach else Color.White,
-            focusedContainerColor = Color.White,
+            focusedContainerColor = SiloPeach,
             focusedContentColor = SiloOnPeach,
         ),
         border = ClickableSurfaceDefaults.border(

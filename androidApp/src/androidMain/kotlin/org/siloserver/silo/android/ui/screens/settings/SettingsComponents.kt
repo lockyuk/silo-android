@@ -146,11 +146,12 @@ fun SettingsSectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val shape = org.siloserver.silo.android.ui.theme.SiloOpsPanelShape
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(SettingsDimens.groupRadius))
-            .background(SiloGroupedCell)
+            .clip(shape)
+            .background(SiloGroupedCell, shape)
             .drawWithContent {
                 drawContent()
                 drawRect(
@@ -162,13 +163,15 @@ fun SettingsSectionCard(
     )
 }
 
-/** Section header: title case, semibold, secondary, aligned with the row text. */
+/** Section header: Silo Ops uppercase monospace accent header. */
 @Composable
 fun SettingsSectionHeader(title: String) {
     Text(
-        text = title,
-        style = SettingsTextStyles.sectionHeader,
-        color = SiloSecondaryText,
+        text = title.uppercase(),
+        style = SettingsTextStyles.sectionHeader.copy(
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+        ),
+        color = org.siloserver.silo.android.ui.theme.MobileThemeState.accent,
         modifier = Modifier.padding(
             start = SettingsDimens.headerStartInset,
             end = SettingsDimens.headerStartInset,
@@ -198,14 +201,14 @@ fun SettingsIconTile(icon: ImageVector, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(SettingsDimens.iconTileSize)
-            .clip(RoundedCornerShape(SettingsDimens.iconTileRadius))
+            .clip(org.siloserver.silo.android.ui.theme.SiloOpsCompactShape)
             .background(SiloIconTile),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color.White,
+            tint = org.siloserver.silo.android.ui.theme.MobileThemeState.accent,
             modifier = Modifier.size(SettingsDimens.iconGlyphSize),
         )
     }

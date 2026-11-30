@@ -39,6 +39,7 @@ import coil3.memory.MemoryCache
 import coil3.decode.DataSource
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import org.siloserver.silo.common.images.isAndroidEmulator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -152,7 +153,10 @@ fun ThumbhashImage(
 ) {
     val context = LocalContext.current
     val deferPresentationWhile = LocalImagePresentationDeferral.current
-    val requestKey = cacheKey ?: url
+    val effectiveCacheKey = remember(url, cacheKey) {
+        cacheKey ?: url?.let(::canonicalArtworkCacheKey)
+    }
+    val requestKey = effectiveCacheKey ?: url
     var loadedKey by remember { mutableStateOf<String?>(null) }
     val heldImage = remember(requestKey) {
         // Only while another image is on its way: a URL withdrawn on
@@ -207,15 +211,18 @@ fun ThumbhashImage(
     var failed by remember(url) { mutableStateOf(false) }
     val failedArtwork = defaultArtwork?.takeIf { failed && !hasUsableThumbhash }
 
-    val model = remember(url, decodeSizePx, crossfadeMillis, cacheKey) {
+    val effectiveDecodeSizePx = remember(decodeSizePx) {
+        decodeSizePx ?: if (isAndroidEmulator()) 960 else null
+    }
+    val model = remember(url, effectiveDecodeSizePx, crossfadeMillis, effectiveCacheKey) {
         ImageRequest.Builder(context)
             .data(url)
             .apply {
                 if (crossfadeMillis > 0) crossfade(crossfadeMillis) else crossfade(false)
             }
-            .apply { decodeSizePx?.let { size(it) } }
+            .apply { effectiveDecodeSizePx?.let { size(it) } }
             .apply {
-                cacheKey?.let {
+                effectiveCacheKey?.let {
                     memoryCacheKey(it)
                     diskCacheKey(it)
                 }
@@ -368,3 +375,22 @@ fun ThumbhashImage(
 
 /** A result this soon after the request was never visibly waited on. */
 private const val InstantRevealWindowNanos = 100_000_000L
+
+private val VolatileArtworkQueryParams = setOf("exp", "sig", "expires", "signature", "token")
+
+/**
+ * Strips rotating signing parameters (`exp`, `sig`, etc.) from presigned artwork URLs
+ * so Coil hits its local memory and disk caches across page re-opens and restarts.
+ */
+internal fun canonicalArtworkCacheKey(url: String): String {
+    val qIndex = url.indexOf('?')
+    if (qIndex < 0) return url
+    val base = url.substring(0, qIndex)
+    val query = url.substring(qIndex + 1)
+    if (query.isEmpty()) return base
+    val kept = query.split('&').filter { part ->
+        val key = part.substringBefore('=').lowercase()
+        key.isNotEmpty() && key !in VolatileArtworkQueryParams
+    }
+    return if (kept.isEmpty()) base else "$base?${kept.joinToString("&")}"
+}

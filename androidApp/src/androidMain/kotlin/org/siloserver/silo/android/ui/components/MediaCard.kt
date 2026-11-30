@@ -189,10 +189,10 @@ fun MediaCard(
                 // Hero morph source. Must precede .clip() — sharedBounds renders
                 // into the transition overlay and clipping is applied to its child.
                 .heroSource(heroKey)
-                .clip(MaterialTheme.shapes.small)
+                .clip(org.siloserver.silo.android.ui.theme.SiloOpsCardShape)
                 .then(
                     if (highlighted) {
-                        Modifier.border(2.dp, Color.White.copy(alpha = 0.70f), MaterialTheme.shapes.small)
+                        Modifier.border(2.dp, org.siloserver.silo.android.ui.theme.MobileThemeState.accent, org.siloserver.silo.android.ui.theme.SiloOpsCardShape)
                     } else {
                         Modifier
                     },
@@ -352,7 +352,7 @@ fun MediaCardPlaceholder(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(artworkAspectRatio)
-                .clip(MaterialTheme.shapes.small)
+                .clip(org.siloserver.silo.android.ui.theme.SiloOpsCardShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
         )
         MediaCardTextLinesTemplate()

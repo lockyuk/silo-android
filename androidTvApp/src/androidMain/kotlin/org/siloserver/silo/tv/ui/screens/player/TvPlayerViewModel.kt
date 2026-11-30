@@ -1297,6 +1297,8 @@ class TvPlayerViewModel(
          * to `playerFactory.buildMediaItem`. Mirrors phone player parity.
          */
         val artworkUrl: String? = null,
+        val clearLogoUrl: String? = null,
+        val overview: String? = null,
         val sessionId: String? = null,
         val playMethod: PlayMethod? = null,
         val playbackPlan: PlaybackExecutionPlan? = null,
@@ -2783,7 +2785,10 @@ class TvPlayerViewModel(
             var episodeSelectionHandoffLease: TvEpisodeSelectionHandoffLease? = null
             try {
                 if (!subtitleTransactions.invalidateAndAwaitSettlement()) return@launch
-                runCatching { playerSettingsStore.refreshFromServer() }
+                // Refresh server-backed player settings off the critical playback-start path
+                // so initial play uses the cached StateFlow immediately instead of waiting on
+                // 4 blocking HTTP round-trips before POST /api/v2/playback/start.
+                viewModelScope.launch { runCatching { playerSettingsStore.refreshFromServer() } }
                 if (!loadOwners.owns(loadOwner)) return@launch
                 episodeSelectionHandoffLease = episodeSelectionHandoffSlot.leaseForStart(
                     ownerGeneration = loadOwner.generation,
@@ -3056,6 +3061,8 @@ class TvPlayerViewModel(
                                 year = result.year,
                                 contentType = result.contentType,
                                 artworkUrl = result.artworkUrl,
+                                clearLogoUrl = result.logoUrl,
+                                overview = result.overview,
                                 sessionId = result.sessionId,
                                 playMethod = result.playMethod,
                                 playbackPlan = result.playbackPlan,
@@ -3188,6 +3195,10 @@ class TvPlayerViewModel(
                             )
                         }
                         startIntroAutoSkipObserver()
+                        enrichPauseArtworkAndOverview(
+                            contentId = contentId,
+                            seriesId = result.seriesId,
+                        )
                         if (!nextUpTransitionGate.isActive) {
                             resolveNextEpisode()
                             loadOnDeckItems()
@@ -5365,6 +5376,48 @@ class TvPlayerViewModel(
         nextUpCountdownJob?.cancel()
         nextUpCountdownJob = null
         _uiState.update { it.copy(nextUpCountdownSeconds = null) }
+    }
+
+    private fun enrichPauseArtworkAndOverview(
+        contentId: String,
+        seriesId: String?,
+    ) {
+        val current = _uiState.value
+        if (!current.clearLogoUrl.isNullOrBlank() && !current.overview.isNullOrBlank()) return
+        viewModelScope.launch {
+            val needOverview = _uiState.value.overview.isNullOrBlank()
+            val needLogo = _uiState.value.clearLogoUrl.isNullOrBlank()
+            var resolvedLogo: String? = _uiState.value.clearLogoUrl
+            var resolvedOverview: String? = _uiState.value.overview
+
+            if (needLogo || needOverview) {
+                val itemDetail = (catalogRepository.getItemDetail(contentId, libraryId = launchArgs.libraryId) as? ApiResult.Success)?.data
+                if (itemDetail != null) {
+                    if (resolvedOverview.isNullOrBlank()) {
+                        resolvedOverview = itemDetail.overview?.takeIf { it.isNotBlank() }
+                    }
+                    if (seriesId == null && resolvedLogo.isNullOrBlank()) {
+                        resolvedLogo = itemDetail.logoUrl?.takeIf { it.isNotBlank() }
+                    }
+                }
+            }
+
+            if (seriesId != null && resolvedLogo.isNullOrBlank()) {
+                val seriesDetail = (catalogRepository.getItemDetail(seriesId, libraryId = launchArgs.libraryId) as? ApiResult.Success)?.data
+                resolvedLogo = seriesDetail?.logoUrl?.takeIf { it.isNotBlank() }
+            }
+
+            if (_uiState.value.contentId == contentId &&
+                (!resolvedLogo.isNullOrBlank() || !resolvedOverview.isNullOrBlank())
+            ) {
+                _uiState.update { state ->
+                    if (state.contentId != contentId) state else state.copy(
+                        clearLogoUrl = state.clearLogoUrl ?: resolvedLogo,
+                        overview = state.overview ?: resolvedOverview,
+                    )
+                }
+            }
+        }
     }
 
     private fun resolveNextEpisode() {

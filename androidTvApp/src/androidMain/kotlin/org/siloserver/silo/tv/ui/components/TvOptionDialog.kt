@@ -109,7 +109,7 @@ fun TvOptionDialog(
             Column(
                 modifier = Modifier
                     .width(380.dp)
-                    .tvDialogSurface(RoundedCornerShape(20.dp))
+                    .tvDialogSurface(org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape)
                     .padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 10.dp)
                     .then(rememberTvDialogInitialFocus(firstRowFocus)),
             ) {
@@ -175,7 +175,7 @@ private fun TvOptionDialogRow(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
     val content = when {
         isFocused -> TvPlayerChrome.Ink
         enabled -> TvPlayerChrome.Paper
@@ -188,12 +188,12 @@ private fun TvOptionDialogRow(
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            // The current choice keeps a soft fill at rest; focus inverts to Paper.
+            // The current choice keeps a soft fill at rest; focus fills Warm Peach.
             containerColor = if (selected) TvPlayerChrome.Selected else Color.Transparent,
             contentColor = content,
-            focusedContainerColor = TvPlayerChrome.Paper,
+            focusedContainerColor = TvPlayerChrome.Accent,
             focusedContentColor = TvPlayerChrome.Ink,
-            pressedContainerColor = TvPlayerChrome.Paper,
+            pressedContainerColor = TvPlayerChrome.Accent,
             pressedContentColor = TvPlayerChrome.Ink,
             disabledContainerColor = Color.Transparent,
             disabledContentColor = TvPlayerChrome.Faint,

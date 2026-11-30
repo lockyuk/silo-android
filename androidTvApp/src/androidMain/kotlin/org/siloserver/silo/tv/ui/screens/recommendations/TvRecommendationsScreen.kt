@@ -85,6 +85,7 @@ private val SavedListCaptionInset = 34.dp
 fun TvRecommendationsScreen(
     onSavedListItemClick: (contentId: String) -> Unit,
     onRecommendationItemClick: (contentId: String) -> Unit,
+    onPlayItem: ((contentId: String, type: String?, resumePositionSeconds: Double?) -> Unit)? = null,
     onInitialContentFocus: () -> Unit = {},
     focusRequest: Int = 0,
     detailReturnFocusRequest: Int = 0,
@@ -283,6 +284,11 @@ fun TvRecommendationsScreen(
                 onMarqueeTranslated = viewModel::refresh,
                 sections = visibleSections,
                 onItemClick = onRecommendationItemClick,
+                showcaseFirstRow = true,
+                onShowcasePlay = { item ->
+                    onPlayItem?.invoke(item.contentId, item.type, item.positionSeconds)
+                        ?: onRecommendationItemClick(item.contentId)
+                },
                 // Both tokens are monotonic, so their sum is too — which is all
                 // the feed's "did this request already apply" guard needs.
                 focusRequest = focusRequest + feedEntryFocusRequest,
@@ -301,13 +307,14 @@ fun TvRecommendationsScreen(
         }
 
         // Top-right segmented switcher: Picked for You | Watchlist | Favorites
+        val switcherShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 22.dp, end = Spacing.safeArea)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xC7080B10))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                .padding(top = TvTopMenuLayout.contentTopInset, end = Spacing.safeArea)
+                .clip(switcherShape)
+                .background(Color(0xD80E141D))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), switcherShape)
                 .padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -317,7 +324,7 @@ fun TvRecommendationsScreen(
                 Triple(SavedListSelection.Watchlist, "Watchlist", savedListSelection == SavedListSelection.Watchlist),
                 Triple(SavedListSelection.Favorites, "Favorites", savedListSelection == SavedListSelection.Favorites),
             ).forEach { (target, label, selected) ->
-                val pillShape = RoundedCornerShape(999.dp)
+                val pillShape = switcherShape
                 Surface(
                     onClick = {
                         savedListIsFallback = false
@@ -333,14 +340,15 @@ fun TvRecommendationsScreen(
                     ),
                     border = ClickableSurfaceDefaults.border(
                         border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
-                        focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = pillShape),
+                        focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = pillShape),
                     ),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                 ) {
                     Text(
                         text = label,
                         fontSize = 11.5.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                         maxLines = 1,
                     )

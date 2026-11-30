@@ -27,6 +27,8 @@ class VideoPlaybackSessionCoordinator(
                     title = result.title,
                     subtitle = result.subtitle,
                     artworkUrl = result.artworkUrl,
+                    logoUrl = result.logoUrl,
+                    overview = result.overview,
                     startPositionSeconds = result.startPositionSeconds,
                     sourceStartPositionSeconds = result.sourceStartPositionSeconds,
                     sessionId = result.sessionId,

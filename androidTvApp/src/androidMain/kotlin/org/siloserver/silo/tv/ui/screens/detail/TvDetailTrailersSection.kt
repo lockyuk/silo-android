@@ -146,8 +146,6 @@ private fun TvDetailTrailerCard(
         modifier = modifier
             .width(180.dp)
             .height(92.dp)
-            .scale(scale)
-            .shadow(if (isFocused) 14.dp else 6.dp, cardShape, clip = false)
             .clip(cardShape)
             .background(DarkSurfaceElevated)
             .border(

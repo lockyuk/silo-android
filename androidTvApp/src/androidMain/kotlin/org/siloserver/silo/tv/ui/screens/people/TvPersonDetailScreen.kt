@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -111,8 +112,13 @@ import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
 import org.siloserver.silo.tv.ui.focus.rememberTvFlatReturnRestoration
 import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
 import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
 import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import java.time.LocalDate
 import java.util.Locale
 
@@ -288,8 +294,9 @@ private fun TvPersonDetailSplitContent(
         }
     }
 
+    val creditKeys = remember(mergedCredits) { mergedCredits.map { it.key } }
     val restoration = rememberTvFlatReturnRestoration(
-        itemIds = mergedCredits.map { it.key },
+        itemIds = creditKeys,
         hasMore = state.hasMore,
         isLoadingMore = state.isLoadingItems,
         errorMessage = state.pagingError?.text(),
@@ -448,11 +455,12 @@ private fun TvPersonDetailSplitContent(
                     text = "${stringResource(CommonR.string.person_filmography)}  ·  ${person.name.uppercase(Locale.getDefault())}",
                 )
                 if (externalCount > 0) {
+                    val liveTagShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
+                            .clip(liveTagShape)
                             .background(Color(0xE00E141D))
-                            .border(1.dp, SiloPeach.copy(alpha = 0.50f), RoundedCornerShape(999.dp))
+                            .border(1.dp, SiloPeach.copy(alpha = 0.50f), liveTagShape)
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                     ) {
                         Text(
@@ -463,6 +471,7 @@ private fun TvPersonDetailSplitContent(
                             letterSpacing = 0.9.sp,
                             color = SiloPeach,
                             maxLines = 1,
+                            style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
                         )
                     }
                 }
@@ -553,19 +562,12 @@ private fun TvPersonDetailSplitContent(
                 }
             }
 
-            // ---- RIGHT COLUMN: Smoked-glass rounded panel (.fpanel) ----
-            val panelShape = RoundedCornerShape(24.dp)
+            // ---- RIGHT COLUMN: Zero-shadow Silo Ops obsidian panel (.fpanel) ----
+            val panelShape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
             Column(
                 modifier = Modifier
                     .weight(0.54f)
                     .fillMaxHeight()
-                    .shadow(
-                        elevation = 22.dp,
-                        shape = panelShape,
-                        clip = false,
-                        ambientColor = Color.Black.copy(alpha = 0.65f),
-                        spotColor = Color.Black.copy(alpha = 0.70f),
-                    )
                     .clip(panelShape)
                     .background(FilmographyGlassPanel)
                     .border(width = 1.dp, color = FilmographyGlassBorder, shape = panelShape),
@@ -573,18 +575,20 @@ private fun TvPersonDetailSplitContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp)
                         .onFocusChanged { filterRowHasFocus = it.hasFocus }
                         .focusGroup(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
+                            .clip(org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape)
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .border(1.dp, Color.White.copy(alpha = 0.10f), org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape)
                             .padding(2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         state.availableFilters.forEachIndexed { index, filter ->
@@ -620,8 +624,9 @@ private fun TvPersonDetailSplitContent(
                     if (showLibraryFilter) {
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
+                                .clip(org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape)
+                                .background(Color.White.copy(alpha = 0.06f))
+                                .border(1.dp, Color.White.copy(alpha = 0.10f), org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape)
                                 .padding(2.dp),
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -650,8 +655,9 @@ private fun TvPersonDetailSplitContent(
                     if (showRoleFilter) {
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
+                                .clip(org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape)
+                                .background(Color.White.copy(alpha = 0.06f))
+                                .border(1.dp, Color.White.copy(alpha = 0.10f), org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape)
                                 .padding(2.dp),
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -780,6 +786,12 @@ private fun TvPersonDetailSplitContent(
                                     items(
                                         items = entries,
                                         key = { it.key },
+                                        contentType = { entry ->
+                                            when (entry) {
+                                                is FilmographyEntry.YearHeader -> "year-header"
+                                                is FilmographyEntry.CreditRow -> "credit-row"
+                                            }
+                                        },
                                     ) { entry ->
                                         when (entry) {
                                             is FilmographyEntry.YearHeader -> {
@@ -810,11 +822,8 @@ private fun TvPersonDetailSplitContent(
                                                         },
                                                     )
 
-                                                FilmographyCreditRow(
-                                                    credit = entry.credit,
-                                                    showMediaTypeTag = state.selectedFilter == TvPersonMediaFilter.All,
-                                                    isFirstCredit = entry.isFirstCredit,
-                                                    onFocused = { focused ->
+                                                val onRowFocused = remember(entry.credit.key, entry.creditIndex, state.hasMore, mergedCredits.lastIndex) {
+                                                    { focused: Boolean ->
                                                         if (focused) {
                                                             focusedCreditKey = entry.credit.key
                                                             restoration.onItemFocused(entry.credit.key, entry.creditIndex)
@@ -824,7 +833,23 @@ private fun TvPersonDetailSplitContent(
                                                         } else {
                                                             restoration.onItemFocusLost(entry.credit.key)
                                                         }
-                                                    },
+                                                    }
+                                                }
+                                                val onRowClick = remember(entry.credit, entry.creditIndex, openCreditAction) {
+                                                    {
+                                                        restoration.onItemClicked(
+                                                            itemId = entry.credit.key,
+                                                            index = entry.creditIndex,
+                                                        )
+                                                        openCreditAction(entry.credit)
+                                                    }
+                                                }
+
+                                                FilmographyCreditRow(
+                                                    credit = entry.credit,
+                                                    showMediaTypeTag = state.selectedFilter == TvPersonMediaFilter.All,
+                                                    isFirstCredit = entry.isFirstCredit,
+                                                    onFocused = onRowFocused,
                                                     onMoveUpFromFirst = {
                                                         runCatching { selectedFilterFocusRequester.requestFocus() }
                                                     },
@@ -837,13 +862,7 @@ private fun TvPersonDetailSplitContent(
                                                         }
                                                         else -> null
                                                     },
-                                                    onClick = {
-                                                        restoration.onItemClicked(
-                                                            itemId = entry.credit.key,
-                                                            index = entry.creditIndex,
-                                                        )
-                                                        openCreditAction(entry.credit)
-                                                    },
+                                                    onClick = onRowClick,
                                                     modifier = rowModifier,
                                                 )
                                             }
@@ -1256,22 +1275,22 @@ private fun FocusedCreditPreviewBlock(
             contentAlignment = Alignment.CenterStart,
         ) {
             if (ctaLabel != null) {
-                val pillShape = RoundedCornerShape(999.dp)
+                val pillShape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
                 Surface(
                     onClick = onOpenCredit,
                     shape = ClickableSurfaceDefaults.shape(pillShape),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = SiloPeach,
                         contentColor = FilmographyActiveInk,
-                        focusedContainerColor = Color.White,
+                        focusedContainerColor = SiloPeach,
                         focusedContentColor = FilmographyActiveInk,
                         pressedContainerColor = SiloPeach,
                         pressedContentColor = FilmographyActiveInk,
                     ),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                     border = ClickableSurfaceDefaults.border(
                         border = Border(border = BorderStroke(1.dp, SiloPeach), shape = pillShape),
-                        focusedBorder = Border(border = BorderStroke(2.dp, SiloPeach), shape = pillShape),
+                        focusedBorder = Border(border = BorderStroke(1.5.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = pillShape),
                     ),
                     modifier = Modifier
                         .height(34.dp)
@@ -1332,43 +1351,33 @@ private fun FilmographySegmentedTab(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val pillShape = RoundedCornerShape(999.dp)
+    val tabShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 
-    val bg by animateColorAsState(
-        targetValue = when {
-            selected -> SiloPeach
-            isFocused -> Color.White.copy(alpha = 0.14f)
-            else -> Color.Transparent
-        },
-        animationSpec = tween(140),
-        label = "filmTabBg",
-    )
-    val fg by animateColorAsState(
-        targetValue = when {
-            selected -> FilmographyActiveInk
-            isFocused -> Color.White
-            else -> FilmographyMetaText
-        },
-        animationSpec = tween(140),
-        label = "filmTabFg",
-    )
+    val bg = when {
+        isFocused || selected -> SiloPeach
+        else -> Color.Transparent
+    }
+    val fg = when {
+        isFocused || selected -> FilmographyActiveInk
+        else -> FilmographyMetaText
+    }
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(pillShape),
+        shape = ClickableSurfaceDefaults.shape(tabShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = bg,
             contentColor = fg,
-            focusedContainerColor = if (selected) SiloPeach else Color.White.copy(alpha = 0.16f),
-            focusedContentColor = if (selected) FilmographyActiveInk else Color.White,
+            focusedContainerColor = SiloPeach,
+            focusedContentColor = FilmographyActiveInk,
             pressedContainerColor = SiloPeach,
             pressedContentColor = FilmographyActiveInk,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = pillShape),
-            focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = pillShape),
+            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = tabShape),
+            focusedBorder = Border(border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = tabShape),
         ),
         modifier = modifier.onPreviewKeyEvent { ev ->
             when {
@@ -1388,11 +1397,12 @@ private fun FilmographySegmentedTab(
             text = label,
             fontSize = if (compact) 11.sp else 12.sp,
             fontWeight = FontWeight.SemiBold,
+            style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
             color = fg,
             maxLines = 1,
             modifier = Modifier.padding(
                 horizontal = if (compact) 10.dp else 12.dp,
-                vertical = if (compact) 5.dp else 5.5.dp,
+                vertical = if (compact) 5.dp else 6.dp,
             ),
         )
     }
@@ -1575,8 +1585,8 @@ private fun FilmographyCreditRow(
                     val pillBorder = if (isFocused) FilmographyActiveInk.copy(alpha = 0.35f) else SiloPeach.copy(alpha = 0.50f)
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .border(1.dp, pillBorder, RoundedCornerShape(999.dp))
+                            .clip(TmdbPillShape)
+                            .border(1.dp, pillBorder, TmdbPillShape)
                             .padding(horizontal = 7.dp, vertical = 2.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1610,18 +1620,19 @@ private fun TvExpandablePersonBio(
     var showFullBio by remember(bio) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val shape = SiloOpsPanelShape
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (isFocused) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .background(if (isFocused) OpsSurfaceTranslucent else Color.Transparent)
             .border(
                 width = if (isFocused) 1.5.dp else 0.dp,
-                color = if (isFocused) Color.White else Color.Transparent,
+                color = if (isFocused) SiloPeach else Color.Transparent,
                 shape = shape,
             )
+            .siloOpsCornerNotch(visible = isFocused, color = SiloPeach, notchSize = 7.dp)
             .focusRequester(focusRequester)
             .onPreviewKeyEvent { ev ->
                 when {
@@ -1787,3 +1798,5 @@ private fun tvPersonFilmographyCountLabel(total: Int, loaded: Int, hasMore: Bool
     hasMore -> pluralStringResource(CommonR.plurals.library_titleCountMore, loaded, loaded, LocaleFormat.groupedCount(loaded))
     else -> pluralStringResource(CommonR.plurals.library_titleCount, loaded, loaded, LocaleFormat.groupedCount(loaded))
 }
+
+private val TmdbPillShape = SiloOpsCompactButtonShape

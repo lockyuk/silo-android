@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -677,9 +678,9 @@ private fun BoxSetContent(
                 Spacer(modifier = Modifier.weight(1f))
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape)
                         .background(MarathonGlassPanel)
-                        .border(1.dp, GlassBorderTop, RoundedCornerShape(999.dp))
+                        .border(1.dp, GlassBorderTop, org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape)
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -689,7 +690,7 @@ private fun BoxSetContent(
                         true to "Unwatched First",
                     ).forEach { (mode, lbl) ->
                         val active = unwatchedFirst == mode
-                        val pillShape = RoundedCornerShape(999.dp)
+                        val pillShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
                         Surface(
                             onClick = {
                                 if (unwatchedFirst != mode) {
@@ -704,9 +705,10 @@ private fun BoxSetContent(
                                 focusedContainerColor = SiloPeach,
                                 focusedContentColor = SiloOnPeach,
                             ),
+                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                             border = ClickableSurfaceDefaults.border(
                                 border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
-                                focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = pillShape),
+                                focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = pillShape),
                             ),
                             modifier = Modifier.focusProperties { down = firstMovieFocus },
                         ) {
@@ -714,6 +716,7 @@ private fun BoxSetContent(
                                 text = lbl,
                                 fontSize = 11.5.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                                style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 maxLines = 1,
                             )
@@ -735,23 +738,49 @@ private fun BoxSetContent(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            val partNumberByContentId = remember(movies) {
+                movies.mapIndexed { idx, movie -> movie.contentId to (idx + 1) }.toMap()
+            }
             // 8. Bottom 16:9 Cinema Film Stills Dock (matching Silo Final / Movie & Series detail dock)
             LazyRow(
                 state = rowState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusGroup(),
-                contentPadding = PaddingValues(horizontal = 0.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                itemsIndexed(orderedMovies, key = { _, movie -> movie.contentId }) { index, movie ->
+                itemsIndexed(
+                    orderedMovies,
+                    key = { _, movie -> movie.contentId },
+                    contentType = { _, _ -> "boxset-still" },
+                ) { index, movie ->
                     val watched = movie.userState?.played == true
                     val progressFraction = computeWatchProgress(movie)
-                    val partNum = (movies.indexOfFirst { it.contentId == movie.contentId }.takeIf { it >= 0 } ?: index) + 1
+                    val partNum = partNumberByContentId[movie.contentId] ?: (index + 1)
                     val requester = when {
                         returnIndex == index -> movieReturnFocus
                         index == 0 -> firstMovieFocus
                         else -> null
+                    }
+                    val onCardFocused = remember(index) {
+                        { focused: Boolean ->
+                            if (focused) {
+                                focusedMovieIndex = index
+                                focusedCardActive = true
+                            } else if (focusedMovieIndex == index) {
+                                focusedCardActive = false
+                            }
+                        }
+                    }
+                    val onCardClick = remember(index, movie.contentId, onOpenMovie) {
+                        {
+                            returnIndex = index
+                            onOpenMovie(movie.contentId)
+                        }
+                    }
+                    val onCardLongClick = remember(movie) {
+                        { menuMovie = movie }
                     }
                     BoxSetCinemaStillCard(
                         movie = movie,
@@ -760,19 +789,9 @@ private fun BoxSetContent(
                         progressFraction = progressFraction,
                         focusRequester = requester,
                         upFocusRequester = playFocus.takeIf { next != null },
-                        onFocused = { focused ->
-                            if (focused) {
-                                focusedMovieIndex = index
-                                focusedCardActive = true
-                            } else if (focusedMovieIndex == index) {
-                                focusedCardActive = false
-                            }
-                        },
-                        onClick = {
-                            returnIndex = index
-                            onOpenMovie(movie.contentId)
-                        },
-                        onLongClick = { menuMovie = movie },
+                        onFocused = onCardFocused,
+                        onClick = onCardClick,
+                        onLongClick = onCardLongClick,
                     )
                 }
             }
@@ -1124,8 +1143,9 @@ private fun BoxSetCinemaStillCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val cardShape = RoundedCornerShape(10.dp)
-    val partTag = String.format(Locale.US, "%02d", partNumber)
+    val cardShape = BoxSetCardShape
+    val partTag = remember(partNumber) { String.format(Locale.US, "%02d", partNumber) }
+    val decodeSizePx = with(LocalDensity.current) { 143.dp.roundToPx() }
 
     Card(
         onClick = onClick,
@@ -1163,26 +1183,21 @@ private fun BoxSetCinemaStillCard(
                 thumbhash = movie.backdropThumbhash?.takeIf { it.isNotBlank() } ?: movie.posterThumbhash,
                 contentDescription = movie.title,
                 contentScale = ContentScale.Crop,
+                decodeSizePx = decodeSizePx,
                 defaultArtwork = DefaultArtworkKind.forItemType(movie.type),
                 modifier = Modifier.fillMaxSize(),
             )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color(0x44080B10),
-                            0.5f to Color.Transparent,
-                            1.0f to Color(0xE8080B10),
-                        ),
-                    ),
+                    .background(BoxSetCardScrimBrush),
             )
             // Frosted top-left numbered film tag
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(6.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(BoxSetTagShape)
                     .background(Color(0xCC080B10))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
@@ -1252,22 +1267,22 @@ private fun BoxSetSecondaryPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(100.dp)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = MarathonGlassPanel,
+            containerColor = org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent,
             contentColor = Color.White,
             focusedContainerColor = SiloPeach,
             focusedContentColor = SiloOnPeach,
             pressedContainerColor = SiloPeach,
             pressedContentColor = SiloOnPeach,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, GlassBorderTop), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
+            border = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderIdle), shape = shape),
+            focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = shape),
         ),
         modifier = modifier,
     ) {
@@ -1280,6 +1295,7 @@ private fun BoxSetSecondaryPill(
                 fontSize = 13.sp,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.SemiBold,
+                style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
                 maxLines = 1,
             )
         }
@@ -1321,3 +1337,11 @@ private fun formatFocusedFilmMeta(movie: BrowseItem): String {
     movie.ratingRtCritic?.takeIf { it > 0 }?.let { parts.add("$it% RT") }
     return parts.joinToString(" · ")
 }
+
+private val BoxSetCardShape = RoundedCornerShape(10.dp)
+private val BoxSetTagShape = RoundedCornerShape(6.dp)
+private val BoxSetCardScrimBrush = Brush.verticalGradient(
+    0.0f to Color(0x44080B10),
+    0.5f to Color.Transparent,
+    1.0f to Color(0xE8080B10),
+)

@@ -43,6 +43,11 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import org.siloserver.silo.android.ui.screens.profiles.ProfileAvatar
+import org.siloserver.silo.android.ui.theme.MobileThemeState
+import org.siloserver.silo.android.ui.theme.OpsBorder
+import org.siloserver.silo.android.ui.theme.OpsSurfaceElevated
+import org.siloserver.silo.android.ui.theme.SiloOpsCompactShape
+import org.siloserver.silo.android.ui.theme.siloOpsCornerNotch
 import org.siloserver.silo.common.ui.components.avatarRef
 import org.siloserver.silo.model.profile.Profile
 import androidx.compose.ui.semantics.semantics
@@ -159,17 +164,22 @@ fun TopBarIconButton(
     isActive: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val shape = SiloOpsCompactShape
     Surface(
         onClick = onClick,
-        modifier = modifier,
-        color = if (isActive) Color.White.copy(alpha = 0.18f) else Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = CircleShape,
+        modifier = modifier.siloOpsCornerNotch(visible = !isActive, color = MobileThemeState.accent, notchSize = 5.dp),
+        color = if (isActive) MobileThemeState.accent else OpsSurfaceElevated.copy(alpha = 0.88f),
+        contentColor = if (isActive) MobileThemeState.onAccent else MaterialTheme.colorScheme.onSurface,
+        shape = shape,
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            color = if (isActive) MobileThemeState.bright else OpsBorder,
+        ),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
         Box(
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(38.dp),
             contentAlignment = Alignment.Center,
             content = content,
         )

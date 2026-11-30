@@ -122,4 +122,8 @@ internal object TrimTransparentLogoTransformation : Transformation() {
 }
 
 internal fun ImageRequest.Builder.trimTransparentLogo(): ImageRequest.Builder =
-    allowHardware(false).transformations(TrimTransparentLogoTransformation)
+    if (org.siloserver.silo.tv.ui.theme.TvPerformanceProfile.lowPowerMode) {
+        this
+    } else {
+        allowHardware(false).transformations(TrimTransparentLogoTransformation)
+    }

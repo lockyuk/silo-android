@@ -83,4 +83,15 @@ class BrowsePrefsStore(
         if (prefs.getBoolean("$key.hasCollections", true) == hasCollections) return
         prefs.edit { putBoolean("$key.hasCollections", hasCollections) }
     }
+
+    /** Per-library display option: whether titles/years render below poster cards (default ON). */
+    fun showPosterLabels(libraryId: Int?, mediaScope: String? = null): Boolean {
+        val key = base(libraryId, mediaScope) ?: return true
+        return prefs.getBoolean("$key.showPosterLabels", true)
+    }
+
+    fun setShowPosterLabels(libraryId: Int?, show: Boolean, mediaScope: String? = null) {
+        val key = base(libraryId, mediaScope) ?: return
+        prefs.edit { putBoolean("$key.showPosterLabels", show) }
+    }
 }

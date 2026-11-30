@@ -48,14 +48,14 @@ internal fun TvDetailFactsTable(
     val facts = remember(detail, locale) { detail.assembleFacts(locale) }
     if (facts.isEmpty()) return
 
-    val glassShape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    val glassShape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
     val columns = remember(facts) { facts.take(4) }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(glassShape)
-            .background(Color(0xE00E141D))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), glassShape)
+            .background(org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent)
+            .border(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderIdle, glassShape)
             .padding(horizontal = 20.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {

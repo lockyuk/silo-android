@@ -57,16 +57,15 @@ data class TvDialogAction(
 /** The one TV dialog surface: an opaque card with a hairline over a deep scrim. */
 internal object TvDialogDefaults {
     val Scrim = Color.Black.copy(alpha = 0.78f)
-    val Shape: Shape = RoundedCornerShape(22.dp)
+    val Shape: Shape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
     val Width = 470.dp
 }
 
-/** The card every TV dialog and content modal is drawn on. */
+/** The card every TV dialog and content modal is drawn on (zero-shadow Silo Ops surface). */
 internal fun Modifier.tvDialogSurface(shape: Shape = TvDialogDefaults.Shape): Modifier = this
-    .shadow(elevation = 30.dp, shape = shape, ambientColor = Color.Black, spotColor = Color.Black)
     .clip(shape)
-    .background(TvPlayerChrome.Card)
-    .border(1.dp, TvPlayerChrome.PanelStroke, shape)
+    .background(org.siloserver.silo.tv.ui.theme.OpsSurface)
+    .border(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderIdle, shape)
 
 /**
  * The one TV confirmation and alert: a title, what happens, and a row of
@@ -210,19 +209,17 @@ fun TvDialogButton(
         style == TvDialogActionStyle.Primary -> TvPlayerChrome.Accent.copy(alpha = 0.20f) to TvPlayerChrome.Accent
         else -> Color.White.copy(alpha = 0.09f) to TvPlayerChrome.Paper
     }
-    val shape = RoundedCornerShape(22.dp)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
     Box(
         modifier = modifier
-            .height(44.dp)
-            .then(
-                if (isFocused) {
-                    Modifier.shadow(elevation = 12.dp, shape = shape, ambientColor = Color.Black, spotColor = Color.Black)
-                } else {
-                    Modifier
-                },
-            )
+            .height(42.dp)
             .clip(shape)
-            .background(fill)
+            .background(fill, shape)
+            .border(
+                width = 1.dp,
+                color = if (isFocused) org.siloserver.silo.tv.ui.theme.SiloPeachBright else org.siloserver.silo.tv.ui.theme.OpsBorderIdle,
+                shape = shape,
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -231,9 +228,14 @@ fun TvDialogButton(
                 onClick = onClick,
             )
             .alpha(if (enabled) 1f else 0.4f)
-            .padding(horizontal = 26.dp),
+            .padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = label, style = TvPlayerType.Button, color = textColor, maxLines = 1)
+        Text(
+            text = label,
+            style = TvPlayerType.Button.copy(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
+            color = textColor,
+            maxLines = 1,
+        )
     }
 }

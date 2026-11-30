@@ -559,7 +559,7 @@ private fun InitialTile(initial: String) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun Badge(text: String, warning: Boolean, focused: Boolean) {
-    val shape = RoundedCornerShape(50)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
     val ink = if (warning) MarqueeColors.Warning else MarqueeColors.Ink
     val fill = when {
         focused -> Color.Black.copy(alpha = 0.85f)

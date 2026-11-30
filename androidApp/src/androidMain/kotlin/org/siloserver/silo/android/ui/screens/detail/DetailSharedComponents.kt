@@ -1353,10 +1353,10 @@ fun PrimaryPillButton(
             enabled = ready,
             shape = PillShape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color.White,
-                contentColor = Color.Black,
-                disabledContainerColor = Color.White.copy(alpha = 0.45f),
-                disabledContentColor = Color.Black.copy(alpha = 0.7f),
+                containerColor = org.siloserver.silo.android.ui.theme.MobileThemeState.accent,
+                contentColor = org.siloserver.silo.android.ui.theme.MobileThemeState.onAccent,
+                disabledContainerColor = org.siloserver.silo.android.ui.theme.MobileThemeState.accent.copy(alpha = 0.45f),
+                disabledContentColor = org.siloserver.silo.android.ui.theme.MobileThemeState.onAccent.copy(alpha = 0.7f),
             ),
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 0.dp),
             modifier = Modifier
@@ -1452,6 +1452,9 @@ fun CircleActionButton(
     modifier: Modifier = Modifier,
 ) {
     val ready = LocalDetailActionsReady.current
+    val actionShape = org.siloserver.silo.android.ui.theme.SiloOpsCompactShape
+    val accent = org.siloserver.silo.android.ui.theme.MobileThemeState.accent
+    val onAccent = org.siloserver.silo.android.ui.theme.MobileThemeState.onAccent
     Column(
         modifier = modifier
             .alpha(if (ready) 1f else DetailActionDisabledAlpha)
@@ -1462,29 +1465,34 @@ fun CircleActionButton(
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .clip(CircleShape)
-                .background(if (isActive) SiloDetailActionControlActive else SiloDetailActionControl),
+                .clip(actionShape)
+                .background(if (isActive) accent else org.siloserver.silo.android.ui.theme.OpsSurface.copy(alpha = 0.90f), actionShape)
+                .border(
+                    width = 1.dp,
+                    color = if (isActive) org.siloserver.silo.android.ui.theme.MobileThemeState.bright else org.siloserver.silo.android.ui.theme.OpsBorder,
+                    shape = actionShape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = if (isActive) activeIcon else icon,
                 contentDescription = contentDescription,
-                tint = if (isActive) activeTint else Color.White,
+                tint = if (isActive) onAccent else Color.White,
                 modifier = Modifier.size(19.dp),
             )
         }
         Text(
             text = label,
             fontSize = 10.sp,
-            fontWeight = FontWeight.Medium,
-            color = Color.White.copy(alpha = if (isActive) 0.92f else 0.60f),
+            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+            color = if (isActive) accent else Color.White.copy(alpha = 0.68f),
             maxLines = 1,
         )
     }
 }
 
 /**
- * Overflow circle button that opens a dropdown — used for episode →
+ * Overflow cut-corner button that opens a dropdown — used for episode →
  * series/season jumps and for grouped audio/subtitle/info actions.
  */
 @Composable
@@ -1495,6 +1503,7 @@ fun CircleOverflowButton(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val ready = LocalDetailActionsReady.current
+    val actionShape = org.siloserver.silo.android.ui.theme.SiloOpsCompactShape
     Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
@@ -1506,8 +1515,9 @@ fun CircleOverflowButton(
             Box(
                 modifier = Modifier
                     .size(42.dp)
-                    .clip(CircleShape)
-                    .background(SiloDetailActionControl),
+                    .clip(actionShape)
+                    .background(org.siloserver.silo.android.ui.theme.OpsSurface.copy(alpha = 0.90f), actionShape)
+                    .border(1.dp, org.siloserver.silo.android.ui.theme.OpsBorder, actionShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

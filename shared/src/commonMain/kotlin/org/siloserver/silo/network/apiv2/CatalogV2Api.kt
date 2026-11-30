@@ -262,7 +262,7 @@ class CatalogV2Api(
         }) { decodeItemCollectionsV2(it) }
 
     /** Box sets whose name, or two or more of whose movies' titles, match [query]; best match first. */
-    suspend fun searchBoxSets(query: String, limit: Int = 5): ApiResult<List<CatalogBoxSet>> {
+    suspend fun searchBoxSets(query: String, limit: Int = 5, libraryId: String? = null): ApiResult<List<CatalogBoxSet>> {
         val q = query.trim()
         if (q.isEmpty() || q.length > 200) return ApiResult.Error(0, "validation_failed", "Box set search needs 1 to 200 characters.")
         if (limit !in 1..20) return ApiResult.Error(0, "validation_failed", "Box set search limit must be between 1 and 20.")
@@ -271,6 +271,7 @@ class CatalogV2Api(
                 scope?.let { authScope(it) }
                 parameter("q", q)
                 parameter("limit", limit)
+                libraryId?.takeIf { it.isNotBlank() }?.let { parameter("library_id", it) }
             }
         }) { it.items }
     }

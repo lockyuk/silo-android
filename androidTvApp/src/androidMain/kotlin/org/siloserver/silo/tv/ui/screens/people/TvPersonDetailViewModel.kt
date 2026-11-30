@@ -3,6 +3,7 @@ package org.siloserver.silo.tv.ui.screens.people
 import org.siloserver.silo.common.i18n.UiText
 import org.siloserver.silo.common.i18n.errorText
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import org.siloserver.silo.model.catalog.BrowseItem
@@ -69,6 +70,7 @@ enum class TvPersonRoleFilter(val key: String) {
  * that previews live via `/api/v2/requests/detail/{media_type}/{tmdb_id}` and
  * opens the Request / Dummy detail page.
  */
+@Immutable
 sealed class TvFilmographyCredit {
     abstract val key: String
     abstract val title: String

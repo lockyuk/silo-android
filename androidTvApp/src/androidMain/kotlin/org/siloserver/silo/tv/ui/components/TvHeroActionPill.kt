@@ -36,17 +36,19 @@ import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import org.siloserver.silo.tv.ui.theme.DarkBackground
 import org.siloserver.silo.tv.ui.theme.DarkOnPrimary
-import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
 import org.siloserver.silo.tv.ui.theme.SelectedContainer
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
+import org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle
+import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.SiloPeachBright
-import org.siloserver.silo.tv.ui.theme.SiloPeachGlow
 import org.siloserver.silo.tv.ui.theme.navRailLabel
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 
 /** Visual variant of a hero/action pill. */
 enum class TvPillVariant {
@@ -96,37 +98,36 @@ fun TvHeroActionPill(
         TvPillVariant.Filled -> Triple(
             SiloPeach,
             DarkOnPrimary,
-            Color.White.copy(alpha = 0.24f),
+            SiloPeachBright.copy(alpha = 0.65f),
         )
         TvPillVariant.Hollow -> Triple(
-            DarkSurfaceElevated.copy(alpha = 0.72f),
+            OpsSurfaceTranslucent,
             SiloOnSurface,
-            Color.White.copy(alpha = 0.16f),
+            OpsBorderIdle,
         )
         TvPillVariant.Ghost -> Triple(
             SelectedContainer,
             SiloOnSurface.copy(alpha = 0.88f),
-            Color.Transparent,
+            OpsBorderIdle.copy(alpha = 0.55f),
         )
     }
     val restBg = if (selected) SiloPeach.copy(alpha = 0.20f) else baseRestBg
     val restBorder = if (selected) SiloPeach.copy(alpha = 0.72f) else baseRestBorder
     val effectiveRestFg = if (selected && variant != TvPillVariant.Filled) SiloPeach else restFg
 
-    val pillShape = RoundedCornerShape(100.dp)
+    val pillShape = SiloOpsButtonShape
     val controlHeight = heightOverride ?: when (variant) {
-        TvPillVariant.Filled -> 58.dp
-        TvPillVariant.Hollow -> 44.dp
-        TvPillVariant.Ghost -> 40.dp
+        TvPillVariant.Filled -> 48.dp
+        TvPillVariant.Hollow -> 42.dp
+        TvPillVariant.Ghost -> 38.dp
     }
     val horizontalPadding = horizontalPaddingOverride ?: when (variant) {
-        TvPillVariant.Filled -> 32.dp
-        TvPillVariant.Hollow -> 28.dp
+        TvPillVariant.Filled -> 26.dp
+        TvPillVariant.Hollow -> 22.dp
         TvPillVariant.Ghost -> 16.dp
     }
     val focusedBg = if (variant == TvPillVariant.Filled) SiloPeachBright else FocusedContainer
-    val focusedBorderColor = DarkBackground.copy(alpha = 0.86f)
-    val focusedBorderWidth = focusedBorderWidthOverride ?: 2.2.dp
+    val focusedBorderWidth = focusedBorderWidthOverride ?: 1.2.dp
 
     Surface(
         onClick = onClick,
@@ -141,12 +142,12 @@ fun TvHeroActionPill(
             pressedContainerColor = focusedBg,
             pressedContentColor = FocusedContent,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScaleOverride ?: 1.05f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
                 border = BorderStroke(
                     width = if (restBorder != Color.Transparent) {
-                        restBorderWidthOverride ?: 1.2.dp
+                        restBorderWidthOverride ?: 1.dp
                     } else {
                         0.dp
                     },
@@ -155,27 +156,16 @@ fun TvHeroActionPill(
                 shape = pillShape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(focusedBorderWidth, focusedBorderColor),
+                border = BorderStroke(focusedBorderWidth, SiloPeachBright),
                 shape = pillShape,
             ),
         ),
-        glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(
-                elevationColor = SiloPeachGlow,
-                elevation = focusedGlowElevationOverride ?: 20.dp,
-            ),
-        ),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
         modifier = modifier
-            .then(
-                if (isFocused) {
-                    Modifier.border(
-                        width = focusedBorderWidth,
-                        color = SiloPeachBright,
-                        shape = pillShape,
-                    )
-                } else {
-                    Modifier
-                },
+            .siloOpsCornerNotch(
+                visible = !isFocused && variant != TvPillVariant.Filled,
+                color = SiloPeach,
+                notchSize = 7.dp,
             )
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .then(
@@ -224,7 +214,7 @@ fun TvHeroActionPill(
             if (label.isNotBlank()) {
                 Text(
                     text = label,
-                    style = labelStyle,
+                    style = labelStyle.copy(platformStyle = SiloOpsAlignedPlatformStyle),
                     color = (if (isFocused) FocusedContent else effectiveRestFg).copy(alpha = if (enabled) 1f else 0.48f),
                     maxLines = 1,
                 )

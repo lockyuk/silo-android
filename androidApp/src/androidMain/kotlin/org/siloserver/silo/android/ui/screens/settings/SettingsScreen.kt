@@ -217,6 +217,12 @@ fun SettingsScreen(
                 }
             }
 
+            if (matchesInterface) {
+                item(key = "silo-ops-appearance") {
+                    MobileAccentSchemeSection()
+                }
+            }
+
             if (matchesInterface || matchesNotifications || matchesProfileSelection) {
                 item(key = "preferences") {
                     SettingsSection(title = stringResource(CommonR.string.settings_overview_preferences)) {

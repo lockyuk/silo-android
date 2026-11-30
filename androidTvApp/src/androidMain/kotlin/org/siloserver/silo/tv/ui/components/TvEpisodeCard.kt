@@ -29,6 +29,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -98,6 +99,7 @@ fun TvEpisodeCard(
 
     val cardShape = TvEpisodeCardShape
     val cardFocus = siloCardDefaults(shape = cardShape)
+    val decodeSizePx = with(LocalDensity.current) { width.roundToPx() }
 
     var menuExpanded by remember(contentKey) { mutableStateOf(false) }
 
@@ -133,6 +135,7 @@ fun TvEpisodeCard(
                     hidden = hideStill,
                     contentDescription = title,
                     contentScale = ContentScale.Crop,
+                    decodeSizePx = decodeSizePx,
                     modifier = Modifier.fillMaxSize(),
                     defaultArtwork = DefaultArtworkKind.forItemType(mediaType),
                 )
@@ -140,13 +143,7 @@ fun TvEpisodeCard(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                0.5f to Color.Transparent,
-                                1f to Color(0x99000000),
-                            ),
-                        ),
+                        .background(TvEpisodeCardScrimBrush),
                 )
 
                 // Card-overlay badge layer. Over the still + scrim, under the
@@ -229,6 +226,12 @@ fun tvEpisodeCardWidth(): Dp = TvEpisodeCardWidth.cardScaled()
 
 /** Hoisted so every card shares one instance instead of allocating a shape per composition. */
 private val TvEpisodeCardShape = RoundedCornerShape(8.dp)
+
+private val TvEpisodeCardScrimBrush = Brush.verticalGradient(
+    0f to Color.Transparent,
+    0.5f to Color.Transparent,
+    1f to Color(0x99000000),
+)
 
 /** Unscaled, scaled by [TvCardOverlayScale]: the badges' bottom inset on a card without progress. */
 private val TvEpisodeCardOverlayBottomInset = 12.dp

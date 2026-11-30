@@ -242,20 +242,24 @@ internal fun TvPlaybackActionSelectors(
             triggerStyle = TvSelectorTriggerStyle.CircularAction,
         )
     }
-    TvAnchoredSelectorMenu(
-        icon = Icons.Filled.VideoLibrary,
-        label = stringResource(CommonR.string.detail_version),
-        value = versionValue,
-        options = versionOptions,
-        triggerFocusRequester = versionFocusRequester.takeUnless { showEditions },
-        interactive = currentVersion != null && selectorIsInteractive(scopedVersions.size),
-        triggerStyle = TvSelectorTriggerStyle.CircularAction,
-    )
+    val showVersions = currentVersion != null && selectorIsInteractive(scopedVersions.size)
+    if (showVersions) {
+        TvAnchoredSelectorMenu(
+            icon = Icons.Filled.VideoLibrary,
+            label = stringResource(CommonR.string.detail_version),
+            value = versionValue,
+            options = versionOptions,
+            triggerFocusRequester = versionFocusRequester.takeUnless { showEditions },
+            interactive = true,
+            triggerStyle = TvSelectorTriggerStyle.CircularAction,
+        )
+    }
     TvAnchoredSelectorMenu(
         icon = Icons.AutoMirrored.Filled.VolumeUp,
         label = stringResource(CommonR.string.detail_audio),
         value = audioValue,
         options = audioOptions,
+        triggerFocusRequester = versionFocusRequester.takeUnless { showEditions || showVersions },
         interactive = currentVersion != null && formattedAudioOptions.isNotEmpty(),
         triggerStyle = TvSelectorTriggerStyle.CircularAction,
     )

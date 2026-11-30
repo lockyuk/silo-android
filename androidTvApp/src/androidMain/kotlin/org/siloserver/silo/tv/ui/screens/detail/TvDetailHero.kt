@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -295,14 +296,15 @@ private fun EditorialColumn(
                         org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(text = breadcrumbText)
                     }
                     availabilityBadge?.takeIf { it.isNotBlank() }?.let { badge ->
+                        val badgeShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(100.dp))
+                                .clip(badgeShape)
                                 .background(Color(0xE60E141D))
                                 .border(
                                     width = 1.dp,
                                     color = SiloPeach.copy(alpha = 0.65f),
-                                    shape = RoundedCornerShape(100.dp),
+                                    shape = badgeShape,
                                 )
                                 .padding(horizontal = 9.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -712,7 +714,7 @@ internal fun TvDetailFixedBackdrop(
     title: String,
     backdropUrl: String?,
     backdropThumbhash: String?,
-    scrimAlpha: Float = 0f,
+    scrimAlphaProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -722,13 +724,16 @@ internal fun TvDetailFixedBackdrop(
             backdropThumbhash = backdropThumbhash,
             modifier = Modifier.fillMaxSize(),
         )
-        if (scrimAlpha > 0.001f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF080B10).copy(alpha = scrimAlpha)),
-            )
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val alpha = scrimAlphaProvider()
+                    if (alpha > 0.001f) {
+                        drawRect(Color(0xFF080B10).copy(alpha = alpha))
+                    }
+                },
+        )
     }
 }
 

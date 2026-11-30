@@ -48,7 +48,7 @@ import org.siloserver.silo.tv.ui.theme.SiloPeach
  */
 @Composable
 fun TvMarqueeSetupSteps(modifier: Modifier = Modifier) {
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
     Column(
         modifier
             .width(365.dp)
@@ -106,7 +106,6 @@ private fun Step(number: Int, title: String, picture: @Composable () -> Unit) {
             Box(
                 Modifier
                     .offset(x = (-6).dp, y = (-6).dp)
-                    .shadow(4.dp, CircleShape)
                     .size(22.dp)
                     .clip(CircleShape)
                     .background(Color.White),

@@ -38,8 +38,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import org.siloserver.silo.android.ui.theme.MenuDimens
 import org.siloserver.silo.android.ui.theme.SettingsTextStyles
+import org.siloserver.silo.android.ui.theme.OpsBorder
+import org.siloserver.silo.android.ui.theme.OpsSurface
 import org.siloserver.silo.android.ui.theme.SiloDestructive
 import org.siloserver.silo.android.ui.theme.SiloForeground
+import org.siloserver.silo.android.ui.theme.SiloOpsPanelShape
 
 // Menus share one surface with the dialogs: the raised card colour, a faint
 // hairline, a 20dp radius and a real shadow, because a popup floats over
@@ -48,12 +51,12 @@ import org.siloserver.silo.android.ui.theme.SiloForeground
 // in a list without reading it. Destructive rows are red, icon and all.
 
 internal object SiloMenuColors {
-    val Surface = Color(0xFF1C1C1F)
-    val Stroke = Color.White.copy(alpha = 0.07f)
-    val Icon = SiloForeground.copy(alpha = 0.78f)
-    val Detail = SiloForeground.copy(alpha = 0.58f)
-    val Separator = Color.White.copy(alpha = 0.07f)
-    val Selected = Color.White.copy(alpha = 0.07f)
+    val Surface = OpsSurface
+    val Stroke = OpsBorder
+    val Icon = SiloForeground.copy(alpha = 0.82f)
+    val Detail = SiloForeground.copy(alpha = 0.62f)
+    val Separator = OpsBorder
+    val Selected = Color.White.copy(alpha = 0.08f)
 }
 
 /**
@@ -77,10 +80,10 @@ fun SiloDropdownMenu(
         offset = offset,
         scrollState = scrollState,
         properties = properties,
-        shape = RoundedCornerShape(MenuDimens.cornerRadius),
+        shape = SiloOpsPanelShape,
         containerColor = SiloMenuColors.Surface,
         tonalElevation = 0.dp,
-        shadowElevation = 12.dp,
+        shadowElevation = 0.dp,
         border = BorderStroke(MenuDimens.borderThickness, SiloMenuColors.Stroke),
         content = content,
     )

@@ -39,6 +39,7 @@ import org.siloserver.silo.common.images.buildSiloImageLoader
 class SiloApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
+        org.siloserver.silo.android.ui.theme.MobileThemePreferences(this).load()
         DiagnosticsStartup.installCrashCapture(this)
         // Before any request: v2 problem details show in the app's language.
         org.siloserver.silo.common.i18n.ServerText.install(this)

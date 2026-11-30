@@ -42,15 +42,32 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import org.siloserver.silo.common.settings.titleLogoUrl
 import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
 import org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset
+import org.siloserver.silo.tv.ui.components.trimTransparentLogo
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurface
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsCardShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Shuffle
@@ -460,7 +477,10 @@ fun TvPlayerScreen(
     val rootFocus = remember { FocusRequester() }
     var playerRootHasFocus by remember { mutableStateOf(false) }
     var exitRequested by remember { mutableStateOf(false) }
-    var requestedHudTab by remember { mutableStateOf(HudTab.Info) }
+    var requestedDockSection by remember { mutableStateOf<TvCinemaDockSectionRequest?>(null) }
+    fun requestLowerMenuSection(section: TvCinemaDockSection) {
+        requestedDockSection = TvCinemaDockSectionRequest(section, (requestedDockSection?.nonce ?: 0) + 1)
+    }
     var showQuickSubtitlePicker by remember { mutableStateOf(false) }
     var subtitleFocusedStableId by remember { mutableStateOf<String?>(null) }
     // Captured PlayerView reference so subtitleManager.applyAppearance can hit
@@ -1503,16 +1523,21 @@ fun TvPlayerScreen(
                 TvPlayerRemoteKeyAction.SkipForward ->
                     performRelativeSeek(resolvedSkipForwardMs(), latestRoomSnapshot, revealControls = true)
                 TvPlayerRemoteKeyAction.OpenSettingsHud -> {
-                    requestedHudTab = HudTab.Video
-                    viewModel.openHUD()
+                    viewModel.setControlsVisible(true)
+                    requestIdleOverlayFocus(TvIdleOverlayFocusTarget.Transport)
+                    requestLowerMenuSection(TvCinemaDockSection.Options)
                     true
                 }
                 TvPlayerRemoteKeyAction.OpenPlaybackHud -> {
-                    requestedHudTab = preferredPlaybackHudTab(
-                        hasAudioTracks = playerState.audioTracks.isNotEmpty(),
-                        hasSubtitleTracks = playerState.subtitleTracks.isNotEmpty(),
+                    viewModel.setControlsVisible(true)
+                    requestIdleOverlayFocus(TvIdleOverlayFocusTarget.Transport)
+                    requestLowerMenuSection(
+                        if (playerState.audioTracks.isNotEmpty()) {
+                            TvCinemaDockSection.Audio
+                        } else {
+                            TvCinemaDockSection.Subtitles
+                        },
                     )
-                    viewModel.openHUD()
                     true
                 }
                 // Handled above, before the overlay and loading guards.
@@ -2451,7 +2476,24 @@ fun TvPlayerScreen(
                             (mediaController?.currentPosition ?: 0L)
                     ).coerceAtLeast(0L) / 1000.0
                     TvPlayerClockScope(viewModel, roomPendingSeekSeconds) { clock ->
-                    val dockSubtitleOptions = remember(subtitlePresentation) {
+                    val delayStepsMs = remember { listOf(0, 100, 250, 500, -500, -250, -100) }
+                    fun formatDelayValue(ms: Int): String = when {
+                        ms == 0 -> "0ms"
+                        ms > 0 -> "+${ms}ms"
+                        else -> "${ms}ms"
+                    }
+                    val subtitleDelayEnabled =
+                        state.committedSubtitleIdentity !is SubtitleIdentity.ServerBurnIn
+                    val dockSubtitleOptions = remember(
+                        subtitlePresentation,
+                        subtitleDelayMs,
+                        subtitleDelayEnabled,
+                        hudSubtitleSync,
+                        state.mediaFileId,
+                        subtitleSearch.providerAvailable,
+                        aiTranslate.status.enabled,
+                        aiTranslate.status.transcribeEnabled,
+                    ) {
                         buildList {
                             subtitlePresentation.rows
                                 .filter { !it.unplayable }
@@ -2469,29 +2511,98 @@ fun TvPlayerScreen(
                                         ),
                                     )
                                 }
-                            add(
-                                TvCinemaDockOption(
-                                    id = "sub_more",
-                                    label = "More…",
-                                    onClick = {
-                                        requestedHudTab = HudTab.Subtitles
-                                        viewModel.openHUD()
-                                    },
-                                ),
-                            )
+                            if (subtitleDelayEnabled) {
+                                add(
+                                    TvCinemaDockOption(
+                                        id = "sub_delay",
+                                        label = "Delay",
+                                        value = formatDelayValue(subtitleDelayMs),
+                                        isCycle = true,
+                                        onClick = {
+                                            val curIdx = delayStepsMs.indexOf(subtitleDelayMs)
+                                            val next = if (curIdx >= 0) delayStepsMs[(curIdx + 1) % delayStepsMs.size] else 100
+                                            viewModel.onSubtitleDelayChanged(next)
+                                            viewModel.setControlsVisible(true)
+                                        },
+                                    ),
+                                )
+                            }
+                            hudSubtitleSync.timing?.let { timing ->
+                                if (!timing.forbidden && timing.actionsEnabled && timing.canSync) {
+                                    add(
+                                        TvCinemaDockOption(
+                                            id = "sub_sync",
+                                            label = if (timing.busy) "Syncing…" else "Auto-Sync",
+                                            value = if (timing.canReset) "Reset" else null,
+                                            isCycle = true,
+                                            onClick = {
+                                                viewModel.requestSubtitleSync(timing.key)
+                                                viewModel.setControlsVisible(true)
+                                            },
+                                        ),
+                                    )
+                                }
+                            }
+                            if (state.mediaFileId != null && subtitleSearch.providerAvailable == true) {
+                                add(
+                                    TvCinemaDockOption(
+                                        id = "sub_search",
+                                        label = "Search",
+                                        onClick = {
+                                            viewModel.openSubtitleSearchDialog()
+                                        },
+                                    ),
+                                )
+                            }
+                            if (state.mediaFileId != null &&
+                                (aiTranslate.status.enabled || aiTranslate.status.transcribeEnabled)
+                            ) {
+                                add(
+                                    TvCinemaDockOption(
+                                        id = "sub_ai_translate",
+                                        label = "AI Translate",
+                                        onClick = {
+                                            viewModel.openAiTranslateDialog()
+                                        },
+                                    ),
+                                )
+                            }
                         }
                     }
-                    val dockAudioOptions = remember(state.audioTracks) {
-                        state.audioTracks.map { track ->
-                            TvCinemaDockOption(
-                                id = "aud_${track.index}",
-                                label = track.displayLabel.ifBlank { track.label },
-                                isActive = track.isSelected,
-                                onClick = {
-                                    viewModel.selectAudioOption(track.index)
-                                    viewModel.setControlsVisible(true)
-                                },
-                            )
+                    val audioDelayEnabled = audioOutputPath.allowsAudioDelay(
+                        planClaimsPassthrough = state.playbackPlan?.claims?.audio?.passthrough,
+                    )
+                    val dockAudioOptions = remember(state.audioTracks, audioDelayMs, audioDelayEnabled) {
+                        buildList {
+                            state.audioTracks.forEach { track ->
+                                add(
+                                    TvCinemaDockOption(
+                                        id = "aud_${track.index}",
+                                        label = track.displayLabel.ifBlank { track.label },
+                                        isActive = track.isSelected,
+                                        onClick = {
+                                            viewModel.selectAudioOption(track.index)
+                                            viewModel.setControlsVisible(true)
+                                        },
+                                    ),
+                                )
+                            }
+                            if (audioDelayEnabled) {
+                                add(
+                                    TvCinemaDockOption(
+                                        id = "aud_delay",
+                                        label = "Delay",
+                                        value = formatDelayValue(audioDelayMs),
+                                        isCycle = true,
+                                        onClick = {
+                                            val curIdx = delayStepsMs.indexOf(audioDelayMs)
+                                            val next = if (curIdx >= 0) delayStepsMs[(curIdx + 1) % delayStepsMs.size] else 100
+                                            viewModel.onAudioDelayChanged(next)
+                                            viewModel.setControlsVisible(true)
+                                        },
+                                    ),
+                                )
+                            }
                         }
                     }
                     val activeAudioValue = remember(state.audioTracks) {
@@ -2562,6 +2673,25 @@ fun TvPlayerScreen(
                                 ),
                             )
                         }
+                        if (state.fileVersions.size > 1 && watchParty == null) {
+                            val activeVerId = state.selectedFileId ?: state.mediaFileId
+                            val curVerIdx = state.fileVersions.indexOfFirst { it.fileId == activeVerId }.coerceAtLeast(0)
+                            val curVer = state.fileVersions[curVerIdx]
+                            val verLabel = curVer.resolution?.takeIf { it.isNotBlank() } ?: "#${curVerIdx + 1}"
+                            add(
+                                TvCinemaDockOption(
+                                    id = "opt_version",
+                                    label = "Source",
+                                    value = verLabel,
+                                    isCycle = true,
+                                    onClick = {
+                                        val nextVer = state.fileVersions[(curVerIdx + 1) % state.fileVersions.size]
+                                        viewModel.onSelectFileVersion(nextVer.fileId)
+                                        viewModel.setControlsVisible(true)
+                                    },
+                                ),
+                            )
+                        }
                         add(
                             TvCinemaDockOption(
                                 id = "opt_aspect",
@@ -2576,28 +2706,159 @@ fun TvPlayerScreen(
                                 },
                             ),
                         )
+                        if (state.intro != null) {
+                            val introLabel = when (introSkipMode) {
+                                org.siloserver.silo.domain.player.IntroSkipMode.ALWAYS -> "AUTO"
+                                org.siloserver.silo.domain.player.IntroSkipMode.ASK -> "ASK"
+                                org.siloserver.silo.domain.player.IntroSkipMode.NEVER -> "OFF"
+                            }
+                            add(
+                                TvCinemaDockOption(
+                                    id = "opt_intros",
+                                    label = "Intros",
+                                    value = introLabel,
+                                    isCycle = true,
+                                    onClick = {
+                                        val order = org.siloserver.silo.domain.player.IntroSkipMode.entries
+                                        val next = order[(order.indexOf(introSkipMode) + 1) % order.size]
+                                        viewModel.onSetIntroSkipMode(next)
+                                        viewModel.setControlsVisible(true)
+                                    },
+                                ),
+                            )
+                        }
+                        if (watchParty == null && state.seriesId != null) {
+                            add(
+                                TvCinemaDockOption(
+                                    id = "opt_autonext",
+                                    label = "Auto-Next",
+                                    value = if (autoPlayNextEnabled) "ON" else "OFF",
+                                    isCycle = true,
+                                    onClick = {
+                                        viewModel.onSetAutoPlayNext(!autoPlayNextEnabled)
+                                        viewModel.setControlsVisible(true)
+                                    },
+                                ),
+                            )
+                        }
                         add(
                             TvCinemaDockOption(
-                                id = "opt_all_settings",
-                                label = "All settings",
+                                id = "opt_hdr",
+                                label = "HDR",
+                                value = if (hdrEnabled) "ON" else "OFF",
+                                isCycle = true,
                                 onClick = {
-                                    requestedHudTab = HudTab.Video
-                                    viewModel.openHUD()
+                                    viewModel.onSetHdrEnabled(!hdrEnabled)
+                                    viewModel.setControlsVisible(true)
+                                },
+                            ),
+                        )
+                        add(
+                            TvCinemaDockOption(
+                                id = "opt_dv",
+                                label = "DV",
+                                value = if (dolbyVisionEnabled) "ON" else "OFF",
+                                isCycle = true,
+                                onClick = {
+                                    viewModel.onSetDolbyVisionEnabled(!dolbyVisionEnabled)
+                                    viewModel.setControlsVisible(true)
+                                },
+                            ),
+                        )
+                        val sleepMinutesPresets = listOf(0, 15, 30, 45, 60)
+                        val activeSleepMin = (sleepTimerState as? org.siloserver.silo.common.player.SleepTimerState.Active)
+                            ?.let { ((it.remainingSeconds + 59) / 60).coerceAtLeast(1) }
+                        add(
+                            TvCinemaDockOption(
+                                id = "opt_sleep",
+                                label = "Sleep",
+                                value = activeSleepMin?.let { "${it}m" } ?: "OFF",
+                                isCycle = true,
+                                onClick = {
+                                    val nextMin = when {
+                                        activeSleepMin == null -> 15
+                                        activeSleepMin < 30 -> 30
+                                        activeSleepMin < 45 -> 45
+                                        activeSleepMin < 60 -> 60
+                                        else -> 0
+                                    }
+                                    if (nextMin == 0) viewModel.onCancelSleepTimer() else viewModel.onStartSleepTimer(nextMin)
+                                    viewModel.setControlsVisible(true)
+                                },
+                            ),
+                        )
+                        add(
+                            TvCinemaDockOption(
+                                id = "opt_stats",
+                                label = "Stats",
+                                value = state.stats.backendRoute?.uppercase(),
+                                isCycle = true,
+                                returnToRootOnSelect = false,
+                                onClick = {
+                                    requestLowerMenuSection(TvCinemaDockSection.Stats)
+                                    viewModel.setControlsVisible(true)
                                 },
                             ),
                         )
                     }
-                    val pauseMetadataLine = listOfNotNull(
-                        state.selectedFileResolution?.takeIf { it.isNotBlank() },
-                        state.stats.videoCodec?.takeIf { it.isNotBlank() }?.uppercase(),
-                        activeAudioValue?.takeIf { it.isNotBlank() }?.uppercase(),
-                        state.year?.toString(),
-                    ).joinToString("  ·  ").ifBlank { null }
+                    val dockStatsOptions = buildList {
+                        val s = state.stats
+                        fun statChip(id: String, label: String, value: String?) {
+                            value?.takeIf { it.isNotBlank() }?.let { v ->
+                                add(
+                                    TvCinemaDockOption(
+                                        id = id,
+                                        label = label,
+                                        value = v,
+                                        isCycle = true,
+                                        returnToRootOnSelect = false,
+                                        onClick = {},
+                                    ),
+                                )
+                            }
+                        }
+                        statChip("st_route", "Route", s.backendRoute)
+                        statChip("st_res", "Res", s.resolution ?: state.selectedFileResolution)
+                        statChip("st_vcodec", "Video", s.videoCodec?.substringBefore('.'))
+                        s.frameRate?.let {
+                            statChip("st_fps", "FPS", String.format(java.util.Locale.ROOT, "%.2f", it))
+                        }
+                        statChip("st_hdr", "HDR", s.hdrMode)
+                        s.bitrateBps?.let { bps ->
+                            val fmt = if (bps >= 1_000_000) {
+                                String.format(java.util.Locale.ROOT, "%.1fM", bps / 1_000_000.0)
+                            } else {
+                                "${bps / 1_000}K"
+                            }
+                            statChip("st_bw", "Net", fmt)
+                        }
+                        statChip("st_vdec", "Dec", s.videoDecoderName?.substringAfterLast('.'))
+                        if (s.droppedFrames > 0) statChip("st_drop", "Dropped", s.droppedFrames.toString())
+                        if (isEmpty()) {
+                            statChip("st_idle", "Stream", "READY")
+                        }
+                    }
+                    val pauseMetadataBadges = remember(
+                        state.selectedFileResolution,
+                        state.stats.videoCodec,
+                        activeAudioValue,
+                        state.year,
+                    ) {
+                        formatPauseMetadataBadges(
+                            resolution = state.selectedFileResolution,
+                            videoCodec = state.stats.videoCodec,
+                            audioSummary = activeAudioValue,
+                            year = state.year,
+                        )
+                    }
                     TvPlayerIdleOverlay(
                         title = state.title,
+                        seriesTitle = state.seriesTitle,
                         eyebrow = tvPlayerEyebrow(state),
-                        clearLogoUrl = null,
-                        metadataLine = pauseMetadataLine,
+                        clearLogoUrl = state.clearLogoUrl,
+                        overview = state.overview,
+                        metadataBadges = pauseMetadataBadges,
+                        metadataLine = null,
                         subtitlesValue = subtitlePresentation.rows
                             .firstOrNull { row -> row.checked }
                             ?.let { row -> tvSubtitleRowParts(row.label).title }
@@ -2608,6 +2869,8 @@ fun TvPlayerScreen(
                         audioOptions = dockAudioOptions,
                         chapterOptions = dockChapterOptions,
                         quickOptions = dockQuickOptions,
+                        statsOptions = dockStatsOptions,
+                        requestedSection = requestedDockSection,
                         positionSec = clock.position,
                         durationSec = clock.duration,
                         isPaused = state.isPaused,
@@ -2665,11 +2928,10 @@ fun TvPlayerScreen(
                             }
                             viewModel.setControlsVisible(true)
                         },
-                        // The Tune button IS the cog: same settings entry point
-                        // as the remote's Menu/Settings key, so same landing tab.
+                        // The Tune cog drills straight into Options inside the lower bar.
                         onOpenHUD = {
-                            requestedHudTab = HudTab.Video
-                            viewModel.openHUD()
+                            requestLowerMenuSection(TvCinemaDockSection.Options)
+                            viewModel.setControlsVisible(true)
                         },
                         onOpenQuickSubtitles = {
                             showQuickSubtitlePicker = true
@@ -2690,116 +2952,8 @@ fun TvPlayerScreen(
                     }
                 }
 
-                if (!isInPictureInPictureMode && state.hudOpen) {
-                    // Floating top-center rail and card over a light scrim, so
-                    // the picture stays watchable behind it. The HUD fills the
-                    // screen and places itself; mirrors tvOS TVPlayerInfoHUD.
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        TvPlayerClockScope(viewModel, roomPendingSeekSeconds) { clock ->
-                        TvPlayerHud(
-                            title = state.title,
-                            positionSec = clock.position,
-                            durationSec = clock.duration,
-                            seasonNumber = state.seasonNumber,
-                            episodeNumber = state.episodeNumber,
-                            episodeLabels = state.episodeLabels,
-                            airDate = state.episodeAirDate,
-                            audioTracks = state.audioTracks,
-                            videoQualities = state.videoQualities,
-                            videoQualityPreference = state.videoQualityPreference,
-                            autoQualityLimited = bufferingAutoLimited,
-                            fileVersions = state.fileVersions,
-                            selectedFileId = state.selectedFileId ?: state.mediaFileId,
-                            onSelectFileVersion = viewModel::onSelectFileVersion,
-                            // A Watch Party plays one exact file at 1x.
-                            versionAndSpeedControlsVisible = watchParty == null,
-                            subtitleTracks = state.subtitleTracks,
-                            subtitleUrls = state.subtitleUrls,
-                            subtitlePresentation = subtitlePresentation,
-                            stats = state.stats,
-                            playbackPlan = state.playbackPlan,
-                            desiredAudioOrdinal = state.desiredAudioOrdinal,
-                            desiredAudioConfirmed = state.desiredAudioConfirmed,
-                            videoFillMode = state.videoFillMode,
-                            onSelectAudio = viewModel::selectAudioOption,
-                            onSelectVideoQuality = { id ->
-                                // Server-transcode quality ladder (tvOS parity):
-                                // re-request the session at the chosen rung.
-                                switchTvPlaybackQuality(viewModel, watchParty, id)
-                            },
-                            onVideoFillModeChanged = viewModel::onVideoFillModeChanged,
-                            playbackSpeed = if (watchParty != null) 1.0 else playbackSpeed,
-                            onPlaybackSpeedChanged = viewModel::onSetPlaybackSpeed,
-                            sleepTimerState = sleepTimerState,
-                            onStartSleepTimer = viewModel::onStartSleepTimer,
-                            onCancelSleepTimer = viewModel::onCancelSleepTimer,
-                            introSkipMode = introSkipMode,
-                            onIntroSkipModeChanged = viewModel::onSetIntroSkipMode,
-                            autoPlayNext = autoPlayNextEnabled,
-                            onAutoPlayNextChanged = viewModel::onSetAutoPlayNext,
-                            audioDelayMs = audioDelayMs,
-                            audioDelayEnabled = audioOutputPath.allowsAudioDelay(
-                                planClaimsPassthrough = state.playbackPlan?.claims?.audio?.passthrough,
-                            ),
-                            audioOutputPath = audioOutputPath,
-                            onAudioDelayChanged = viewModel::onAudioDelayChanged,
-                            subtitleDelayMs = subtitleDelayMs,
-                            subtitleDelayEnabled =
-                                state.committedSubtitleIdentity !is SubtitleIdentity.ServerBurnIn,
-                            onSubtitleDelayChanged = viewModel::onSubtitleDelayChanged,
-                            subtitleAppearance = subtitleAppearance,
-                            onSubtitleAppearanceChanged = viewModel::onSetSubtitleAppearance,
-                            subtitleTextOpacitySupported = subtitleTextOpacitySupported,
-                            onSubtitlesPaneShown = viewModel::onSubtitlesPaneShown,
-                            subtitleSync = hudSubtitleSync,
-                            onSyncSubtitle = viewModel::requestSubtitleSync,
-                            onResetSubtitleTiming = viewModel::resetSubtitleTiming,
-                            onSearchSubtitles = if (state.mediaFileId != null && subtitleSearch.providerAvailable == true) {
-                                {
-                                    viewModel.closeHUD()
-                                    viewModel.openSubtitleSearchDialog()
-                                }
-                            } else {
-                                null
-                            },
-                            onTranslateWithAi = if (
-                                state.mediaFileId != null &&
-                                (aiTranslate.status.enabled || aiTranslate.status.transcribeEnabled)
-                            ) {
-                                {
-                                    viewModel.closeHUD()
-                                    viewModel.openAiTranslateDialog()
-                                }
-                            } else {
-                                null
-                            },
-                            hdrEnabled = hdrEnabled,
-                            onHdrEnabledChanged = viewModel::onSetHdrEnabled,
-                            dolbyVisionEnabled = dolbyVisionEnabled,
-                            onDolbyVisionEnabledChanged = viewModel::onSetDolbyVisionEnabled,
-                            dolbyVisionSwitchInFlight = dolbyVisionSwitchInFlight,
-                            chapters = state.chapters,
-                            onSelectChapter = { idx ->
-                                viewModel.onSeekToChapter(idx)?.let { sec ->
-                                    if (watchParty != null) {
-                                        // A chapter jump is a room seek: the
-                                        // host's is sent; anyone else's is
-                                        // refused with a notice.
-                                        watchParty.seek(sec)
-                                    } else {
-                                        // Solo: seekImmediate pre-writes position so a
-                                        // chapter jump into credits isn't mistaken for
-                                        // natural playback crossing the Up Next point.
-                                        viewModel.seekImmediate(sec)
-                                    }
-                                }
-                            },
-                            onDismiss = { viewModel.closeHUD() },
-                            initialTab = requestedHudTab,
-                        )
-                        }
-                    }
-                }
+                // Settings, Tracks, Options & Stats live directly inside the unified
+                // lower menu bar (`TvPlayerTransportCluster`), keeping the video unobstructed.
 
                 if (!isInPictureInPictureMode && cleanSeekRate != 0) {
                     Box(
@@ -3264,9 +3418,12 @@ private fun TvSiloCastPlayerRegistration(
 @Composable
 private fun TvPlayerIdleOverlay(
     title: String,
+    seriesTitle: String? = null,
     // "MOVIE · 2026" or "SEVERANCE · S2:E4" above the title.
     eyebrow: String?,
     clearLogoUrl: String? = null,
+    overview: String? = null,
+    metadataBadges: List<String> = emptyList(),
     metadataLine: String? = null,
     // What the Subtitles button says ("English", "Off").
     subtitlesValue: String?,
@@ -3276,6 +3433,8 @@ private fun TvPlayerIdleOverlay(
     audioOptions: List<TvCinemaDockOption> = emptyList(),
     chapterOptions: List<TvCinemaDockOption> = emptyList(),
     quickOptions: List<TvCinemaDockOption> = emptyList(),
+    statsOptions: List<TvCinemaDockOption> = emptyList(),
+    requestedSection: TvCinemaDockSectionRequest? = null,
     positionSec: Double,
     durationSec: Double,
     isPaused: Boolean,
@@ -3399,17 +3558,18 @@ private fun TvPlayerIdleOverlay(
                 }
             },
     ) {
-        // Subtle top cinema scrim so canonical top-left breadcrumb/title and
+        // Subtle top cinema scrim so canonical top-left breadcrumb/logo/synopsis and
         // top-right finish-time pill stay readable while center frame stays clear.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(160.dp)
+                .height(260.dp)
                 .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
-                        0.00f to Color.Black.copy(alpha = 0.72f),
-                        0.55f to Color.Black.copy(alpha = 0.22f),
+                        0.00f to Color.Black.copy(alpha = 0.78f),
+                        0.50f to Color.Black.copy(alpha = 0.42f),
+                        0.82f to Color.Black.copy(alpha = 0.14f),
                         1.00f to Color.Transparent,
                     ),
                 ),
@@ -3419,20 +3579,20 @@ private fun TvPlayerIdleOverlay(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(250.dp)
+                .height(240.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
                         0.00f to Color.Transparent,
-                        0.50f to Color.Black.copy(alpha = 0.52f),
-                        1.00f to Color.Black.copy(alpha = 0.88f),
+                        0.48f to Color.Black.copy(alpha = 0.56f),
+                        1.00f to Color.Black.copy(alpha = 0.90f),
                     ),
                 ),
         )
 
-        // Canonical Top-Left Breadcrumb & Compact Title + Minimal Top-Right Clock Pill
+        // Modern Top-Left Item Info Block (Status Dot + Clear Logo + Title + Micro Chips + Synopsis)
         val headerAlpha by animateFloatAsState(
-            targetValue = if (isScrubbing) 0.28f else 1f,
+            targetValue = if (isScrubbing) 0.25f else 1f,
             animationSpec = tween(160),
             label = "pauseHeaderScrubDim",
         )
@@ -3452,8 +3612,10 @@ private fun TvPlayerIdleOverlay(
             verticalAlignment = Alignment.Top,
         ) {
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val crumbText = buildString {
                     append(if (isPaused) "PAUSED" else "PLAYING")
@@ -3462,34 +3624,112 @@ private fun TvPlayerIdleOverlay(
                         append(it.uppercase())
                     }
                 }
-                TvPageBreadcrumb(text = crumbText)
-                var logoFailed by remember(clearLogoUrl) { mutableStateOf(false) }
-                if (!clearLogoUrl.isNullOrBlank() && !logoFailed) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (isPaused) SiloPeach else Color(0xFF4ADE80)),
+                    )
+                    TvPageBreadcrumb(text = crumbText)
+                }
+
+                val resolvedLogoUrl = titleLogoUrl(clearLogoUrl)
+                var logoFailed by remember(resolvedLogoUrl) { mutableStateOf(false) }
+                val hasClearLogo = !resolvedLogoUrl.isNullOrBlank() && !logoFailed
+                if (hasClearLogo) {
+                    val logoContext = LocalContext.current
+                    val logoRequest = remember(resolvedLogoUrl) {
+                        ImageRequest.Builder(logoContext)
+                            .data(resolvedLogoUrl)
+                            .crossfade(false)
+                            .trimTransparentLogo()
+                            .build()
+                    }
                     AsyncImage(
-                        model = clearLogoUrl,
+                        model = logoRequest,
                         contentDescription = title,
                         contentScale = ContentScale.Fit,
                         alignment = Alignment.CenterStart,
                         onError = { logoFailed = true },
-                        modifier = Modifier.heightIn(max = 56.dp),
-                    )
-                } else if (title.isNotBlank()) {
-                    androidx.tv.material3.Text(
-                        text = title,
-                        style = TvPlayerType.Title,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .widthIn(max = 320.dp)
+                            .heightIn(max = 56.dp),
                     )
                 }
-                metadataLine?.takeIf { it.isNotBlank() }?.let { meta ->
+                val showEpisodeOrFallbackTitle = when {
+                    !hasClearLogo -> title.isNotBlank()
+                    !seriesTitle.isNullOrBlank() && title.isNotBlank() && !title.equals(seriesTitle, ignoreCase = true) -> true
+                    else -> false
+                }
+                if (showEpisodeOrFallbackTitle) {
                     androidx.tv.material3.Text(
-                        text = meta,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 10.sp,
-                        letterSpacing = 1.0.sp,
-                        color = TvPlayerChrome.Graphite,
+                        text = title,
+                        style = if (hasClearLogo) {
+                            TvPlayerType.Title.copy(fontSize = 20.sp, lineHeight = 26.sp)
+                        } else {
+                            TvPlayerType.Title
+                        },
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (metadataBadges.isNotEmpty()) {
+                    val badgeShape = RoundedCornerShape(6.dp)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        metadataBadges.forEach { badge ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(badgeShape)
+                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.14f), badgeShape)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                            ) {
+                                androidx.tv.material3.Text(
+                                    text = badge,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 10.sp,
+                                    letterSpacing = 0.7.sp,
+                                    color = Color.White.copy(alpha = 0.86f),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    metadataLine?.takeIf { it.isNotBlank() }?.let { meta ->
+                        androidx.tv.material3.Text(
+                            text = meta,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            letterSpacing = 1.0.sp,
+                            color = TvPlayerChrome.Graphite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                overview?.trim()?.takeIf { it.isNotBlank() }?.let { synopsis ->
+                    androidx.tv.material3.Text(
+                        text = synopsis,
+                        fontSize = 13.5.sp,
+                        lineHeight = 19.sp,
+                        color = Color.White.copy(alpha = 0.82f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .widthIn(max = 580.dp),
                     )
                 }
             }
@@ -3501,9 +3741,10 @@ private fun TvPlayerIdleOverlay(
                 }
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(Color(0xC20E141D))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(99.dp))
+                        .clip(SiloOpsCompactButtonShape)
+                        .background(OpsSurfaceTranslucent)
+                        .border(1.dp, OpsBorderIdle, SiloOpsCompactButtonShape)
+                        .siloOpsCornerNotch(visible = true, color = TvPlayerChrome.Accent.copy(alpha = 0.45f), notchSize = 6.dp)
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3532,29 +3773,29 @@ private fun TvPlayerIdleOverlay(
             }
         }
 
-        // UNIFIED FLOATING GLASS CINEMA CONSOLE (Scrubber Beam + Hairline + Transport Row)
+        // SPLIT FLOATING GLASS CINEMA CONSOLE (Scrubber Beam over bottom gradient + Split Transport/Options Pills)
         val dockAlpha by animateFloatAsState(
             targetValue = if (isScrubbing) 0.28f else 1f,
             animationSpec = tween(160),
             label = "cinemaDockScrubDim",
         )
-        val consoleShape = RoundedCornerShape(22.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        0.00f to Color.Transparent,
+                        0.32f to Color(0x8806090F),
+                        1.00f to Color(0xEC06090F),
+                    ),
+                )
                 .padding(
                     start = org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset,
                     end = org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset,
+                    top = 20.dp,
                     bottom = TvPlayerChrome.BottomInset,
-                )
-                .background(CinemaDockBg, consoleShape)
-                .border(
-                    width = if (isScrubbing) 1.5.dp else 1.dp,
-                    color = if (isScrubbing) TvPlayerChrome.Accent.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.14f),
-                    shape = consoleShape,
-                )
-                .padding(horizontal = 18.dp, vertical = 10.dp),
+                ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Top of Console: Chapter-Notched Warm-Peach Scrubber (NO clip so preview card floats cleanly above!)
@@ -3602,16 +3843,7 @@ private fun TvPlayerIdleOverlay(
                 )
             }
 
-            // Hairline divider separating timeline from transport controls
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Color.White.copy(alpha = 0.09f))
-                    .graphicsLayer { alpha = dockAlpha },
-            )
-
-            // Bottom of Console: Integrated Transport & Quick-Control Pills
+            // Bottom of Console: Split Frosted Glass Transport & Quick-Control Pills
             TvPlayerTransportCluster(
                 modifier = Modifier
                     .zIndex(2f)
@@ -3624,6 +3856,8 @@ private fun TvPlayerIdleOverlay(
                 audioOptions = audioOptions,
                 chapterOptions = chapterOptions,
                 quickOptions = quickOptions,
+                statsOptions = statsOptions,
+                requestedSection = requestedSection,
                 isPlaying = !isPaused,
                 skipBackSeconds = skipBackSeconds,
                 skipForwardSeconds = skipForwardSeconds,
@@ -3665,6 +3899,35 @@ internal fun tvPlayerEyebrow(state: TvPlayerViewModel.UiState): String? {
     }
     val kind = stringResource(CommonR.string.player_eyebrow_movie).takeIf { state.contentType == "movie" }
     return listOfNotNull(kind, state.year?.let { LocaleFormat.integer(it, currentNumberLocale()) }).joinToString(" · ").ifBlank { null }
+}
+
+private fun formatPauseMetadataBadges(
+    resolution: String?,
+    videoCodec: String?,
+    audioSummary: String?,
+    year: Int?,
+): List<String> = buildList {
+    resolution?.trim()?.takeIf { it.isNotBlank() }?.let { raw ->
+        val upper = raw.uppercase()
+        add(if (upper.contains("2160")) "4K" else upper)
+    }
+    videoCodec?.trim()?.takeIf { it.isNotBlank() }?.let { raw ->
+        val upper = raw.uppercase()
+        val label = when {
+            upper.startsWith("HVC") || upper.startsWith("HEVC") || upper.startsWith("H265") || upper.contains("HEVC") -> "HEVC"
+            upper.startsWith("AVC") || upper.startsWith("H264") -> "H.264"
+            upper.startsWith("AV01") || upper.contains("AV1") -> "AV1"
+            upper.startsWith("VP09") || upper.contains("VP9") -> "VP9"
+            upper.startsWith("DVH") || upper.startsWith("DOVI") -> "DV"
+            else -> upper.substringBefore('.').take(8)
+        }
+        if (label.isNotBlank() && label !in this) add(label)
+    }
+    audioSummary?.trim()?.takeIf { it.isNotBlank() }?.let { raw ->
+        val upper = raw.uppercase()
+        if (upper != "UND" && upper != "UNKNOWN") add(upper)
+    }
+    year?.let { add(it.toString()) }
 }
 
 @Composable
@@ -3749,8 +4012,9 @@ private fun TvRoomIndicator(
 ) {
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.Black.copy(alpha = 0.55f))
+            .clip(SiloOpsCompactButtonShape)
+            .background(OpsSurfaceTranslucent)
+            .border(1.dp, OpsBorderIdle, SiloOpsCompactButtonShape)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -3897,7 +4161,7 @@ private fun TvPlayerNextUpOverlay(
                 ) {
                     // The existing PlayerView is measured and placed into this pane.
                     // It stays mounted while the successor prepares.
-                    val pipShape = RoundedCornerShape(16.dp)
+                    val pipShape = SiloOpsCardShape
                     Box(
                         modifier = Modifier
                             .width(onDeckCardWidth * 2 + cardSpacing)
@@ -3910,7 +4174,7 @@ private fun TvPlayerNextUpOverlay(
                             .clip(pipShape)
                             .border(
                                 width = 1.5.dp,
-                                color = SiloPeach.copy(alpha = 0.50f),
+                                color = SiloPeach.copy(alpha = 0.65f),
                                 shape = pipShape,
                             ),
                         contentAlignment = Alignment.Center,
@@ -3924,9 +4188,10 @@ private fun TvPlayerNextUpOverlay(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .padding(10.dp)
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(Color(0xD90E141D))
-                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(99.dp))
+                                .clip(SiloOpsCompactButtonShape)
+                                .background(OpsSurfaceTranslucent)
+                                .border(1.dp, OpsBorderIdle, SiloOpsCompactButtonShape)
+                                .siloOpsCornerNotch(visible = true, color = SiloPeach, notchSize = 6.dp)
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                         ) {
                             androidx.tv.material3.Text(
@@ -3941,16 +4206,15 @@ private fun TvPlayerNextUpOverlay(
                         if (spinnerVisible) TvPlayerLoadingSpinner()
                     }
 
-                    // Next-episode panel wrapped in smoked-glass card. It scrolls on
-                    // its own when its content outgrows the space above On Deck; the
-                    // video pane beside it stays put.
-                    val panelShape = RoundedCornerShape(20.dp)
+                    // Next-episode panel wrapped in zero-shadow cut-corner obsidian slate panel.
+                    val panelShape = SiloOpsPanelShape
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .clip(panelShape)
-                            .background(Color(0xE60E141D))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), panelShape)
+                            .background(OpsSurfaceTranslucent)
+                            .border(1.dp, OpsBorderIdle, panelShape)
+                            .siloOpsCornerNotch(visible = true, color = SiloPeach.copy(alpha = 0.45f), notchSize = 8.dp)
                             .padding(20.dp)
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -3958,9 +4222,10 @@ private fun TvPlayerNextUpOverlay(
                         shuffle?.scopeLabel?.let { scope ->
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .background(Color.White.copy(alpha = 0.10f))
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    .clip(SiloOpsCompactButtonShape)
+                                    .background(OpsSurface)
+                                    .border(1.dp, OpsBorderIdle, SiloOpsCompactButtonShape)
+                                    .padding(horizontal = 12.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -4142,37 +4407,42 @@ private fun TvPlayerNextUpOverlay(
                             // auto-play; focus inverts the pill so the D-pad stop is
                             // visible.
                             var autoPlayToggleFocused by remember { mutableStateOf(false) }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 androidx.tv.material3.Text(
                                     text = stringResource(
                                         if (autoPlayEnabled) CommonR.string.upNext_autoPlayOn else CommonR.string.upNext_autoPlayOff,
                                     ),
-                                    color = if (autoPlayToggleFocused) Color.Black else Color.White.copy(alpha = 0.54f),
+                                    color = if (autoPlayToggleFocused) SiloOnPeach else Color.White.copy(alpha = 0.72f),
                                     style = androidx.tv.material3.MaterialTheme.typography.labelMedium,
                                     modifier = Modifier
                                         .onFocusChanged { autoPlayToggleFocused = it.isFocused }
-                                        .clip(RoundedCornerShape(percent = 50))
-                                        .background(if (autoPlayToggleFocused) Color.White else Color.Transparent)
+                                        .clip(SiloOpsCompactButtonShape)
+                                        .background(if (autoPlayToggleFocused) SiloPeach else OpsSurface)
+                                        .border(
+                                            1.dp,
+                                            if (autoPlayToggleFocused) SiloPeach else OpsBorderIdle,
+                                            SiloOpsCompactButtonShape,
+                                        )
                                         .clickable { onToggleAutoPlay() }
-                                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                                        .padding(horizontal = 12.dp, vertical = 5.dp),
                                 )
                                 if (shuffle != null) {
                                     var stopFocused by remember { mutableStateOf(false) }
                                     androidx.tv.material3.Text(
-                                        text = "·",
-                                        color = Color.White.copy(alpha = 0.54f),
-                                        style = androidx.tv.material3.MaterialTheme.typography.labelMedium,
-                                    )
-                                    androidx.tv.material3.Text(
                                         text = stringResource(CommonR.string.upNext_stopShuffling),
-                                        color = if (stopFocused) Color.Black else Color.White.copy(alpha = 0.54f),
+                                        color = if (stopFocused) SiloOnPeach else Color.White.copy(alpha = 0.72f),
                                         style = androidx.tv.material3.MaterialTheme.typography.labelMedium,
                                         modifier = Modifier
                                             .onFocusChanged { stopFocused = it.isFocused }
-                                            .clip(RoundedCornerShape(percent = 50))
-                                            .background(if (stopFocused) Color.White else Color.Transparent)
+                                            .clip(SiloOpsCompactButtonShape)
+                                            .background(if (stopFocused) SiloPeach else OpsSurface)
+                                            .border(
+                                                1.dp,
+                                                if (stopFocused) SiloPeach else OpsBorderIdle,
+                                                SiloOpsCompactButtonShape,
+                                            )
                                             .clickable { onStopShuffling() }
-                                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                                            .padding(horizontal = 12.dp, vertical = 5.dp),
                                     )
                                 }
                             }
@@ -4831,10 +5101,9 @@ private fun TvPlayerOverlays(
             ) {
                 Box(
                     modifier = Modifier
-                        .background(
-                            color = Color.Black.copy(alpha = 0.82f),
-                            shape = RoundedCornerShape(12.dp),
-                        )
+                        .clip(SiloOpsPanelShape)
+                        .background(OpsSurfaceTranslucent)
+                        .border(1.dp, OpsBorderIdle, SiloOpsPanelShape)
                         .padding(horizontal = 24.dp, vertical = 14.dp),
                 ) {
                     Text(
@@ -4878,8 +5147,10 @@ private fun TvPlayerOverlays(
             ) {
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(Color.Black.copy(alpha = 0.55f))
+                        .clip(SiloOpsCompactButtonShape)
+                        .background(OpsSurfaceTranslucent)
+                        .border(1.dp, OpsBorderIdle, SiloOpsCompactButtonShape)
+                        .siloOpsCornerNotch(visible = true, color = SiloPeach.copy(alpha = 0.45f), notchSize = 6.dp)
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -4887,7 +5158,7 @@ private fun TvPlayerOverlays(
                     androidx.tv.material3.Icon(
                         imageVector = Icons.Filled.Bedtime,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.85f),
+                        tint = SiloPeach,
                         modifier = Modifier.size(16.dp),
                     )
                     androidx.tv.material3.Text(
@@ -4982,8 +5253,10 @@ private fun TvPlayerOverlays(
             ) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(Color.Black.copy(alpha = 0.72f))
+                        .clip(SiloOpsButtonShape)
+                        .background(OpsSurfaceTranslucent)
+                        .border(1.dp, SiloPeach.copy(alpha = 0.65f), SiloOpsButtonShape)
+                        .siloOpsCornerNotch(visible = true, color = SiloPeach, notchSize = 7.dp)
                         .padding(horizontal = 20.dp, vertical = 10.dp),
                 ) {
                     Text(

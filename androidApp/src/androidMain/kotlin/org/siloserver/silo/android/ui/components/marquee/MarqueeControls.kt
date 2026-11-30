@@ -55,6 +55,14 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.svg.SvgDecoder
+import org.siloserver.silo.android.ui.theme.MobileThemeState
+import org.siloserver.silo.android.ui.theme.OpsBorder
+import org.siloserver.silo.android.ui.theme.OpsMuted
+import org.siloserver.silo.android.ui.theme.OpsSurface
+import org.siloserver.silo.android.ui.theme.SiloOpsAlignedPlatformStyle
+import org.siloserver.silo.android.ui.theme.SiloOpsButtonShape
+import org.siloserver.silo.android.ui.theme.SiloOpsCompactShape
+import org.siloserver.silo.android.ui.theme.siloOpsCornerNotch
 import org.siloserver.silo.common.ui.marquee.MarqueeColors
 import org.siloserver.silo.model.auth.SignInProvider
 
@@ -119,10 +127,11 @@ fun MarqueeButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val shape = SiloOpsButtonShape
     val ink = when (kind) {
-        MarqueeButtonKind.Primary -> Color.Black
+        MarqueeButtonKind.Primary -> MobileThemeState.onAccent
         MarqueeButtonKind.Glass -> MarqueeColors.Ink
-        MarqueeButtonKind.Plain -> MarqueeColors.InkSecondary
+        MarqueeButtonKind.Plain -> OpsMuted
     }
     val height = when {
         compact -> MarqueeMetrics.ButtonHeight * 0.75f
@@ -134,13 +143,16 @@ fun MarqueeButton(
         modifier = modifier
             .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
             .height(height)
-            .clip(CircleShape)
+            .clip(shape)
             .then(
                 when (kind) {
-                    MarqueeButtonKind.Primary -> Modifier.background(MarqueeColors.Ink)
+                    MarqueeButtonKind.Primary -> Modifier
+                        .background(MobileThemeState.accent, shape)
+                        .border(1.dp, MobileThemeState.bright.copy(alpha = 0.7f), shape)
                     MarqueeButtonKind.Glass -> Modifier
-                        .background(MarqueeColors.GlassFill)
-                        .border(1.dp, MarqueeColors.Hairline, CircleShape)
+                        .background(OpsSurface.copy(alpha = 0.92f), shape)
+                        .border(1.dp, OpsBorder, shape)
+                        .siloOpsCornerNotch(visible = true, color = MobileThemeState.accent, notchSize = 7.dp)
                     MarqueeButtonKind.Plain -> Modifier
                 },
             )
@@ -155,7 +167,7 @@ fun MarqueeButton(
                 interaction,
                 if (kind == MarqueeButtonKind.Primary) HapticFeedbackConstants.VIRTUAL_KEY else HapticFeedbackConstants.KEYBOARD_TAP,
             )
-            .alpha(if (!enabled) 0.45f else if (pressed) 0.7f else 1f)
+            .alpha(if (!enabled) 0.45f else if (pressed) 0.78f else 1f)
             .padding(horizontal = if (compact) MarqueeMetrics.ButtonPadding * 0.7f else MarqueeMetrics.ButtonPadding),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -169,6 +181,7 @@ fun MarqueeButton(
                 color = ink,
                 fontSize = fontSize,
                 fontWeight = if (kind == MarqueeButtonKind.Plain) FontWeight.Medium else FontWeight.SemiBold,
+                platformStyle = SiloOpsAlignedPlatformStyle,
             ),
         ) {
             label(ink)
@@ -176,7 +189,7 @@ fun MarqueeButton(
     }
 }
 
-/** Round glass icon button (back, close), as on the detail pages. */
+/** Top-right cut-corner Silo Ops icon button (back, close). */
 @Composable
 fun MarqueeIconButton(
     icon: ImageVector,
@@ -187,15 +200,17 @@ fun MarqueeIconButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val shape = SiloOpsCompactShape
     Box(
         modifier = modifier
             .size(44.dp)
-            .clip(CircleShape)
-            .background(MarqueeColors.GlassFill)
-            .border(1.dp, MarqueeColors.Hairline, CircleShape)
+            .clip(shape)
+            .background(OpsSurface.copy(alpha = 0.92f), shape)
+            .border(1.dp, OpsBorder, shape)
+            .siloOpsCornerNotch(visible = true, color = MobileThemeState.accent, notchSize = 6.dp)
             .clickable(enabled = enabled, role = Role.Button, interactionSource = interaction, indication = null, onClick = onClick)
             .marqueePressHaptic(interaction)
-            .alpha(if (!enabled) 0.45f else if (pressed) 0.7f else 1f)
+            .alpha(if (!enabled) 0.45f else if (pressed) 0.78f else 1f)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {

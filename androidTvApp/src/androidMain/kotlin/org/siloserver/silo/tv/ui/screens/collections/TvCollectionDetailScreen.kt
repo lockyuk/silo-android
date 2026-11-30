@@ -68,8 +68,9 @@ fun TvCollectionDetailScreen(
     // because loading only appends pages so the first item does not move, but a
     // surface that replaces its contents in place would need the difference
     // thought about rather than assumed.
+    val itemIds = remember(state.items) { state.items.map { it.contentId } }
     val restoration = rememberTvFlatReturnRestoration(
-        itemIds = state.items.map { it.contentId },
+        itemIds = itemIds,
         hasMore = state.hasMore,
         isLoadingMore = state.isLoadingMore,
         errorMessage = state.error?.text(),

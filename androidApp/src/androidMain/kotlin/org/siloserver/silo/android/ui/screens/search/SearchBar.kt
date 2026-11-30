@@ -183,12 +183,12 @@ fun SearchBar(
             }
         },
         singleLine = true,
-        shape = RoundedCornerShape(28.dp),
+        shape = org.siloserver.silo.android.ui.theme.SiloOpsButtonShape,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+            focusedContainerColor = org.siloserver.silo.android.ui.theme.OpsSurface,
+            unfocusedContainerColor = org.siloserver.silo.android.ui.theme.OpsSurface,
+            focusedBorderColor = org.siloserver.silo.android.ui.theme.MobileThemeState.accent,
+            unfocusedBorderColor = org.siloserver.silo.android.ui.theme.OpsBorder,
         ),
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,

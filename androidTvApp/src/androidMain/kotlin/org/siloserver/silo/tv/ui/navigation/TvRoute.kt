@@ -417,6 +417,7 @@ sealed class TvMainRoute(val route: String) {
     data object Audiobooks : TvMainRoute("main/audiobooks")
     data object Requests : TvMainRoute("main/requests")
     data object Settings : TvMainRoute("main/settings")
+    data object OpsPortal : TvMainRoute("main/ops")
 
     data object Collections : TvMainRoute("main/collections")
     data object Favorites : TvMainRoute("main/favorites")

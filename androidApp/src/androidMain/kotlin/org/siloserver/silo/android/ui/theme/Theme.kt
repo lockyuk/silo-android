@@ -8,56 +8,50 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// iOS pins .preferredColorScheme(.dark) in ContentView.swift, so Android matches by
-// always emitting the Plezy OLED scheme regardless of system or preference toggles.
-private val SiloDarkColorScheme = darkColorScheme(
-    primary = SiloPrimary,
-    onPrimary = SiloBackground,
-    primaryContainer = SiloSurfaceElevated,
-    onPrimaryContainer = SiloOnSurface,
-    secondary = SiloOnSurface,
-    onSecondary = SiloBackground,
-    secondaryContainer = SiloSurfaceVariant,
-    onSecondaryContainer = SiloOnSurface,
-    tertiary = SiloSecondaryText,
-    onTertiary = SiloBackground,
-    tertiaryContainer = SiloSurfaceVariant,
-    onTertiaryContainer = SiloSecondaryText,
-    error = SiloError,
-    onError = SiloOnError,
-    errorContainer = ErrorRedContainer,
-    onErrorContainer = OnErrorContainer,
-    background = SiloPageBackground,
-    onBackground = SiloOnSurface,
-    surface = SiloSurface,
-    onSurface = SiloOnSurface,
-    surfaceVariant = SiloSurfaceVariant,
-    onSurfaceVariant = SiloSecondaryText,
-    // `darkColorScheme` leaves the container ladder on M3's purple-tinted
-    // baseline, so anything reaching for `surfaceContainer*` used to land off
-    // the Silo palette entirely (the cast bars did, and the settings cards
-    // avoided the roles by borrowing `primaryContainer`). Populated so the
-    // roles mean what they say.
-    surfaceContainerLowest = SiloSurfaceContainerLowest,
-    surfaceContainerLow = SiloSurfaceContainerLow,
-    surfaceContainer = SiloSurfaceContainer,
-    surfaceContainerHigh = SiloSurfaceContainerHigh,
-    surfaceContainerHighest = SiloSurfaceContainerHighest,
-    surfaceDim = SiloSurfaceDim,
-    surfaceBright = SiloSurfaceBright,
-    outline = SiloOutline,
-    outlineVariant = SiloOutline,
-    inverseSurface = SiloOnSurface,
-    inverseOnSurface = SiloBackground,
-    inversePrimary = SiloBackground,
-    scrim = SiloOverlay,
-    surfaceTint = Color.Transparent,
-)
-
 @Composable
 fun SiloTheme(
     content: @Composable () -> Unit,
 ) {
+    val activeAccent = MobileThemeState.accent
+    val activeOnAccent = MobileThemeState.onAccent
+    val colorScheme = darkColorScheme(
+        primary = activeAccent,
+        onPrimary = activeOnAccent,
+        primaryContainer = SiloSurfaceElevated,
+        onPrimaryContainer = SiloOnSurface,
+        secondary = activeAccent,
+        onSecondary = activeOnAccent,
+        secondaryContainer = SiloSurfaceVariant,
+        onSecondaryContainer = SiloOnSurface,
+        tertiary = SiloSecondaryText,
+        onTertiary = SiloBackground,
+        tertiaryContainer = SiloSurfaceVariant,
+        onTertiaryContainer = SiloSecondaryText,
+        error = SiloError,
+        onError = SiloOnError,
+        errorContainer = ErrorRedContainer,
+        onErrorContainer = OnErrorContainer,
+        background = SiloPageBackground,
+        onBackground = SiloOnSurface,
+        surface = SiloSurface,
+        onSurface = SiloOnSurface,
+        surfaceVariant = SiloSurfaceVariant,
+        onSurfaceVariant = SiloSecondaryText,
+        surfaceContainerLowest = SiloSurfaceContainerLowest,
+        surfaceContainerLow = SiloSurfaceContainerLow,
+        surfaceContainer = SiloSurfaceContainer,
+        surfaceContainerHigh = SiloSurfaceContainerHigh,
+        surfaceContainerHighest = SiloSurfaceContainerHighest,
+        surfaceDim = SiloSurfaceDim,
+        surfaceBright = SiloSurfaceBright,
+        outline = SiloOutline,
+        outlineVariant = SiloOutline,
+        inverseSurface = SiloOnSurface,
+        inverseOnSurface = SiloBackground,
+        inversePrimary = SiloBackground,
+        scrim = SiloOverlay,
+        surfaceTint = Color.Transparent,
+    )
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -67,7 +61,7 @@ fun SiloTheme(
     }
 
     MaterialTheme(
-        colorScheme = SiloDarkColorScheme,
+        colorScheme = colorScheme,
         typography = SiloTypography,
         shapes = SiloShapes,
         content = content,

@@ -92,6 +92,7 @@ import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
 import org.siloserver.silo.tv.ui.theme.InterFamily
 import org.siloserver.silo.tv.ui.theme.CardOutline
 import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.SiloPeachGlow
 import org.siloserver.silo.tv.ui.theme.cardFocusedScale
@@ -101,6 +102,7 @@ import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.i18n.text
 import org.siloserver.silo.common.i18n.localizedResources
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import java.util.Locale
 import org.siloserver.silo.common.i18n.isRightToLeftText
 import org.siloserver.silo.common.ui.components.WatchProgressBar
@@ -336,13 +338,20 @@ internal fun TvDetailEpisodeRail(
         ) { index, episode ->
             val isCurrent = episode.contentId == currentContentId
             val isEntryTarget = index == entryIndex
+            val onCardClick = remember(episode, onEpisodeSelected) { { onEpisodeSelected(episode) } }
+            val onCardSetWatched = remember(episode.contentId, onSetWatched) {
+                { watched: Boolean -> onSetWatched(episode.contentId, watched) }
+            }
+            val onCardSetFavorite = remember(episode.contentId, onSetFavorite) {
+                { favorite: Boolean -> onSetFavorite(episode.contentId, favorite) }
+            }
             TvDetailEpisodeCard(
                 episode = episode,
                 isCurrent = isCurrent,
                 isFavorite = favoriteStates[episode.contentId] ?: false,
-                onClick = { onEpisodeSelected(episode) },
-                onSetWatched = { watched -> onSetWatched(episode.contentId, watched) },
-                onSetFavorite = { favorite -> onSetFavorite(episode.contentId, favorite) },
+                onClick = onCardClick,
+                onSetWatched = onCardSetWatched,
+                onSetFavorite = onCardSetFavorite,
                 usesSeriesGeometry = usesSeriesGeometry,
                 episodeLabels = episodeLabels,
                 modifier = Modifier
@@ -458,11 +467,21 @@ private fun TvDetailEpisodeCard(
         animationSpec = tween(durationMillis = 180),
         label = "episodeCardScale",
     )
+    val decodeSizePx = with(LocalDensity.current) { cardWidth.roundToPx() }
 
     Column(
         modifier = modifier
             .width(cardWidth)
-            .then(if (usesSeriesGeometry) Modifier else Modifier.scale(scale))
+            .then(
+                if (usesSeriesGeometry) {
+                    Modifier
+                } else {
+                    Modifier.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                },
+            )
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -485,12 +504,15 @@ private fun TvDetailEpisodeCard(
             modifier = Modifier
                 .width(cardWidth)
                 .height(stillHeight)
-                .then(if (usesSeriesGeometry) Modifier.scale(scale) else Modifier)
-                .shadow(
-                    elevation = if (isFocused) CardOutline.shadowElevation else 8.dp,
-                    shape = shape,
-                    ambientColor = if (isFocused) SiloPeachGlow else Color.Black,
-                    spotColor = if (isFocused) SiloPeachGlow else Color.Black,
+                .then(
+                    if (usesSeriesGeometry) {
+                        Modifier.graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                    } else {
+                        Modifier
+                    },
                 )
                 .clip(shape)
                 .background(DarkSurfaceElevated)
@@ -508,6 +530,8 @@ private fun TvDetailEpisodeCard(
                 hidden = spoilers.hidesImage(unwatched, episode.stillIsEpisodeStill),
                 contentDescription = episode.title,
                 contentScale = ContentScale.Crop,
+                decodeSizePx = decodeSizePx,
+                crossfadeMillis = 0,
                 modifier = Modifier.fillMaxSize(),
                 defaultArtwork = DefaultArtworkKind.Tv,
             )
@@ -517,13 +541,7 @@ private fun TvDetailEpisodeCard(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                0.00f to Color.Transparent,
-                                0.45f to Color.Transparent,
-                                1.00f to Color(0xE6080B10),
-                            ),
-                        ),
+                        .background(SeriesThumbScrimBrush),
                 )
                 val dateLocale = currentFormatLocale()
                 val episodeBadgeLabel = remember(episode.seasonNumber, episode.episodeNumber, episode.airDate, episodeLabels, dateLocale) {
@@ -661,7 +679,7 @@ private val SeriesThumbCardWidth = 144.dp
 private val SeriesThumbSpacing = 14.dp
 private val SeriesThumbShape = RoundedCornerShape(10.dp)
 private val LegacyThumbShape = RoundedCornerShape(5.dp)
-private val SeriesBadgeShape = RoundedCornerShape(6.dp)
+private val SeriesBadgeShape = SiloOpsCompactButtonShape
 private val SeriesBadgeBg = Color(0xB8080B10)
 private val SeriesThumbBadgeStyle = TextStyle(
     fontFamily = InterFamily,
@@ -713,3 +731,9 @@ internal fun episodeCarouselDirection(key: Key, layoutDirection: LayoutDirection
     }
     return if (layoutDirection == LayoutDirection.Rtl) -physicalDirection else physicalDirection
 }
+
+private val SeriesThumbScrimBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+    0.00f to Color.Transparent,
+    0.45f to Color.Transparent,
+    1.00f to Color(0xE6080B10),
+)

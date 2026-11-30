@@ -77,7 +77,10 @@ import org.siloserver.silo.common.ui.marquee.MarqueeServerMark
 import org.siloserver.silo.common.ui.marquee.rememberReduceMotion
 import org.siloserver.silo.tv.R
 import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
+import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 
 /**
  * First-run sizes on Android TV: the Apple TV values at half scale, since
@@ -109,9 +112,9 @@ internal fun TvOpsLiveStatusPill(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(SiloOpsCompactButtonShape)
             .background(Color(0xD60E141D))
-            .border(1.dp, Color(0xFF4FD08A).copy(alpha = 0.42f), RoundedCornerShape(999.dp))
+            .border(1.dp, Color(0xFF4FD08A).copy(alpha = 0.42f), SiloOpsCompactButtonShape)
             .padding(horizontal = 11.dp, vertical = 4.dp),
     ) {
         Text(
@@ -122,6 +125,7 @@ internal fun TvOpsLiveStatusPill(
             letterSpacing = 0.9.sp,
             color = Color(0xFF4FD08A),
             maxLines = 1,
+            style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
         )
     }
 }
@@ -138,35 +142,34 @@ fun TvMarqueeButton(
     label: @Composable RowScope.(ink: Color) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val reduceMotion = rememberReduceMotion()
-    val scale by animateFloatAsState(if (focused && !reduceMotion) 1.04f else 1f, label = "tvMarqueeButtonScale")
+    val shape = SiloOpsButtonShape
     val ink = when {
-        focused -> Color(0xFF0A0E14)
-        kind == TvMarqueeButtonKind.Primary -> Color(0xFF0A0E14)
-        kind == TvMarqueeButtonKind.Plain -> Color(0xFFB8C4D8)
+        focused -> org.siloserver.silo.tv.ui.theme.SiloOnPeach
+        kind == TvMarqueeButtonKind.Primary -> org.siloserver.silo.tv.ui.theme.SiloOnPeach
+        kind == TvMarqueeButtonKind.Plain -> org.siloserver.silo.tv.ui.theme.OpsMuted
         else -> Color.White
     }
     val height = if (compact) TvMarqueeMetrics.ButtonHeight * 0.82f else TvMarqueeMetrics.ButtonHeight
+    val showNotch = !focused && kind == TvMarqueeButtonKind.Glass
     Row(
         modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .shadow(if (focused) 12.dp else 0.dp, CircleShape, clip = false)
             .height(height)
-            .clip(CircleShape)
+            .clip(shape)
             .then(
                 when {
                     focused -> Modifier
-                        .background(SiloPeach)
-                        .border(2.dp, Color.White, CircleShape)
+                        .background(SiloPeach, shape)
+                        .border(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright, shape)
                     kind == TvMarqueeButtonKind.Primary -> Modifier
-                        .background(SiloPeach)
-                        .border(1.dp, SiloPeach, CircleShape)
+                        .background(SiloPeach, shape)
+                        .border(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright.copy(alpha = 0.65f), shape)
                     kind == TvMarqueeButtonKind.Plain -> Modifier
                     else -> Modifier
-                        .background(Color(0xD60E141D))
-                        .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                        .background(org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent, shape)
+                        .border(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderIdle, shape)
                 },
             )
+            .siloOpsCornerNotch(visible = showNotch, color = SiloPeach, notchSize = 7.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clickable(
@@ -186,6 +189,7 @@ fun TvMarqueeButton(
             androidx.tv.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle(
                 fontSize = if (compact) TvMarqueeMetrics.ButtonFont * 0.85f else TvMarqueeMetrics.ButtonFont,
                 fontWeight = if (kind == TvMarqueeButtonKind.Plain && !focused) FontWeight.Medium else FontWeight.SemiBold,
+                platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle,
             ),
         ) {
             label(ink)
@@ -243,8 +247,14 @@ fun TvMarqueeScreen(
                 )
             },
     ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 45.dp, vertical = 26.dp)) {
-            Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 29.dp, vertical = 26.dp)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(32.dp)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (breadcrumb != null) {
                     TvPageBreadcrumb(text = breadcrumb)
                 } else {
@@ -261,10 +271,9 @@ fun TvMarqueeScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .clipToBounds(),
+                    .weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(30.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Column(
                     Modifier
@@ -272,6 +281,7 @@ fun TvMarqueeScreen(
                         .fillMaxHeight()
                         .clipToBounds()
                         .verticalScroll(copyScroll)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                         .focusGroup(),
                     verticalArrangement = Arrangement.Center,
                     content = copy,
@@ -279,6 +289,7 @@ fun TvMarqueeScreen(
                 Box(
                     Modifier
                         .weight(0.92f)
+                        .padding(end = 16.dp)
                         .focusGroup(),
                     contentAlignment = Alignment.Center,
                 ) { card() }
@@ -294,14 +305,13 @@ fun TvMarqueeCard(
     width: Dp = TvMarqueeMetrics.CardWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
     Column(
         modifier
             .width(width)
-            .shadow(20.dp, shape, clip = false)
             .clip(shape)
-            .background(Color(0xDC0E141D))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            .background(Color(0xF00E141D))
+            .border(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderIdle, shape)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content,

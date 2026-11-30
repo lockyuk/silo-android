@@ -72,7 +72,7 @@ import org.siloserver.silo.tv.ui.theme.SiloOnPeach
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.TvControlCorner
 
-private val RulerCapsuleShape = RoundedCornerShape(100.dp)
+private val RulerCapsuleShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 private val RulerCapsuleBg = Color(0xB80E141D)
 private val RulerCapsuleBorder = Color.White.copy(alpha = 0.12f)
 private val RulerDividerColor = Color.White.copy(alpha = 0.12f)
@@ -81,7 +81,7 @@ private val RulerUnwatchedDot = Color(0xFF2B3444)
 private val RulerUnwatchedBorder = Color.White.copy(alpha = 0.24f)
 private val RulerBucketBg = Color(0xB30E141D)
 private val RulerBucketActiveBg = Color(0x33F3AF93)
-private val SeasonChipShape = RoundedCornerShape(TvControlCorner)
+private val SeasonChipShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 
 private data class SeasonEraBucket(
     val label: String,
