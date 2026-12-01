@@ -109,10 +109,10 @@ private data class AdminRequestItemUi(
         get() = outcome.equals("active", ignoreCase = true) || isPendingApproval
 }
 
-private val AdminCardBg = Color(0xFF161A24).copy(alpha = 0.64f)
-private val AdminPendingAmber = Color(0xFFE2E8F0)
+private val AdminCardBg = Color(0xFF171513).copy(alpha = 0.84f)
+private val AdminPendingAmber = Color(0xFFE5D1B0)
 private val AdminErrorRed = Color(0xFFF87171)
-private val AdminSuccessGreen = Color(0xFF34D399)
+private val AdminSuccessGreen = Color(0xFF4ADE80)
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable

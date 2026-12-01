@@ -36,6 +36,8 @@ import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import org.siloserver.silo.tv.data.preferences.TvAccentTheme
+import org.siloserver.silo.tv.data.preferences.TvThemeState
 import org.siloserver.silo.tv.ui.theme.DarkOnPrimary
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
@@ -94,12 +96,21 @@ fun TvHeroActionPill(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val isObsidianSilk = TvThemeState.selectedTheme == TvAccentTheme.ObsidianSilk
     val (baseRestBg, restFg, baseRestBorder) = when (variant) {
-        TvPillVariant.Filled -> Triple(
-            Color.White.copy(alpha = 0.22f),
-            Color.White,
-            Color.White.copy(alpha = 0.42f),
-        )
+        TvPillVariant.Filled -> if (isObsidianSilk) {
+            Triple(
+                Color(0xFFEBE4D8),
+                Color(0xFF14110E),
+                Color(0xFFF6F1E7).copy(alpha = 0.65f),
+            )
+        } else {
+            Triple(
+                Color.White.copy(alpha = 0.22f),
+                Color.White,
+                Color.White.copy(alpha = 0.42f),
+            )
+        }
         TvPillVariant.Hollow -> Triple(
             OpsSurfaceTranslucent,
             SiloOnSurface,
@@ -111,24 +122,24 @@ fun TvHeroActionPill(
             OpsBorderIdle.copy(alpha = 0.55f),
         )
     }
-    val restBg = if (selected) Color.White.copy(alpha = 0.24f) else baseRestBg
+    val restBg = if (selected) SiloPeach.copy(alpha = 0.22f) else baseRestBg
     val restBorder = if (selected) SiloPeachBright.copy(alpha = 0.72f) else baseRestBorder
-    val effectiveRestFg = if (selected && variant != TvPillVariant.Filled) Color.White else restFg
+    val effectiveRestFg = if (selected && variant != TvPillVariant.Filled) SiloOnSurface else restFg
 
     val pillShape = SiloOpsButtonShape
     val controlHeight = heightOverride ?: when (variant) {
-        TvPillVariant.Filled -> 46.dp
-        TvPillVariant.Hollow -> 42.dp
-        TvPillVariant.Ghost -> 38.dp
+        TvPillVariant.Filled -> 42.dp
+        TvPillVariant.Hollow -> 40.dp
+        TvPillVariant.Ghost -> 36.dp
     }
     val horizontalPadding = horizontalPaddingOverride ?: when (variant) {
-        TvPillVariant.Filled -> 24.dp
-        TvPillVariant.Hollow -> 22.dp
-        TvPillVariant.Ghost -> 16.dp
+        TvPillVariant.Filled -> 20.dp
+        TvPillVariant.Hollow -> 18.dp
+        TvPillVariant.Ghost -> 14.dp
     }
     val focusedBg = FocusedContainer
     val focusedFg = FocusedContent
-    val focusedBorderWidth = focusedBorderWidthOverride ?: 1.5.dp
+    val focusedBorderWidth = focusedBorderWidthOverride ?: 1.25.dp
 
     Surface(
         onClick = onClick,
@@ -205,11 +216,11 @@ fun TvHeroActionPill(
                     imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(
-                        iconSizeOverride ?: if (variant == TvPillVariant.Filled) 20.dp else 18.dp,
+                        iconSizeOverride ?: if (variant == TvPillVariant.Filled) 18.dp else 16.dp,
                     ),
                 )
                 if (variant != TvPillVariant.Ghost || label.isNotBlank()) {
-                    Spacer(modifier = Modifier.width(iconLabelSpacingOverride ?: 10.dp))
+                    Spacer(modifier = Modifier.width(iconLabelSpacingOverride ?: 8.dp))
                 }
             }
             if (label.isNotBlank()) {

@@ -8,6 +8,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.InterFamily
 import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
 import org.siloserver.silo.tv.ui.theme.OpsSurface
@@ -22,8 +23,9 @@ import org.siloserver.silo.tv.ui.theme.SiloPeach
  * Ink content, never a scale, as on tvOS.
  */
 internal object TvPlayerChrome {
-    val Paper = Color(0xFFF5F3F0)
+    val Paper = Color(0xFFF6F1E7)
     val Accent: Color get() = SiloPeach
+    val FocusFill: Color get() = FocusedContainer
     val Ink: Color get() = SiloOnPeach
     val Graphite = Paper.copy(alpha = 0.64f)
     val Faint = Paper.copy(alpha = 0.40f)

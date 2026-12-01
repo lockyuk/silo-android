@@ -191,9 +191,9 @@ private fun TvOptionDialogRow(
             // The current choice keeps a soft fill at rest; focus fills Warm Peach.
             containerColor = if (selected) TvPlayerChrome.Selected else Color.Transparent,
             contentColor = content,
-            focusedContainerColor = TvPlayerChrome.Accent,
+            focusedContainerColor = TvPlayerChrome.FocusFill,
             focusedContentColor = TvPlayerChrome.Ink,
-            pressedContainerColor = TvPlayerChrome.Accent,
+            pressedContainerColor = TvPlayerChrome.FocusFill,
             pressedContentColor = TvPlayerChrome.Ink,
             disabledContainerColor = Color.Transparent,
             disabledContentColor = TvPlayerChrome.Faint,

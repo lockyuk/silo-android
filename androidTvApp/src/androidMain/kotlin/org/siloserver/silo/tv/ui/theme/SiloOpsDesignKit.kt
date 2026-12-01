@@ -21,30 +21,30 @@ import org.siloserver.silo.tv.data.preferences.TvAccentTheme
 import org.siloserver.silo.tv.data.preferences.TvThemeState
 
 /**
- * Moonfin Pure Glass design tokens & GPU-fast frosted crystal shapes for Android TV.
+ * Obsidian Silk design tokens & GPU-fast warm smoked surfaces for Android TV.
  *
- * - Controls use translucent frosted slate capsules (`RoundedCornerShape(999.dp)`)
- *   with `1.dp` specular white rims (`alpha 0.20`), inverting cleanly to bright
- *   frosted-white crystal capsules on focus.
- * - Panels use `16.dp` frosted slate glass and media cards use `12.dp` rounded
- *   corners with crisp crystal highlights.
+ * - Controls use refined smoked obsidian capsules (`RoundedCornerShape(999.dp)`)
+ *   with `1.dp` warm champagne hairlines, inverting cleanly to luminous warm
+ *   ivory (`#F6F1E7`) with deep espresso ink (`#14110E`) on focus.
+ * - Panels and pop-open drawers use `22.dp` warm obsidian surfaces and media
+ *   cards use `13.dp` rounded corners with subtle champagne highlights.
  */
 val SiloOpsButtonShape = RoundedCornerShape(999.dp)
 
 val SiloOpsCompactButtonShape = RoundedCornerShape(999.dp)
 
-val SiloOpsPanelShape = RoundedCornerShape(16.dp)
+val SiloOpsPanelShape = RoundedCornerShape(22.dp)
 
 /** Crisp rounded corners for movie/episode/collection artwork cards. */
-val SiloOpsCardShape = RoundedCornerShape(12.dp)
+val SiloOpsCardShape = RoundedCornerShape(13.dp)
 
-val OpsSurface = Color(0xFF161A24).copy(alpha = 0.78f)
-val OpsSurfaceTranslucent = Color(0xFF161A24).copy(alpha = 0.56f)
-val OpsInnerSurface = Color(0xFF0C0F16)
-val OpsBorderIdle = Color.White.copy(alpha = 0.20f)
-val OpsBorderSubtle = Color.White.copy(alpha = 0.12f)
-val OpsMuted = Color(0xFFCBD5E1)
-val OpsGreen = Color(0xFF34D399)
+val OpsSurface = Color(0xFF171513).copy(alpha = 0.92f)
+val OpsSurfaceTranslucent = Color(0xFF171513).copy(alpha = 0.82f)
+val OpsInnerSurface = Color(0xFF0B0A09)
+val OpsBorderIdle = Color(0xFFFFF5E6).copy(alpha = 0.15f)
+val OpsBorderSubtle = Color(0xFFFFF5E6).copy(alpha = 0.09f)
+val OpsMuted = Color(0xFFD6CFC4)
+val OpsGreen = Color(0xFF4ADE80)
 val OpsAmber: Color get() = TvThemeState.accent
 val OpsBlue = Color(0xFF60A5FA)
 val OpsRed = Color(0xFFF87171)
@@ -53,8 +53,8 @@ val OpsRed = Color(0xFFF87171)
 val SiloOpsAlignedPlatformStyle = PlatformTextStyle(includeFontPadding = false)
 
 /**
- * In non-Pure-Glass themes draws the vertical left accent bar; in Moonfin Pure Glass
- * draws a subtle top specular crystal rim glint when focused/active.
+ * In Obsidian Silk / Moonfin Pure Glass draws a whisper-thin top warm specular
+ * glint when focused/active; in legacy themes draws the vertical left accent bar.
  */
 fun Modifier.siloOpsCornerNotch(
     visible: Boolean,
@@ -63,13 +63,15 @@ fun Modifier.siloOpsCornerNotch(
 ): Modifier = drawWithContent {
     drawContent()
     if (!visible) return@drawWithContent
-    if (TvThemeState.selectedTheme == TvAccentTheme.MoonfinPureGlass) {
-        val inset = 12.dp.toPx().coerceAtMost(size.width * 0.2f)
+    if (TvThemeState.selectedTheme == TvAccentTheme.ObsidianSilk ||
+        TvThemeState.selectedTheme == TvAccentTheme.MoonfinPureGlass
+    ) {
+        val inset = 14.dp.toPx().coerceAtMost(size.width * 0.22f)
         drawLine(
-            color = Color.White.copy(alpha = 0.34f),
+            color = Color(0xFFFFF5E6).copy(alpha = 0.24f),
             start = Offset(inset, 0.75.dp.toPx()),
             end = Offset((size.width - inset).coerceAtLeast(inset + 4.dp.toPx()), 0.75.dp.toPx()),
-            strokeWidth = 1.dp.toPx(),
+            strokeWidth = 0.9.dp.toPx(),
         )
         return@drawWithContent
     }

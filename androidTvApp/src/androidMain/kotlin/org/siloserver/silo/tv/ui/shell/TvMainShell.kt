@@ -11,7 +11,9 @@ import org.siloserver.silo.model.catalog.CatalogBoxSet
 import org.siloserver.silo.model.catalog.boxSetCard
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -1899,8 +1901,20 @@ fun TvMainShell(
             )
         }
 
-        // Moonfin Pure Glass floating frosted pill top navigation bar.
+        // Obsidian Silk pop-in / pop-out top Silk Dock (collapses to champagne light-bar at rest).
         if (currentRoute != TvMainRoute.RequestDetail.ROUTE) {
+            val isTopBarPoppedIn = focusState.isMenuFocused ||
+                focusState.profileMenuOpen ||
+                focusState.openPanel != null ||
+                isRailDrilled
+            val topBarVisibility by animateFloatAsState(
+                targetValue = if (isTopBarPoppedIn) 1f else 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+                label = "obsidianSilkTopBarVisibility",
+            )
             TvTopMenuBar(
                 selectedRoot = selectedRoot,
                 destinations = visibleRoots,
@@ -1929,8 +1943,8 @@ fun TvMainShell(
                 onInstallAnchorFocus = { hook -> focusState.focusBarAnchorNow = hook },
                 profileFocusRequest = focusState.profileFocusRequest,
                 isSearchActive = currentRoute == TvMainRoute.Search.route,
-                visibility = 1f,
-                showCollapsedMarker = false,
+                visibility = topBarVisibility,
+                showCollapsedMarker = true,
                 librarySubItems = buildLibrarySubItems,
                 forYouSubItems = forYouSubItems,
                 profileSubItems = profileSubItems,

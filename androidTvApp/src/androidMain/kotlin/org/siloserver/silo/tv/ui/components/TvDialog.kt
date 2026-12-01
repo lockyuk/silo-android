@@ -204,15 +204,15 @@ fun TvDialogButton(
     val destructive = style == TvDialogActionStyle.Destructive
     val (fill, textColor) = when {
         isFocused && destructive -> TvPlayerChrome.Stop to Color.White
-        isFocused -> TvPlayerChrome.Accent to TvPlayerChrome.Ink
+        isFocused -> TvPlayerChrome.FocusFill to TvPlayerChrome.Ink
         destructive -> TvPlayerChrome.StopRest to TvPlayerChrome.StopText
         style == TvDialogActionStyle.Primary -> TvPlayerChrome.Accent.copy(alpha = 0.20f) to TvPlayerChrome.Accent
-        else -> Color.White.copy(alpha = 0.09f) to TvPlayerChrome.Paper
+        else -> Color(0xFFFFF5E6).copy(alpha = 0.08f) to TvPlayerChrome.Paper
     }
     val shape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
     Box(
         modifier = modifier
-            .height(42.dp)
+            .height(40.dp)
             .clip(shape)
             .background(fill, shape)
             .border(

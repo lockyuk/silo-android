@@ -21,6 +21,14 @@ enum class TvAccentTheme(
     val brightAccent: Color,
     val onAccent: Color,
 ) {
+    ObsidianSilk(
+        id = "obsidian_silk",
+        label = "Obsidian Silk",
+        description = "Warm obsidian cinema canvas with brushed champagne accents and ivory focus",
+        baseAccent = Color(0xFFE5D1B0),
+        brightAccent = Color(0xFFF6F1E7),
+        onAccent = Color(0xFF14110E),
+    ),
     MoonfinPureGlass(
         id = "moonfin_pure_glass",
         label = "Moonfin Pure Glass",
@@ -97,7 +105,7 @@ enum class TvAccentTheme(
 
     companion object {
         fun fromId(id: String?): TvAccentTheme =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: MoonfinPureGlass
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: ObsidianSilk
     }
 }
 
@@ -106,13 +114,13 @@ enum class TvAccentTheme(
  * focus rings, progress bars, and navigation chrome.
  */
 object TvThemeState {
-    var selectedTheme by mutableStateOf(TvAccentTheme.MoonfinPureGlass)
+    var selectedTheme by mutableStateOf(TvAccentTheme.ObsidianSilk)
         private set
 
     private var dynamicBackdropTint by mutableStateOf<Color?>(null)
 
-    private var dynamicBaseAccent: Color = TvAccentTheme.MoonfinPureGlass.baseAccent
-    private var dynamicBrightAccent: Color = TvAccentTheme.MoonfinPureGlass.brightAccent
+    private var dynamicBaseAccent: Color = TvAccentTheme.ObsidianSilk.baseAccent
+    private var dynamicBrightAccent: Color = TvAccentTheme.ObsidianSilk.brightAccent
 
     val accent: Color
         get() = when (selectedTheme) {
@@ -140,8 +148,8 @@ object TvThemeState {
     fun updateDynamicTint(rawTint: Color?) {
         dynamicBackdropTint = rawTint
         if (rawTint == null) {
-            dynamicBaseAccent = TvAccentTheme.MoonfinPureGlass.baseAccent
-            dynamicBrightAccent = TvAccentTheme.MoonfinPureGlass.brightAccent
+            dynamicBaseAccent = TvAccentTheme.ObsidianSilk.baseAccent
+            dynamicBrightAccent = TvAccentTheme.ObsidianSilk.brightAccent
             return
         }
         val (base, bright) = liftDynamicAccent(rawTint)
@@ -154,7 +162,7 @@ private fun liftDynamicAccent(raw: Color): Pair<Color, Color> {
     val hsv = FloatArray(3)
     AndroidColor.colorToHSV(raw.toArgb(), hsv)
     if (hsv[1] < 0.08f) {
-        return TvAccentTheme.MoonfinPureGlass.baseAccent to TvAccentTheme.MoonfinPureGlass.brightAccent
+        return TvAccentTheme.ObsidianSilk.baseAccent to TvAccentTheme.ObsidianSilk.brightAccent
     }
     hsv[1] = hsv[1].coerceIn(0.32f, 0.72f)
     hsv[2] = hsv[2].coerceIn(0.86f, 0.95f)
@@ -181,6 +189,6 @@ class TvThemePreferences(context: Context) {
 
     private companion object {
         const val PREFS_NAME = "silo_tv_theme_prefs"
-        const val KEY_ACCENT_THEME = "accent_theme_pure_glass_v1"
+        const val KEY_ACCENT_THEME = "accent_theme_obsidian_silk_v1"
     }
 }

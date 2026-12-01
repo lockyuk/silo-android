@@ -6,7 +6,7 @@
     android:viewportWidth="320"
     android:viewportHeight="180">
 
-    <!-- Pure Glass Slate Background -->
+    <!-- Warm Obsidian Silk Background -->
     <path android:pathData="M0,0 H320 V180 H0 Z">
         <aapt:attr name="android:fillColor">
             <gradient
@@ -15,29 +15,29 @@
                 android:endX="320"
                 android:endY="180"
                 android:type="linear">
-                <item android:offset="0" android:color="#FF1E2634" />
-                <item android:offset="0.55" android:color="#FF121620" />
-                <item android:offset="1" android:color="#FF0C0F16" />
+                <item android:offset="0" android:color="#FF211D19" />
+                <item android:offset="0.55" android:color="#FF141210" />
+                <item android:offset="1" android:color="#FF0B0A09" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Soft moonlight ambient mist highlight -->
-    <path android:pathData="M0,0 H220 L110,180 H0 Z" android:fillColor="#14FFFFFF" />
+    <!-- Soft warm silk ambient glow -->
+    <path android:pathData="M0,0 H210 L105,180 H0 Z" android:fillColor="#0CE5D1B0" />
 
-    <!-- Specular Top & Outer Crystal Hairline -->
+    <!-- Hairline Brushed Champagne Outer Frame -->
     <path
         android:pathData="M1,1 H319 V179 H1 Z"
         android:strokeWidth="1.5"
-        android:strokeColor="#38FFFFFF"
+        android:strokeColor="#48E5D1B0"
         android:fillColor="#00000000" />
 
-    <!-- Frosted Glass "S" Crystal Emblem (left) -->
+    <!-- Obsidian Silk "S" Emblem (left) -->
     <path
         android:pathData="M62,56 L92,56 A8,8 0 0 1 100,64 V116 A8,8 0 0 1 92,124 H62 A8,8 0 0 1 54,116 V64 A8,8 0 0 1 62,56 Z"
-        android:fillColor="#16FFFFFF"
+        android:fillColor="#14E5D1B0"
         android:strokeWidth="1.2"
-        android:strokeColor="#55FFFFFF" />
+        android:strokeColor="#66E5D1B0" />
     <path android:pathData="M77,64 L91,71 L91,77 L77,71 L67,75 L67,80 L91,87 L91,97 L77,114 L63,107 L63,101 L77,107 L87,103 L87,98 L63,91 L63,81 Z">
         <aapt:attr name="android:fillColor">
             <gradient
@@ -46,32 +46,32 @@
                 android:endX="91"
                 android:endY="114"
                 android:type="linear">
-                <item android:offset="0" android:color="#FFFFFFFF" />
-                <item android:offset="1" android:color="#FFB8C4D6" />
+                <item android:offset="0" android:color="#FFF6F1E7" />
+                <item android:offset="1" android:color="#FFE5D1B0" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Crisp SILO Wordmark (Vector paths) -->
+    <!-- Warm Ivory SILO Wordmark -->
     <!-- S -->
     <path
-        android:fillColor="#FFFFFFFF"
+        android:fillColor="#FFF6F1E7"
         android:pathData="M126,75 C126,69 131,66 139,66 C146,66 151,69 152,74 L144,76 C143,73 141,72 138,72 C135,72 133,73 133,75 C133,78 136,79 141,80 C148,82 153,84 153,91 C153,97 147,101 139,101 C131,101 125,97 124,91 L132,89 C133,93 135,95 139,95 C143,95 145,93 145,91 C145,88 143,87 137,86 C130,84 126,81 126,75 Z" />
     <!-- I -->
     <path
-        android:fillColor="#FFFFFFFF"
+        android:fillColor="#FFF6F1E7"
         android:pathData="M167,67 H175 V100 H167 Z" />
     <!-- L -->
     <path
-        android:fillColor="#FFFFFFFF"
+        android:fillColor="#FFF6F1E7"
         android:pathData="M191,67 H199 V93 H216 V100 H191 Z" />
     <!-- O -->
     <path
-        android:fillColor="#FFFFFFFF"
+        android:fillColor="#FFF6F1E7"
         android:pathData="M243,66 C253,66 260,73 260,83 C260,94 253,101 243,101 C233,101 226,94 226,83 C226,73 233,66 243,66 Z M243,73 C237,73 234,77 234,83 C234,90 237,94 243,94 C249,94 252,90 252,83 C252,77 249,73 243,73 Z" />
 
-    <!-- Subtle PURE GLASS caption bars -->
+    <!-- Brushed Champagne Silk Accent Bar -->
     <path
-        android:fillColor="#55FFFFFF"
-        android:pathData="M126,112 H258 V114 H126 Z" />
+        android:fillColor="#99E5D1B0"
+        android:pathData="M126,112 H258 V114.5 H126 Z" />
 </vector>
