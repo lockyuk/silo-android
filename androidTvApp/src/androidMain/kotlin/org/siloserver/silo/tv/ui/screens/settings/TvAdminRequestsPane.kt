@@ -59,6 +59,8 @@ import kotlinx.serialization.json.intOrNull
 import org.koin.compose.koinInject
 import org.siloserver.silo.network.SiloJson
 import org.siloserver.silo.network.apiv2.AdminRequestsV2Api
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
 import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
 import org.siloserver.silo.tv.ui.theme.OpsSurface
 import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
@@ -107,10 +109,10 @@ private data class AdminRequestItemUi(
         get() = outcome.equals("active", ignoreCase = true) || isPendingApproval
 }
 
-private val AdminCardBg = Color(0xFF131720)
-private val AdminPendingAmber = Color(0xFFF5A642)
-private val AdminErrorRed = Color(0xFFEF6A6A)
-private val AdminSuccessGreen = Color(0xFF4FD08A)
+private val AdminCardBg = Color(0xFF161A24).copy(alpha = 0.64f)
+private val AdminPendingAmber = Color(0xFFE2E8F0)
+private val AdminErrorRed = Color(0xFFF87171)
+private val AdminSuccessGreen = Color(0xFF34D399)
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -361,7 +363,8 @@ private fun AdminActionChip(
     enabled: Boolean = true,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val focusedBg = Color(0xFF1A202C)
+    val focusedBg = FocusedContainer
+    val focusedFg = FocusedContent
     Surface(
         onClick = { if (enabled) onClick() },
         enabled = enabled,
@@ -370,9 +373,9 @@ private fun AdminActionChip(
             containerColor = if (selected) accent.copy(alpha = 0.16f) else OpsSurface,
             contentColor = Color.White,
             focusedContainerColor = focusedBg,
-            focusedContentColor = Color.White,
+            focusedContentColor = focusedFg,
             pressedContainerColor = focusedBg,
-            pressedContentColor = Color.White,
+            pressedContentColor = focusedFg,
             disabledContainerColor = OpsSurface.copy(alpha = 0.5f),
             disabledContentColor = Color.White.copy(alpha = 0.4f),
         ),
@@ -398,7 +401,11 @@ private fun AdminActionChip(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (focused || selected) accent else Color.White.copy(alpha = 0.82f),
+                    tint = when {
+                        focused -> focusedFg
+                        selected -> accent
+                        else -> Color.White.copy(alpha = 0.82f)
+                    },
                     modifier = Modifier.size(13.dp),
                 )
             }
@@ -410,7 +417,8 @@ private fun AdminActionChip(
                 letterSpacing = 0.7.sp,
                 color = when {
                     !enabled -> Color.White.copy(alpha = 0.4f)
-                    focused || selected -> accent
+                    focused -> focusedFg
+                    selected -> accent
                     else -> Color.White
                 },
                 maxLines = 1,

@@ -499,7 +499,8 @@ private fun SubMenuToggleRow(
     onToggle: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val focusedBg = Color(0xFF1A202C)
+    val focusedBg = FocusedContainer
+    val focusedFg = FocusedContent
     Surface(
         onClick = onToggle,
         shape = ClickableSurfaceDefaults.shape(shape = SiloOpsButtonShape),
@@ -507,9 +508,9 @@ private fun SubMenuToggleRow(
             containerColor = OpsSurface,
             contentColor = Color.White,
             focusedContainerColor = focusedBg,
-            focusedContentColor = Color.White,
+            focusedContentColor = focusedFg,
             pressedContainerColor = focusedBg,
-            pressedContentColor = Color.White,
+            pressedContentColor = focusedFg,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, if (enabled) SiloPeach.copy(alpha = 0.34f) else OpsBorderIdle), shape = SiloOpsButtonShape),
@@ -537,14 +538,14 @@ private fun SubMenuToggleRow(
                     text = title,
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp, lineHeight = 18.sp),
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
+                    color = if (focused) focusedFg else Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp),
-                    color = Color.White.copy(alpha = 0.65f),
+                    color = if (focused) focusedFg.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.65f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -552,10 +553,20 @@ private fun SubMenuToggleRow(
             Box(
                 modifier = Modifier
                     .clip(SiloOpsCompactButtonShape)
-                    .background(if (enabled) SiloPeach.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.07f))
+                    .background(
+                        when {
+                            focused -> focusedFg.copy(alpha = 0.12f)
+                            enabled -> SiloPeach.copy(alpha = 0.20f)
+                            else -> Color.White.copy(alpha = 0.07f)
+                        },
+                    )
                     .border(
                         1.dp,
-                        if (enabled) SiloPeach.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.16f),
+                        when {
+                            focused -> focusedFg.copy(alpha = 0.28f)
+                            enabled -> SiloPeach.copy(alpha = 0.7f)
+                            else -> Color.White.copy(alpha = 0.16f)
+                        },
                         SiloOpsCompactButtonShape,
                     )
                     .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -566,7 +577,11 @@ private fun SubMenuToggleRow(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp,
-                    color = if (enabled) SiloPeach else Color.White.copy(alpha = 0.65f),
+                    color = when {
+                        focused -> focusedFg
+                        enabled -> SiloPeach
+                        else -> Color.White.copy(alpha = 0.65f)
+                    },
                 )
             }
         }
@@ -581,7 +596,8 @@ private fun SmartCollectionPinRow(
     onToggle: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val focusedBg = Color(0xFF1A202C)
+    val focusedBg = FocusedContainer
+    val focusedFg = FocusedContent
     val isSmart = collection.collectionType.equals("smart", ignoreCase = true)
     Surface(
         onClick = onToggle,
@@ -590,9 +606,9 @@ private fun SmartCollectionPinRow(
             containerColor = OpsSurface,
             contentColor = Color.White,
             focusedContainerColor = focusedBg,
-            focusedContentColor = Color.White,
+            focusedContentColor = focusedFg,
             pressedContainerColor = focusedBg,
-            pressedContentColor = Color.White,
+            pressedContentColor = focusedFg,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, if (pinned) SiloPeach.copy(alpha = 0.36f) else OpsBorderIdle), shape = SiloOpsButtonShape),
@@ -624,15 +640,19 @@ private fun SmartCollectionPinRow(
                         text = collection.name,
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp, lineHeight = 18.sp),
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
+                        color = if (focused) focusedFg else Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Box(
                         modifier = Modifier
                             .clip(SiloOpsCompactButtonShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), SiloOpsCompactButtonShape)
+                            .background(if (focused) focusedFg.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.08f))
+                            .border(
+                                1.dp,
+                                if (focused) focusedFg.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.14f),
+                                SiloOpsCompactButtonShape,
+                            )
                             .padding(horizontal = 6.dp, vertical = 1.dp),
                     ) {
                         Text(
@@ -641,7 +661,7 @@ private fun SmartCollectionPinRow(
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp,
-                            color = Color.White.copy(alpha = 0.72f),
+                            color = if (focused) focusedFg.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.72f),
                         )
                     }
                 }
@@ -650,7 +670,7 @@ private fun SmartCollectionPinRow(
                     Text(
                         text = "$itemCount titles on server",
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp),
-                        color = Color.White.copy(alpha = 0.58f),
+                        color = if (focused) focusedFg.copy(alpha = 0.70f) else Color.White.copy(alpha = 0.58f),
                     )
                 }
             }
@@ -659,10 +679,20 @@ private fun SmartCollectionPinRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier
                     .clip(SiloOpsCompactButtonShape)
-                    .background(if (pinned) SiloPeach.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f))
+                    .background(
+                        when {
+                            focused -> focusedFg.copy(alpha = 0.12f)
+                            pinned -> SiloPeach.copy(alpha = 0.22f)
+                            else -> Color.White.copy(alpha = 0.08f)
+                        },
+                    )
                     .border(
                         1.dp,
-                        if (pinned) SiloPeach.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.18f),
+                        when {
+                            focused -> focusedFg.copy(alpha = 0.28f)
+                            pinned -> SiloPeach.copy(alpha = 0.75f)
+                            else -> Color.White.copy(alpha = 0.18f)
+                        },
                         SiloOpsCompactButtonShape,
                     )
                     .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -670,7 +700,11 @@ private fun SmartCollectionPinRow(
                 Icon(
                     imageVector = if (pinned) Icons.Filled.Check else Icons.Filled.Add,
                     contentDescription = null,
-                    tint = if (pinned) SiloPeach else Color.White,
+                    tint = when {
+                        focused -> focusedFg
+                        pinned -> SiloPeach
+                        else -> Color.White
+                    },
                     modifier = Modifier.size(13.dp),
                 )
                 Spacer(modifier = Modifier.width(2.dp))
@@ -680,7 +714,11 @@ private fun SmartCollectionPinRow(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp,
-                    color = if (pinned) SiloPeach else Color.White,
+                    color = when {
+                        focused -> focusedFg
+                        pinned -> SiloPeach
+                        else -> Color.White
+                    },
                 )
             }
         }

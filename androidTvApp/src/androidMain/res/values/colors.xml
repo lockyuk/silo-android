@@ -4,10 +4,13 @@
     <color name="silo_blue">#FF1E88E5</color>
     <color name="silo_blue_light">#FF6AB7FF</color>
     <color name="silo_blue_dark">#FF005CB2</color>
-    <color name="silo_icon_background">#FF0B0D12</color>
+    <color name="silo_icon_background">#FF0C0F16</color>
 
-    <!-- Dark surfaces — Midnight Cinema palette, matches phone and web -->
-    <color name="dark_background">#FF141417</color>
-    <color name="dark_surface">#FF1C1C20</color>
-    <color name="dark_surface_variant">#FF252528</color>
+    <!-- Dark surfaces — Moonfin Pure Glass deep obsidian-slate palette -->
+    <color name="dark_background">#FF0C0F16</color>
+    <color name="dark_surface">#FF131722</color>
+    <color name="dark_surface_variant">#FF181D2B</color>
+    <color name="tv_background">#FF0C0F16</color>
+    <color name="tv_surface">#FF131722</color>
+    <color name="tv_surface_variant">#FF181D2B</color>
 </resources>

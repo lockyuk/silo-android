@@ -13,6 +13,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import org.siloserver.silo.common.network.SiloClientBuildIdentity
 import org.siloserver.silo.player.DolbyVisionPolicy
+import org.siloserver.silo.common.player.video.effectiveDirectPlayContainers
 import org.siloserver.silo.common.player.video.media3OriginalPlaybackContainers
 import org.siloserver.silo.model.download.DownloadCaps
 import org.siloserver.silo.model.playback.ClientPlaybackContext
@@ -338,8 +339,14 @@ class PlaybackCapabilityDetector(
         dolbyVision: DolbyVisionPolicy.Snapshot = DolbyVisionPolicy.Snapshot(),
         forceHdrPassthrough: Boolean = false,
     ): ClientCodecCapabilities {
+        val directPlayPrefs = DirectPlayPreferences.load(context)
         val audioRoute = audioCapabilityManager.playbackRouteSnapshot()
-        val codecProbe = MediaCodecCapabilitiesProbe.probe()
+        val codecProbe = MediaCodecCapabilitiesProbe.probe(
+            includeSoftwareDecoders = directPlayPrefs.preferDirectPlay && directPlayPrefs.softwareVideoDecoders,
+        )
+        val effectiveContainers = effectiveDirectPlayContainers(
+            extended = directPlayPrefs.preferDirectPlay && directPlayPrefs.extendedContainers,
+        )
         val displayProbe = DisplayHdrProbe.probeDetailed(context, playbackDisplayId, forceHdrPassthrough)
         // With Dolby Vision off, stop advertising DV profiles (except 5,
         // which has no watchable base layer) so the server plans base-layer /
@@ -361,7 +368,7 @@ class PlaybackCapabilityDetector(
             platformCodecs = platformAudio.codecs,
             ffmpegCodecs = ffmpegAudio,
         )
-        val passthrough = audioRoute.capabilities
+        val passthrough = if (directPlayPrefs.forceFfmpegPcmAudio) null else audioRoute.capabilities
         val hasAnyHdr = intersectedHdr.hdr10 ||
             intersectedHdr.hdr10Plus ||
             intersectedHdr.hlg ||
@@ -381,12 +388,12 @@ class PlaybackCapabilityDetector(
                 CAPABILITY_EVIDENCE_PLATFORM_ATTESTED
             },
             codecsVideo = codecProbe.videoCodecs.toList(),
-            codecsVideoHardware = codecProbe.videoCodecs.toList(),
+            codecsVideoHardware = codecProbe.videoDecodeCapabilities.filter { it.hardware }.map { it.codec }.distinct(),
             // This list is decode-only. Encoded formats accepted by the
             // current HDMI/USB route belong exclusively in audioPassthrough;
             // mixing the two prevents the V3 server from proving passthrough.
             codecsAudio = softwareAudio,
-            containers = media3OriginalPlaybackContainers,
+            containers = effectiveContainers,
             maxResolution = codecProbe.maxResolution,
             hdr = hasAnyHdr,
             hdrDetails = intersectedHdr,
@@ -513,7 +520,7 @@ class PlaybackCapabilityDetector(
                 DELIVERY_CLASS_ORIGINAL_HTTP to DeliveryCapability(
                     enabled = true,
                     supportedOnDevice = true,
-                    containers = media3OriginalPlaybackContainers,
+                    containers = caps.containers,
                     videoCodecs = caps.codecsVideo,
                     audioDecodeCodecs = decodeAudio,
                     audioPassthroughCodecs = passthrough?.passthroughCodecs.orEmpty(),
@@ -747,6 +754,37 @@ class PlaybackCapabilityDetector(
         val exact: Boolean,
     ) {
         val codecs: List<String> get() = decoders.map { it.codec }.distinct()
+    }
+
+    data class DirectPlayCapabilitiesSummary(
+        val videoCodecs: List<String>,
+        val ffmpegAudioCodecs: List<String>,
+        val passthroughCodecs: List<String>,
+        val containersCount: Int,
+        val hdrSummary: String,
+        val libassSupported: Boolean,
+    )
+
+    fun deviceDirectPlaySummary(): DirectPlayCapabilitiesSummary {
+        val dp = DirectPlayPreferences.load(context)
+        val caps = detect()
+        val hdrTokens = buildList {
+            val h = caps.hdrDetails
+            if (h?.dolbyVisionProfiles?.isNotEmpty() == true) {
+                add("DV(${h.dolbyVisionProfiles.joinToString(",")})")
+            }
+            if (h?.hdr10 == true) add("HDR10")
+            if (h?.hdr10Plus == true) add("HDR10+")
+            if (h?.hlg == true) add("HLG")
+        }
+        return DirectPlayCapabilitiesSummary(
+            videoCodecs = caps.codecsVideo,
+            ffmpegAudioCodecs = FfmpegAudioSupport.supportedCodecShortCodes(),
+            passthroughCodecs = if (dp.forceFfmpegPcmAudio) emptyList() else caps.audioPassthrough?.passthroughCodecs.orEmpty(),
+            containersCount = caps.containers.size,
+            hdrSummary = hdrTokens.ifEmpty { listOf("SDR") }.joinToString(" · "),
+            libassSupported = libassBridge.isRenderingSupported,
+        )
     }
 
     private companion object {

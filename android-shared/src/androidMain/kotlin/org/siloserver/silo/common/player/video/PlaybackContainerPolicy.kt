@@ -46,6 +46,20 @@ val media3OriginalAudioContainers: List<String> =
 val media3OriginalPlaybackContainers: List<String> =
     media3OriginalVideoContainers + media3OriginalAudioContainers
 
+/**
+ * Additional containers handled natively by Media3's bundled extractors
+ * (Flash Video, MPEG-PS/DVD, 3GPP) advertised when extended direct play is on.
+ */
+val media3ExtendedDirectPlayVideoContainers: List<String> =
+    listOf("flv", "f4v", "3gp", "3g2", "mpg", "mpeg", "vob", "m2t")
+
+fun effectiveDirectPlayContainers(extended: Boolean): List<String> =
+    if (extended) {
+        (media3OriginalPlaybackContainers + media3ExtendedDirectPlayVideoContainers).distinct()
+    } else {
+        media3OriginalPlaybackContainers
+    }
+
 fun normalizedPlaybackContainer(container: String?): String? =
     container
         ?.trim()

@@ -60,11 +60,11 @@ object TvSkyline {
     val railExpandedWidth = 188.dp
     val railPanelGap = 12.dp
 
-    /** Flush flat Top Silo Ops navigation bar geometry. */
-    val barTopInset = 0.dp
+    /** Floating Moonfin Pure Glass top toolbar geometry. */
+    val barTopInset = 18.dp
 
-    /** Flat top bar height (single-quad obsidian header). */
-    val barHeight = 46.dp
+    /** Floating Pure Glass top bar height. */
+    val barHeight = 44.dp
 
     /** Active tab height inside the top bar. */
     val tabPillHeight = 32.dp

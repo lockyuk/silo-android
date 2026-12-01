@@ -1,55 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="320dp"
     android:height="180dp"
     android:viewportWidth="320"
     android:viewportHeight="180">
-    <!-- Deep matte obsidian canvas -->
+
+    <!-- Pure Glass Slate Background -->
+    <path android:pathData="M0,0 H320 V180 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="0"
+                android:startY="0"
+                android:endX="320"
+                android:endY="180"
+                android:type="linear">
+                <item android:offset="0" android:color="#FF1E2634" />
+                <item android:offset="0.55" android:color="#FF121620" />
+                <item android:offset="1" android:color="#FF0C0F16" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft moonlight ambient mist highlight -->
+    <path android:pathData="M0,0 H220 L110,180 H0 Z" android:fillColor="#14FFFFFF" />
+
+    <!-- Specular Top & Outer Crystal Hairline -->
     <path
-        android:fillColor="#0B0D12"
-        android:pathData="M0,0 H320 V180 H0 Z" />
-    <!-- Subtle inner hairline frame -->
-    <path
-        android:strokeColor="#222733"
+        android:pathData="M1,1 H319 V179 H1 Z"
         android:strokeWidth="1.5"
-        android:pathData="M2,2 H318 V178 H2 Z" />
-    <!-- Soft amber projector aura -->
+        android:strokeColor="#38FFFFFF"
+        android:fillColor="#00000000" />
+
+    <!-- Frosted Glass "S" Crystal Emblem (left) -->
     <path
-        android:fillColor="#2DF5A642"
-        android:pathData="M30,30 H44 A4,4 0 0 1 48,34 V146 A4,4 0 0 1 44,150 H30 A4,4 0 0 1 26,146 V34 A4,4 0 0 1 30,30 Z" />
-    <!-- Signature Arctic Amber vertical slit -->
+        android:pathData="M62,56 L92,56 A8,8 0 0 1 100,64 V116 A8,8 0 0 1 92,124 H62 A8,8 0 0 1 54,116 V64 A8,8 0 0 1 62,56 Z"
+        android:fillColor="#16FFFFFF"
+        android:strokeWidth="1.2"
+        android:strokeColor="#55FFFFFF" />
+    <path android:pathData="M77,64 L91,71 L91,77 L77,71 L67,75 L67,80 L91,87 L91,97 L77,114 L63,107 L63,101 L77,107 L87,103 L87,98 L63,91 L63,81 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="63"
+                android:startY="64"
+                android:endX="91"
+                android:endY="114"
+                android:type="linear">
+                <item android:offset="0" android:color="#FFFFFFFF" />
+                <item android:offset="1" android:color="#FFB8C4D6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Crisp SILO Wordmark (Vector paths) -->
+    <!-- S -->
     <path
-        android:fillColor="#F5A642"
-        android:pathData="M34,34 H40 A2,2 0 0 1 42,36 V144 A2,2 0 0 1 40,146 H34 A2,2 0 0 1 32,144 V36 A2,2 0 0 1 34,34 Z" />
-    <!-- Crisp geometric white "SILO" wordmark -->
-    <group
-        android:translateX="76"
-        android:translateY="112"
-        android:scaleX="0.115"
-        android:scaleY="-0.115">
-        <group android:translateX="0.00">
-            <path
-                android:fillColor="#F4F6FB"
-                android:pathData="M337 -12Q267 -12 205.5 13.5Q144 39 99.5 86.0Q55 133 33 197L160 254Q188 193 237.5 158.0Q287 123 347 123Q379 123 402.0 133.0Q425 143 438.0 160.5Q451 178 451 202Q451 228 435.0 246.5Q419 265 385 276L239 324Q150 353 105.0 406.5Q60 460 60 535Q60 601 92.5 651.0Q125 701 183.5 729.0Q242 757 318 757Q385 757 442.0 734.0Q499 711 540.5 669.0Q582 627 603 568L477 511Q456 563 414.0 592.5Q372 622 318 622Q287 622 263.0 612.0Q239 602 226.0 583.5Q213 565 213 541Q213 515 230.0 495.5Q247 476 281 465L424 419Q514 390 558.5 338.0Q603 286 603 211Q603 146 569.0 95.5Q535 45 475.5 16.5Q416 -12 337 -12Z" />
-        </group>
-        <group android:translateX="607.00">
-            <path
-                android:fillColor="#F4F6FB"
-                android:pathData="M55 0V546H205V0ZM55 595V745H205V595Z" />
-        </group>
-        <group android:translateX="827.00">
-            <path
-                android:fillColor="#F4F6FB"
-                android:pathData="M55 0V757H205V0Z" />
-        </group>
-        <group android:translateX="1047.00">
-            <path
-                android:fillColor="#F4F6FB"
-                android:pathData="M326 -12Q245 -12 178.5 25.0Q112 62 72.5 126.5Q33 191 33 273Q33 356 72.5 420.0Q112 484 178.5 521.0Q245 558 326 558Q407 558 473.0 521.0Q539 484 578.5 420.0Q618 356 618 273Q618 191 578.5 126.5Q539 62 473.0 25.0Q407 -12 326 -12ZM326 123Q367 123 397.5 142.0Q428 161 445.5 195.0Q463 229 463 273Q463 317 445.5 350.5Q428 384 397.5 403.5Q367 423 326 423Q285 423 254.0 403.5Q223 384 205.5 350.5Q188 317 188 273Q188 229 205.5 195.0Q223 161 254.0 142.0Q285 123 326 123Z" />
-        </group>
-    </group>
-    <!-- Subtle warm-amber cinema accent bar under wordmark -->
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M126,75 C126,69 131,66 139,66 C146,66 151,69 152,74 L144,76 C143,73 141,72 138,72 C135,72 133,73 133,75 C133,78 136,79 141,80 C148,82 153,84 153,91 C153,97 147,101 139,101 C131,101 125,97 124,91 L132,89 C133,93 135,95 139,95 C143,95 145,93 145,91 C145,88 143,87 137,86 C130,84 126,81 126,75 Z" />
+    <!-- I -->
     <path
-        android:fillColor="#99F5A642"
-        android:pathData="M132,129 H212 A1.5,1.5 0 0 1 213.5,130.5 V131.5 A1.5,1.5 0 0 1 212,133 H132 A1.5,1.5 0 0 1 130.5,131.5 V130.5 A1.5,1.5 0 0 1 132,129 Z" />
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M167,67 H175 V100 H167 Z" />
+    <!-- L -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M191,67 H199 V93 H216 V100 H191 Z" />
+    <!-- O -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M243,66 C253,66 260,73 260,83 C260,94 253,101 243,101 C233,101 226,94 226,83 C226,73 233,66 243,66 Z M243,73 C237,73 234,77 234,83 C234,90 237,94 243,94 C249,94 252,90 252,83 C252,77 249,73 243,73 Z" />
+
+    <!-- Subtle PURE GLASS caption bars -->
+    <path
+        android:fillColor="#55FFFFFF"
+        android:pathData="M126,112 H258 V114 H126 Z" />
 </vector>

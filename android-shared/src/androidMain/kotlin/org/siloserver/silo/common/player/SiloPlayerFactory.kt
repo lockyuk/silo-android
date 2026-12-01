@@ -243,6 +243,7 @@ class SiloPlayerFactory(
         // across players because Koin gives us a single DelayAudioProcessor
         // instance; in practice SiloPlaybackService creates exactly
         // one ExoPlayer per process so there's no contention.
+        val directPlayPrefs = DirectPlayPreferences.load(context)
         val audioSink: AudioSink = PassthroughSuppressingAudioSink(
             DefaultAudioSink.Builder(context)
                 .setAudioProcessorChain(
@@ -250,8 +251,10 @@ class SiloPlayerFactory(
                 )
                 .build(),
             forceDecode = { format ->
-                preferFfmpegAudio &&
-                    HdmiSinkDtsSupport.shouldDecodeWithFfmpeg(context, format.sampleMimeType)
+                preferFfmpegAudio && (
+                    (directPlayPrefs.forceFfmpegPcmAudio && format.sampleMimeType in FfmpegAudioSupport.mimeTypes) ||
+                        HdmiSinkDtsSupport.shouldDecodeWithFfmpeg(context, format.sampleMimeType)
+                )
             },
         )
 
@@ -331,8 +334,10 @@ class SiloPlayerFactory(
                     // A DTS:X track also queries plain DTS as its alternative
                     // MIME, so on such a sink it is left without a local
                     // decoder and goes back to the server, which beats silence.
-                    preferFfmpegAudio && !requiresSecureDecoder &&
-                        HdmiSinkDtsSupport.shouldDecodeWithFfmpeg(context, mimeType) -> emptyList()
+                    preferFfmpegAudio && !requiresSecureDecoder && (
+                        (directPlayPrefs.forceFfmpegPcmAudio && mimeType in FfmpegAudioSupport.mimeTypes) ||
+                            HdmiSinkDtsSupport.shouldDecodeWithFfmpeg(context, mimeType)
+                    ) -> emptyList()
                     else -> infos
                 }
             }
@@ -345,6 +350,9 @@ class SiloPlayerFactory(
         val trackSelector = DefaultTrackSelector(context).apply {
             parameters = buildUponParameters()
                 .setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true)
+                .setExceedVideoConstraintsIfNecessary(directPlayPrefs.preferDirectPlay)
+                .setExceedAudioConstraintsIfNecessary(directPlayPrefs.preferDirectPlay)
+                .setAllowVideoNonSeamlessAdaptiveness(true)
                 .build()
         }
 

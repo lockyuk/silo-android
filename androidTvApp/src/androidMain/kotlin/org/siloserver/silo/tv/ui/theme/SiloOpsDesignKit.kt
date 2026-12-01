@@ -17,40 +17,44 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+import org.siloserver.silo.tv.data.preferences.TvAccentTheme
+import org.siloserver.silo.tv.data.preferences.TvThemeState
+
 /**
- * Arctic Cinema design tokens & zero-shadow GPU-fast shapes for Android TV.
+ * Moonfin Pure Glass design tokens & GPU-fast frosted crystal shapes for Android TV.
  *
- * - Controls use crisp `6.dp` matte dark graphite rectangles anchored on focus
- *   with a glowing warm-amber left vertical bar (`#F5A642`).
- * - Cards & panels use `8.dp` rounded rectangles with thin `1.dp` hairlines and
- *   a warm-amber bottom highlight strip on focus.
+ * - Controls use translucent frosted slate capsules (`RoundedCornerShape(999.dp)`)
+ *   with `1.dp` specular white rims (`alpha 0.20`), inverting cleanly to bright
+ *   frosted-white crystal capsules on focus.
+ * - Panels use `16.dp` frosted slate glass and media cards use `12.dp` rounded
+ *   corners with crisp crystal highlights.
  */
-val SiloOpsButtonShape = RoundedCornerShape(6.dp)
+val SiloOpsButtonShape = RoundedCornerShape(999.dp)
 
-val SiloOpsCompactButtonShape = RoundedCornerShape(6.dp)
+val SiloOpsCompactButtonShape = RoundedCornerShape(999.dp)
 
-val SiloOpsPanelShape = RoundedCornerShape(8.dp)
+val SiloOpsPanelShape = RoundedCornerShape(16.dp)
 
 /** Crisp rounded corners for movie/episode/collection artwork cards. */
-val SiloOpsCardShape = RoundedCornerShape(8.dp)
+val SiloOpsCardShape = RoundedCornerShape(12.dp)
 
-val OpsSurface = Color(0xFF11141B)
-val OpsSurfaceTranslucent = Color(0xFF11141B).copy(alpha = 0.94f)
-val OpsInnerSurface = Color(0xFF0B0D12)
-val OpsBorderIdle = Color.White.copy(alpha = 0.14f)
-val OpsBorderSubtle = Color.White.copy(alpha = 0.08f)
-val OpsMuted = Color(0xFF9AA6B8)
-val OpsGreen = Color(0xFF4FD08A)
-val OpsAmber = Color(0xFFF5A642)
-val OpsBlue = Color(0xFF49B6FF)
-val OpsRed = Color(0xFFFF6E6E)
+val OpsSurface = Color(0xFF161A24).copy(alpha = 0.78f)
+val OpsSurfaceTranslucent = Color(0xFF161A24).copy(alpha = 0.56f)
+val OpsInnerSurface = Color(0xFF0C0F16)
+val OpsBorderIdle = Color.White.copy(alpha = 0.20f)
+val OpsBorderSubtle = Color.White.copy(alpha = 0.12f)
+val OpsMuted = Color(0xFFCBD5E1)
+val OpsGreen = Color(0xFF34D399)
+val OpsAmber: Color get() = TvThemeState.accent
+val OpsBlue = Color(0xFF60A5FA)
+val OpsRed = Color(0xFFF87171)
 
 /** Removes vertical ascender/descender font padding so button labels sit dead-center. */
 val SiloOpsAlignedPlatformStyle = PlatformTextStyle(includeFontPadding = false)
 
 /**
- * Draws the Arctic Cinema warm-amber vertical left accent bar along the left
- * edge of focused primary buttons, active nav items, and list rows.
+ * In non-Pure-Glass themes draws the vertical left accent bar; in Moonfin Pure Glass
+ * draws a subtle top specular crystal rim glint when focused/active.
  */
 fun Modifier.siloOpsCornerNotch(
     visible: Boolean,
@@ -59,6 +63,16 @@ fun Modifier.siloOpsCornerNotch(
 ): Modifier = drawWithContent {
     drawContent()
     if (!visible) return@drawWithContent
+    if (TvThemeState.selectedTheme == TvAccentTheme.MoonfinPureGlass) {
+        val inset = 12.dp.toPx().coerceAtMost(size.width * 0.2f)
+        drawLine(
+            color = Color.White.copy(alpha = 0.34f),
+            start = Offset(inset, 0.75.dp.toPx()),
+            end = Offset((size.width - inset).coerceAtLeast(inset + 4.dp.toPx()), 0.75.dp.toPx()),
+            strokeWidth = 1.dp.toPx(),
+        )
+        return@drawWithContent
+    }
     val barWidth = 3.dp.toPx().coerceAtMost(size.width * 0.25f)
     val verticalInset = 5.dp.toPx().coerceAtMost(size.height * 0.22f)
     val barHeight = (size.height - verticalInset * 2f).coerceAtLeast(2.dp.toPx())

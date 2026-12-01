@@ -41,12 +41,26 @@ object MediaCodecCapabilitiesProbe {
     @Volatile
     private var cached: ProbeResult? = null
 
-    fun probe(): ProbeResult =
-        cached ?: synchronized(this) { cached ?: computeProbe().also { cached = it } }
+    @Volatile
+    private var cachedWithSoftware: ProbeResult? = null
+
+    fun probe(includeSoftwareDecoders: Boolean = false): ProbeResult =
+        if (includeSoftwareDecoders) {
+            cachedWithSoftware ?: synchronized(this) {
+                cachedWithSoftware ?: computeProbe(includeSoftwareDecoders = true).also { cachedWithSoftware = it }
+            }
+        } else {
+            cached ?: synchronized(this) {
+                cached ?: computeProbe(includeSoftwareDecoders = false).also { cached = it }
+            }
+        }
 
     /** Drops the cached probe so a test can re-run it against a shadowed codec list. */
     internal fun resetCacheForTest() {
-        synchronized(this) { cached = null }
+        synchronized(this) {
+            cached = null
+            cachedWithSoftware = null
+        }
     }
 
     /** Returns an immutable copy for diagnostics without reconfiguring or opening any codec. */
@@ -68,7 +82,7 @@ object MediaCodecCapabilitiesProbe {
         )
     }
 
-    private fun computeProbe(): ProbeResult {
+    private fun computeProbe(includeSoftwareDecoders: Boolean = false): ProbeResult {
         val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
         // Keep per-codec limits. Android devices commonly have asymmetric
         // decoders (for example 4K AVC/HEVC but 1080p VP9 or VC-1). Protocol V3
@@ -90,13 +104,14 @@ object MediaCodecCapabilitiesProbe {
 
         for (info in list.codecInfos) {
             if (info.isEncoder) continue
-            if (!isHardwareDecoder(info)) continue
+            val isHardware = isHardwareDecoder(info)
+            if (!isHardware && !includeSoftwareDecoders) continue
             for (type in info.supportedTypes) {
                 val caps = runCatching { info.getCapabilitiesForType(type) }.getOrNull() ?: continue
                 val height = caps.videoCapabilities?.supportedHeights?.upper ?: 0
 
                 codecName(type)?.let { codec ->
-                    detailedVideo += buildVideoDecodeCapability(codec, info.name, caps)
+                    detailedVideo += buildVideoDecodeCapability(codec, info.name, caps, hardware = isHardware)
                 }
 
                 fun track(name: String) {
@@ -106,38 +121,42 @@ object MediaCodecCapabilitiesProbe {
                 when {
                     type.equals(MediaFormat.MIMETYPE_VIDEO_HEVC, ignoreCase = true) -> {
                         track("hevc")
-                        hevcMultiInstance = hevcMultiInstance ||
-                            runCatching { caps.maxSupportedInstances >= 2 }.getOrDefault(false)
-                        for (pl in caps.profileLevels) when (pl.profile) {
-                            CodecProfileLevel.HEVCProfileMain10HDR10 -> {
-                                hdr10 = true
-                                hevcHdrCapable = true
-                            }
-                            CodecProfileLevel.HEVCProfileMain10HDR10Plus -> {
-                                hdr10 = true
-                                hdr10p = true
-                                hevcHdrCapable = true
+                        if (isHardware) {
+                            hevcMultiInstance = hevcMultiInstance ||
+                                runCatching { caps.maxSupportedInstances >= 2 }.getOrDefault(false)
+                            for (pl in caps.profileLevels) when (pl.profile) {
+                                CodecProfileLevel.HEVCProfileMain10HDR10 -> {
+                                    hdr10 = true
+                                    hevcHdrCapable = true
+                                }
+                                CodecProfileLevel.HEVCProfileMain10HDR10Plus -> {
+                                    hdr10 = true
+                                    hdr10p = true
+                                    hevcHdrCapable = true
+                                }
                             }
                         }
                     }
                     type.equals(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION, ignoreCase = true) -> {
-                        track("dolby_vision")
-                        val multiInstance = runCatching { caps.maxSupportedInstances >= 2 }
-                            .getOrDefault(false)
-                        for (pl in caps.profileLevels) {
-                            val profile = dolbyVisionProfileNumber(pl.profile) ?: continue
-                            dv += profile
-                            if (profile == 7) {
-                                dvP7DecoderMultiInstance = dvP7DecoderMultiInstance || multiInstance
-                            }
-                            dolbyVisionLevelNumber(pl.level)?.let { level ->
-                                dvMaxLevels[profile] = maxOf(dvMaxLevels[profile] ?: 0, level)
+                        if (isHardware) {
+                            track("dolby_vision")
+                            val multiInstance = runCatching { caps.maxSupportedInstances >= 2 }
+                                .getOrDefault(false)
+                            for (pl in caps.profileLevels) {
+                                val profile = dolbyVisionProfileNumber(pl.profile) ?: continue
+                                dv += profile
+                                if (profile == 7) {
+                                    dvP7DecoderMultiInstance = dvP7DecoderMultiInstance || multiInstance
+                                }
+                                dolbyVisionLevelNumber(pl.level)?.let { level ->
+                                    dvMaxLevels[profile] = maxOf(dvMaxLevels[profile] ?: 0, level)
+                                }
                             }
                         }
                     }
                     type.equals(MediaFormat.MIMETYPE_VIDEO_AV1, ignoreCase = true) -> {
                         track("av1")
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        if (isHardware && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             for (pl in caps.profileLevels) when (pl.profile) {
                                 CodecProfileLevel.AV1ProfileMain10HDR10 -> hdr10 = true
                                 CodecProfileLevel.AV1ProfileMain10HDR10Plus -> {
@@ -233,6 +252,7 @@ object MediaCodecCapabilitiesProbe {
         codec: String,
         decoderName: String,
         caps: android.media.MediaCodecInfo.CodecCapabilities,
+        hardware: Boolean = true,
     ): VideoDecodeCapability {
         val profiles = sortedSetOf<String>()
         val levels = sortedSetOf<Int>()
@@ -254,7 +274,7 @@ object MediaCodecCapabilitiesProbe {
             maxHeight = limits?.maxHeight?.takeIf { it > 0 },
             maxFrameRate = limits?.maxFrameRate?.takeIf { it > 0.0 },
             maxBitrateKbps = ((video?.bitrateRange?.upper ?: 0) / 1_000).takeIf { it > 0 },
-            hardware = true,
+            hardware = hardware,
         )
     }
 

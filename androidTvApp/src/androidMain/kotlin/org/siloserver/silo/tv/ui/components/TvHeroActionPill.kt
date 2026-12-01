@@ -96,9 +96,9 @@ fun TvHeroActionPill(
     val isFocused by interactionSource.collectIsFocusedAsState()
     val (baseRestBg, restFg, baseRestBorder) = when (variant) {
         TvPillVariant.Filled -> Triple(
-            Color(0xFF181D27),
+            Color.White.copy(alpha = 0.22f),
             Color.White,
-            SiloPeach.copy(alpha = 0.72f),
+            Color.White.copy(alpha = 0.42f),
         )
         TvPillVariant.Hollow -> Triple(
             OpsSurfaceTranslucent,
@@ -111,23 +111,23 @@ fun TvHeroActionPill(
             OpsBorderIdle.copy(alpha = 0.55f),
         )
     }
-    val restBg = if (selected) SiloPeach.copy(alpha = 0.18f) else baseRestBg
-    val restBorder = if (selected) SiloPeach.copy(alpha = 0.75f) else baseRestBorder
-    val effectiveRestFg = if (selected && variant != TvPillVariant.Filled) SiloPeach else restFg
+    val restBg = if (selected) Color.White.copy(alpha = 0.24f) else baseRestBg
+    val restBorder = if (selected) SiloPeachBright.copy(alpha = 0.72f) else baseRestBorder
+    val effectiveRestFg = if (selected && variant != TvPillVariant.Filled) Color.White else restFg
 
     val pillShape = SiloOpsButtonShape
     val controlHeight = heightOverride ?: when (variant) {
-        TvPillVariant.Filled -> 48.dp
+        TvPillVariant.Filled -> 46.dp
         TvPillVariant.Hollow -> 42.dp
         TvPillVariant.Ghost -> 38.dp
     }
     val horizontalPadding = horizontalPaddingOverride ?: when (variant) {
-        TvPillVariant.Filled -> 26.dp
+        TvPillVariant.Filled -> 24.dp
         TvPillVariant.Hollow -> 22.dp
         TvPillVariant.Ghost -> 16.dp
     }
-    val focusedBg = Color(0xFF1C222E)
-    val focusedFg = Color.White
+    val focusedBg = FocusedContainer
+    val focusedFg = FocusedContent
     val focusedBorderWidth = focusedBorderWidthOverride ?: 1.5.dp
 
     Surface(

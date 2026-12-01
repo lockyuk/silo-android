@@ -76,6 +76,8 @@ import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.common.ui.components.profileAvatarDisplayText
 import org.siloserver.silo.common.ui.components.rememberProfileAvatarImage
 import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
 import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
 import org.siloserver.silo.tv.ui.theme.OpsBorderSubtle
 import org.siloserver.silo.tv.ui.theme.OpsGreen
@@ -126,9 +128,9 @@ object TvTopMenuLayout {
     val trailingInset: Dp = TvSkyline.safeAreaX
     val profileMenuTopInset: Dp = TvSkyline.dropdownTopInset
 
-    /** Top clearance in Arctic Cinema layout (top bar replaced by left rail). */
-    val contentTopInset: Dp = 14.dp
-    /** Width reserved on the left for the collapsed Arctic Cinema icon rail. */
+    /** Top clearance under the floating Moonfin Pure Glass top pill bar. */
+    val contentTopInset: Dp = 76.dp
+    /** Legacy rail width retained for TvArcticLeftRail compatibility. */
     val leftRailInset: Dp = 52.dp
 }
 
@@ -480,12 +482,28 @@ fun TvTopMenuBar(
                     translationY = -size.height * (1f - visibility)
                 },
         ) {
-        // ---- MAIN FLAT TOP OPS BAR ----
+        // ---- FLOATING MOONFIN PURE GLASS TOP TOOLBAR ----
+        val glassPillShape = RoundedCornerShape(999.dp)
+        val glassPillBg = Color(0xFF161A24).copy(alpha = 0.56f)
+        val glassPillBorder = Color.White.copy(alpha = 0.22f)
+        var clockLabel by remember { mutableStateOf("") }
+        LaunchedEffect(Unit) {
+            val fmt = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
+            while (true) {
+                clockLabel = fmt.format(java.util.Date())
+                kotlinx.coroutines.delay(15_000L)
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(
+                    start = TvSkyline.safeAreaX,
+                    end = TvSkyline.safeAreaX,
+                    top = TvSkyline.barTopInset,
+                )
                 .height(TvSkyline.barHeight)
-                .background(OpsSurface.copy(alpha = 0.95f))
                 .onFocusChanged { barHasFocus = it.hasFocus }
                 .focusGroup()
                 .focusProperties {
@@ -514,33 +532,43 @@ fun TvTopMenuBar(
                 },
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = TvSkyline.safeAreaX),
+                modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                // Leading: top-right-cut Search button
-                TopOpsIconButton(
-                    icon = Icons.Outlined.Search,
-                    contentDescription = stringResource(CommonR.string.topBar_search),
-                    isActive = isSearchActive,
-                    isFocused = focusedButton == TvTopMenuFocus.Search,
-                    canFocus = canFocusButton(TvTopMenuFocus.Search),
-                    focusRequester = searchFocusRequester,
+                // Far left: Circular Frosted Glass Profile Avatar (matching Moonfin Pure Glass)
+                val profileHasKids = profileSubItems.isNotEmpty()
+                TopOpsProfileButton(
+                    accountState = accountState,
+                    isActive = isProfileSectionActive,
+                    isFocused = focusedButton == TvTopMenuFocus.Profile,
+                    canFocus = canFocusButton(TvTopMenuFocus.Profile),
+                    focusRequester = profileFocusRequester,
                     onFocusChanged = { hasFocus ->
-                        focusedButton = if (hasFocus) TvTopMenuFocus.Search else focusedButton.takeUnless { it == TvTopMenuFocus.Search }
+                        focusedButton = if (hasFocus) TvTopMenuFocus.Profile else focusedButton.takeUnless { it == TvTopMenuFocus.Profile }
+                        if (!hasFocus) onProfileBlur()
                     },
                     onClick = {
-                        expandedSubSection = null
-                        onSearchClick()
+                        if (profileHasKids) {
+                            expandedSubSection = TvTopSubSection.Profile
+                            pendingFocusSubBar = true
+                        } else {
+                            onProfileClick()
+                        }
                     },
+                    modifier = Modifier.onGloballyPositioned { onTabAnchor(TvTopMenuPanel.Profile, it) },
                 )
 
-                // Center: main destination tabs + Ops Portal
+                // Center: Floating Translucent Frosted Glass Pill Navbar
                 Row(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .clip(glassPillShape)
+                        .background(glassPillBg)
+                        .border(1.dp, glassPillBorder, glassPillShape)
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     destinations.forEach { destination ->
                         when (destination) {
@@ -645,43 +673,40 @@ fun TvTopMenuBar(
                             },
                         )
                     }
+
+                    // Search inside trailing end of the floating pill (matches Moonfin Pure Glass)
+                    TopOpsIconButton(
+                        icon = Icons.Outlined.Search,
+                        contentDescription = stringResource(CommonR.string.topBar_search),
+                        isActive = isSearchActive,
+                        isFocused = focusedButton == TvTopMenuFocus.Search,
+                        canFocus = canFocusButton(TvTopMenuFocus.Search),
+                        focusRequester = searchFocusRequester,
+                        onFocusChanged = { hasFocus ->
+                            focusedButton = if (hasFocus) TvTopMenuFocus.Search else focusedButton.takeUnless { it == TvTopMenuFocus.Search }
+                        },
+                        onClick = {
+                            expandedSubSection = null
+                            onSearchClick()
+                        },
+                    )
                 }
 
-                // Trailing: top-right-cut Profile button
-                val profileHasKids = profileSubItems.isNotEmpty()
-                TopOpsProfileButton(
-                    accountState = accountState,
-                    isActive = isProfileSectionActive,
-                    isFocused = focusedButton == TvTopMenuFocus.Profile,
-                    canFocus = canFocusButton(TvTopMenuFocus.Profile),
-                    focusRequester = profileFocusRequester,
-                    onFocusChanged = { hasFocus ->
-                        focusedButton = if (hasFocus) TvTopMenuFocus.Profile else focusedButton.takeUnless { it == TvTopMenuFocus.Profile }
-                        if (!hasFocus) onProfileBlur()
-                    },
-                    onClick = {
-                        if (profileHasKids) {
-                            expandedSubSection = TvTopSubSection.Profile
-                            pendingFocusSubBar = true
-                        } else {
-                            onProfileClick()
-                        }
-                    },
-                    modifier = Modifier.onGloballyPositioned { onTabAnchor(TvTopMenuPanel.Profile, it) },
+                // Far right: Subtle frosted clock pill matching Moonfin Pure Glass
+                Text(
+                    text = clockLabel,
+                    style = navRailLabel.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Normal,
+                        platformStyle = SiloOpsAlignedPlatformStyle,
+                    ),
+                    color = Color.White.copy(alpha = 0.86f),
+                    maxLines = 1,
                 )
             }
-
-            // Crisp 1dp bottom hairline border
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(OpsBorderSubtle),
-            )
         }
 
-        // ---- SLIDE-OPEN INLINE SUB-TAB STRIP (the ONLY chrome animation) ----
+        // ---- FLOATING TRANSLUCENT SUB-MENU PILL STRIP ----
         AnimatedVisibility(
             visible = shownSubSection != null && activeSubItems.isNotEmpty() && (barHasFocus || subBarHasFocus),
             enter = expandVertically(animationSpec = tween(140)),
@@ -691,7 +716,7 @@ fun TvTopMenuBar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(OpsSurface.copy(alpha = 0.92f))
+                    .padding(horizontal = TvSkyline.safeAreaX, vertical = 6.dp)
                     .onFocusChanged { subBarHasFocus = it.hasFocus }
                     .focusGroup()
                     .onPreviewKeyEvent { ev ->
@@ -719,14 +744,13 @@ fun TvTopMenuBar(
             ) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = TvSkyline.safeAreaX, vertical = 6.dp),
+                        .align(if (isProfileSub) Alignment.CenterStart else Alignment.Center)
+                        .clip(glassPillShape)
+                        .background(Color(0xFF161A24).copy(alpha = 0.72f))
+                        .border(1.dp, glassPillBorder, glassPillShape)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = if (isProfileSub) {
-                        Arrangement.spacedBy(8.dp, Alignment.End)
-                    } else {
-                        Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                    },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     activeSubItems.forEachIndexed { idx, sub ->
                         key("${shownSubSection}_${sub.id}") {
@@ -734,8 +758,8 @@ fun TvTopMenuBar(
                                 Box(
                                     modifier = Modifier
                                         .width(1.dp)
-                                        .height(18.dp)
-                                        .background(OpsBorderIdle),
+                                        .height(16.dp)
+                                        .background(Color.White.copy(alpha = 0.16f)),
                                 )
                             }
                             TopOpsSubTabButton(
@@ -751,13 +775,6 @@ fun TvTopMenuBar(
                         }
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(OpsBorderSubtle),
-                )
             }
         }
         }
@@ -791,20 +808,20 @@ private fun TopOpsTabButton(
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = SiloOpsButtonShape
+    val shape = RoundedCornerShape(999.dp)
     val container = when {
         isFocused -> SiloPeach
-        isActive -> SiloPeach.copy(alpha = 0.16f)
+        isActive -> Color.White.copy(alpha = 0.20f)
         else -> Color.Transparent
     }
     val ink = when {
         isFocused -> SiloOnPeach
-        isActive -> SiloPeach
-        else -> OpsMuted
+        isActive -> Color.White
+        else -> Color.White.copy(alpha = 0.78f)
     }
     val border = when {
         isFocused -> BorderStroke(1.dp, SiloPeachBright)
-        isActive -> BorderStroke(1.dp, SiloPeach.copy(alpha = 0.50f))
+        isActive -> BorderStroke(1.dp, Color.White.copy(alpha = 0.34f))
         else -> BorderStroke(0.dp, Color.Transparent)
     }
 
@@ -878,16 +895,16 @@ private fun TopOpsIconButton(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = SiloOpsCompactButtonShape
+    val shape = CircleShape
     val container = when {
         isFocused -> SiloPeach
-        isActive -> SiloPeach.copy(alpha = 0.18f)
-        else -> Color(0xFF151C28)
+        isActive -> Color.White.copy(alpha = 0.20f)
+        else -> Color.Transparent
     }
     val ink = when {
         isFocused -> SiloOnPeach
-        isActive -> SiloPeach
-        else -> SiloOnSurface
+        isActive -> Color.White
+        else -> Color.White.copy(alpha = 0.86f)
     }
     Surface(
         onClick = onClick,
@@ -903,13 +920,15 @@ private fun TopOpsIconButton(
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(border = BorderStroke(1.dp, if (isActive) SiloPeach else OpsBorderIdle), shape = shape),
+            border = Border(
+                border = BorderStroke(if (isActive) 1.dp else 0.dp, if (isActive) Color.White.copy(alpha = 0.34f) else Color.Transparent),
+                shape = shape,
+            ),
             focusedBorder = Border(border = BorderStroke(1.dp, SiloPeachBright), shape = shape),
         ),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
         modifier = Modifier
             .size(32.dp)
-            .siloOpsCornerNotch(visible = !isFocused, color = SiloPeach, notchSize = 5.dp)
             .focusRequester(focusRequester)
             .focusProperties { this.canFocus = canFocus }
             .onFocusChanged { onFocusChanged(it.isFocused) },
@@ -938,7 +957,7 @@ private fun TopOpsProfileButton(
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = SiloOpsCompactButtonShape
+    val shape = CircleShape
     val displayName = accountState.shownName()
     val avatarText = remember(accountState.avatar, displayName) {
         profileAvatarDisplayText(accountState.avatar, displayName)
@@ -946,13 +965,12 @@ private fun TopOpsProfileButton(
     val avatarImage = rememberProfileAvatarImage(accountState.avatar)
     val container = when {
         isFocused -> SiloPeach
-        isActive -> SiloPeach.copy(alpha = 0.18f)
-        else -> Color(0xFF151C28)
+        isActive -> Color.White.copy(alpha = 0.22f)
+        else -> Color(0xFF161A24).copy(alpha = 0.56f)
     }
     val ink = when {
         isFocused -> SiloOnPeach
-        isActive -> SiloPeach
-        else -> SiloOnSurface
+        else -> Color.White
     }
     Surface(
         onClick = onClick,
@@ -966,65 +984,42 @@ private fun TopOpsProfileButton(
             pressedContainerColor = SiloPeachBright,
             pressedContentColor = SiloOnPeach,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(border = BorderStroke(1.dp, if (isActive) SiloPeach else OpsBorderIdle), shape = shape),
-            focusedBorder = Border(border = BorderStroke(1.dp, SiloPeachBright), shape = shape),
+            border = Border(border = BorderStroke(1.dp, if (isActive) Color.White.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.22f)), shape = shape),
+            focusedBorder = Border(border = BorderStroke(1.5.dp, Color.White), shape = shape),
         ),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
         modifier = modifier
-            .height(32.dp)
-            .siloOpsCornerNotch(visible = !isFocused, color = SiloPeach, notchSize = 5.dp)
+            .size(36.dp)
             .focusRequester(focusRequester)
             .focusProperties { this.canFocus = canFocus }
             .onFocusChanged { onFocusChanged(it.isFocused) },
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxHeight()
-                .padding(start = 7.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(if (isFocused) SiloOnPeach.copy(alpha = 0.16f) else SiloPeach.copy(alpha = 0.24f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (avatarImage != null) {
-                    ThumbhashImage(
-                        url = avatarImage.url,
-                        thumbhash = null,
-                        contentDescription = displayName,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                        transparent = true,
-                        decodeSizePx = 64,
-                        cacheKey = avatarImage.cacheKey,
-                        onError = avatarImage.onLoadFailed,
-                    )
-                } else {
-                    Text(
-                        text = avatarText,
-                        color = if (isFocused) SiloOnPeach else SiloOnSurface,
-                        fontWeight = FontWeight.Bold,
-                        style = navRailLabel.copy(fontSize = 10.sp, platformStyle = SiloOpsAlignedPlatformStyle),
-                    )
-                }
+            if (avatarImage != null) {
+                ThumbhashImage(
+                    url = avatarImage.url,
+                    thumbhash = null,
+                    contentDescription = displayName,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    contentScale = ContentScale.Crop,
+                    transparent = true,
+                    decodeSizePx = 72,
+                    cacheKey = avatarImage.cacheKey,
+                    onError = avatarImage.onLoadFailed,
+                )
+            } else {
+                Text(
+                    text = avatarText,
+                    color = ink,
+                    fontWeight = FontWeight.Bold,
+                    style = navRailLabel.copy(fontSize = 13.sp, platformStyle = SiloOpsAlignedPlatformStyle),
+                )
             }
-            Text(
-                text = displayName,
-                style = navRailLabel.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    platformStyle = SiloOpsAlignedPlatformStyle,
-                ),
-                color = ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
@@ -1040,15 +1035,15 @@ private fun TopOpsSubTabButton(
     val isFocused by interactionSource.collectIsFocusedAsState()
     val shape = SiloOpsCompactButtonShape
     val container = when {
-        isFocused -> if (item.isDestructive) OpsRed else SiloPeach
-        item.isActive -> SiloPeach.copy(alpha = 0.18f)
-        else -> Color(0xFF141B27)
+        isFocused -> if (item.isDestructive) OpsRed else FocusedContainer
+        item.isActive -> Color.White.copy(alpha = 0.14f)
+        else -> Color.Transparent
     }
     val ink = when {
-        isFocused -> SiloOnPeach
+        isFocused -> if (item.isDestructive) Color.White else FocusedContent
         item.isDestructive -> OpsRed
-        item.isActive -> SiloPeach
-        else -> SiloOnSurface.copy(alpha = 0.88f)
+        item.isActive -> Color.White
+        else -> SiloOnSurface.copy(alpha = 0.78f)
     }
     Surface(
         onClick = onClick,
@@ -1057,18 +1052,15 @@ private fun TopOpsSubTabButton(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
             contentColor = ink,
-            focusedContainerColor = if (item.isDestructive) OpsRed else SiloPeach,
-            focusedContentColor = SiloOnPeach,
-            pressedContainerColor = SiloPeachBright,
-            pressedContentColor = SiloOnPeach,
+            focusedContainerColor = if (item.isDestructive) OpsRed else FocusedContainer,
+            focusedContentColor = if (item.isDestructive) Color.White else FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(1.dp, if (item.isActive) SiloPeach.copy(alpha = 0.65f) else OpsBorderSubtle),
-                shape = shape,
-            ),
-            focusedBorder = Border(border = BorderStroke(1.dp, SiloPeachBright), shape = shape),
+            border = Border.None,
+            focusedBorder = Border(border = BorderStroke(1.dp, Color.White), shape = shape),
         ),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
         modifier = Modifier

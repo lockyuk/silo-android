@@ -126,6 +126,8 @@ import org.siloserver.silo.common.settings.ConnectionSpeedSettingsModel
 import org.siloserver.silo.common.settings.PlayerSettingsStore
 import org.siloserver.silo.common.settings.TitleArtStore
 import org.siloserver.silo.common.settings.UseProfileSettingsCopy
+import org.siloserver.silo.common.player.DirectPlayPreferences
+import org.siloserver.silo.common.player.PlaybackCapabilityDetector
 import org.siloserver.silo.common.settings.bufferingQualityModeLabel
 import org.siloserver.silo.common.settings.learnedLimitLabel
 import org.siloserver.silo.common.settings.shownIn
@@ -169,6 +171,7 @@ import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
 import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeachBright
 import org.siloserver.silo.tv.ui.theme.Spacing
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -809,19 +812,18 @@ private fun SettingsRailCategoryRow(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val foreground = Color.White
-    val focusedGraphite = Color(0xFF1A202C)
+    val foreground = if (isFocused) FocusedContent else Color.White
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape = RowShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) SiloPeach.copy(alpha = 0.14f) else Color.Transparent,
+            containerColor = if (selected) SiloPeach.copy(alpha = 0.16f) else Color.Transparent,
             contentColor = Color.White,
-            focusedContainerColor = focusedGraphite,
-            focusedContentColor = Color.White,
-            pressedContainerColor = focusedGraphite,
-            pressedContentColor = Color.White,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         border = ClickableSurfaceDefaults.border(
             border = if (selected) {
@@ -829,14 +831,13 @@ private fun SettingsRailCategoryRow(
             } else {
                 Border.None
             },
-            focusedBorder = Border(BorderStroke(1.5.dp, SiloPeach.copy(alpha = 0.72f)), shape = RowShape),
-            pressedBorder = Border(BorderStroke(1.5.dp, SiloPeach.copy(alpha = 0.72f)), shape = RowShape),
+            focusedBorder = Border(BorderStroke(1.dp, SiloPeachBright), shape = RowShape),
+            pressedBorder = Border(BorderStroke(1.dp, SiloPeachBright), shape = RowShape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
         modifier = (focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
             .fillMaxWidth()
             .height(RailRowHeight)
-            .siloOpsCornerNotch(visible = isFocused || selected, color = SiloPeach)
             .focusProperties {
                 right = rightFocusRequester ?: FocusRequester.Default
             }
@@ -853,8 +854,9 @@ private fun SettingsRailCategoryRow(
                 imageVector = category.icon,
                 contentDescription = null,
                 tint = when {
-                    isFocused || selected -> SiloPeach
-                    else -> Color.White.copy(alpha = 0.78f)
+                    isFocused -> FocusedContent
+                    selected -> SiloPeach
+                    else -> Color.White.copy(alpha = 0.80f)
                 },
                 modifier = Modifier.size(17.dp),
             )
@@ -1454,6 +1456,13 @@ private fun TvPlaybackSettingsPane(
     val bufferingQualityFocus = remember { FocusRequester() }
     val seekState = seekIntervals?.state?.collectAsState()?.value
     val connectionState = connectionSpeed?.state?.collectAsState()?.value
+    val context = LocalContext.current
+    val capabilityDetector: PlaybackCapabilityDetector = koinInject()
+    remember(context) { DirectPlayPreferences.load(context) }
+    val directPlayState by DirectPlayPreferences.state.collectAsState()
+    val directPlaySummary = remember(directPlayState) {
+        capabilityDetector.deviceDirectPlaySummary()
+    }
     var seekPicker by remember { mutableStateOf<Pair<SeekMedia, SeekDirection>?>(null) }
     // Where focus goes when a skip-interval group drops the focused row and
     // has no row of its own left to take it (the row just above the groups).
@@ -1474,12 +1483,56 @@ private fun TvPlaybackSettingsPane(
         contentPadding = PaddingValues(bottom = Spacing.xxxl),
     ) {
         item {
+            SettingsGroup(title = "DIRECT PLAY ENGINE · COMPATIBILITY") {
+                SettingsToggleRow(
+                    label = "Direct Play Priority (Bypass Transcode)",
+                    checked = directPlayState.preferDirectPlay,
+                    onCheckedChange = { DirectPlayPreferences.setPreferDirectPlay(context, it) },
+                    focusRequester = firstFocusRequester,
+                )
+                SettingsToggleRow(
+                    label = "Software Video Fallback (AV1 / VP9 / MPEG-4 / VC-1)",
+                    checked = directPlayState.softwareVideoDecoders,
+                    onCheckedChange = { DirectPlayPreferences.setSoftwareVideoDecoders(context, it) },
+                )
+                SettingsToggleRow(
+                    label = "Extended Containers (FLV / MPG / VOB / 3GP)",
+                    checked = directPlayState.extendedContainers,
+                    onCheckedChange = { DirectPlayPreferences.setExtendedContainers(context, it) },
+                )
+                SettingsToggleRow(
+                    label = "Force FFmpeg Multi-Channel PCM Audio",
+                    checked = directPlayState.forceFfmpegPcmAudio,
+                    onCheckedChange = { DirectPlayPreferences.setForceFfmpegPcmAudio(context, it) },
+                )
+                SettingsFooterText(
+                    text = buildString {
+                        append("Detected: Video [")
+                        append(directPlaySummary.videoCodecs.joinToString(", ").ifEmpty { "default" })
+                        append("] · HDR [")
+                        append(directPlaySummary.hdrSummary)
+                        append("] · FFmpeg Audio [")
+                        append(directPlaySummary.ffmpegAudioCodecs.joinToString(", "))
+                        append("] · Passthrough [")
+                        append(
+                            directPlaySummary.passthroughCodecs.joinToString(", ").ifEmpty {
+                                if (directPlayState.forceFfmpegPcmAudio) "PCM Override" else "None"
+                            },
+                        )
+                        append("] · Containers: ")
+                        append(directPlaySummary.containersCount)
+                        append(" · ASS/SSA: ")
+                        append(if (directPlaySummary.libassSupported) "libass Native" else "Fallback")
+                    },
+                )
+            }
+        }
+        item {
             SettingsGroup(title = stringResource(CommonR.string.settings_section_streaming)) {
                 SettingsValueRow(
                     label = stringResource(CommonR.string.settings_control_resolution),
                     value = QualityChoices.resolutionLabel(state.qualityResolution).text(),
                     onClick = { activePicker = PlaybackPicker.Resolution },
-                    focusRequester = firstFocusRequester,
                 )
                 SettingsValueRow(
                     label = stringResource(CommonR.string.settings_control_bitrate),

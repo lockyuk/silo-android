@@ -1289,19 +1289,9 @@ fun TvMainShell(
                 }
             },
     ) {
-        // Content layer — offset by the collapsed 52dp Arctic left rail so
-        // cards stay unobstructed while D-pad Left/Up from the edge opens the
-        // expanded drawer cleanly.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(
-                    start = if (currentRoute != TvMainRoute.RequestDetail.ROUTE) {
-                        TvTopMenuLayout.leftRailInset
-                    } else {
-                        0.dp
-                    },
-                )
                 .nestedScroll(nestedScrollConnection)
                 .onFocusChanged { contentHasFocus = it.hasFocus }
                 .focusRequester(contentFocusRequester)
@@ -1309,12 +1299,11 @@ fun TvMainShell(
                 // gone (the shell left composition), so fall back to the
                 // active feed's launch-card requester; Default otherwise.
                 .focusRestorer(detailReturnFallback)
-                // Block any GEOMETRIC focus escape upward or leftward out of
-                // the content group so D-pad navigation goes through our
-                // explicit focus router into TvArcticLeftRail.
+                // Block GEOMETRIC focus escape upward out of the content group
+                // so D-pad Up from top content routes explicitly into TvTopMenuBar.
                 .focusProperties {
                     exit = { direction ->
-                        if (direction == FocusDirection.Up || direction == FocusDirection.Left) {
+                        if (direction == FocusDirection.Up) {
                             FocusRequester.Cancel
                         } else {
                             FocusRequester.Default
@@ -1325,16 +1314,6 @@ fun TvMainShell(
                 .onPreviewKeyEvent { ev ->
                     val railHidden = currentRoute == TvMainRoute.RequestDetail.ROUTE
                     when {
-                        !railHidden && ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft -> {
-                            val moved = focusManager.moveFocus(FocusDirection.Left)
-                            if (!moved || !contentHasFocus) {
-                                focusState.requestMenuFocusIfAvailable(
-                                    selectedMenuFocusTarget,
-                                    allowNullTarget = true,
-                                )
-                            }
-                            true
-                        }
                         !railHidden && ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp -> {
                             val isRepeat = ev.nativeKeyEvent.repeatCount > 0
                             val contentHandledUp = contentUpFallback?.invoke(isRepeat)
@@ -1920,58 +1899,62 @@ fun TvMainShell(
             )
         }
 
-        // Arctic Cinema collapsible slim left icon rail + expanded drawer.
-        TvArcticLeftRail(
-            selectedRoot = selectedRoot,
-            destinations = visibleRoots,
-            accountState = accountSnapshot,
-            onSelectRoot = onSelectRoot,
-            onSelectTab = { type ->
-                val activeLib = activeLibrary(type)
-                if (activeLib != null) {
-                    commitScope(type, activeLib, TvLibraryPill.Recommended)
+        // Moonfin Pure Glass floating frosted pill top navigation bar.
+        if (currentRoute != TvMainRoute.RequestDetail.ROUTE) {
+            TvTopMenuBar(
+                selectedRoot = selectedRoot,
+                destinations = visibleRoots,
+                accountState = accountSnapshot,
+                onSelectRoot = onSelectRoot,
+                onSelectTab = { type ->
+                    val activeLib = activeLibrary(type)
+                    if (activeLib != null) {
+                        commitScope(type, activeLib, TvLibraryPill.Recommended)
+                    } else {
+                        onSelectRoot(TvRootDestination.LibraryType(type))
+                    }
+                },
+                onSearchClick = onSearchPressed,
+                onProfileClick = focusState::enterProfileMenu,
+                onProfileBlur = focusState::closeProfilePreview,
+                onMoveDown = { moveFocusToContent(currentRoute) },
+                isMenuFocused = focusState.isMenuFocused,
+                onMenuFocusChange = focusState::updateMenuFocused,
+                isFocusSuppressed = focusState.isMenuFocusSuppressed ||
+                    calendarFocusHandoffPending ||
+                    requestsFocusHandoffPending ||
+                    currentRoute == TvMainRoute.RequestDetail.ROUTE,
+                focusRequest = focusState.menuFocusRequest,
+                focusRequestTarget = focusState.menuFocusTarget,
+                onInstallAnchorFocus = { hook -> focusState.focusBarAnchorNow = hook },
+                profileFocusRequest = focusState.profileFocusRequest,
+                isSearchActive = currentRoute == TvMainRoute.Search.route,
+                visibility = 1f,
+                showCollapsedMarker = false,
+                librarySubItems = buildLibrarySubItems,
+                forYouSubItems = forYouSubItems,
+                profileSubItems = profileSubItems,
+                extraRailItem = if (accountSnapshot.isAdmin) {
+                    TvRailSubItem(
+                        id = "ops_portal",
+                        label = "Ops Portal",
+                        icon = Icons.Outlined.Dns,
+                        isActive = currentRoute == TvMainRoute.OpsPortal.route,
+                        onClick = { navigateToRoute(TvMainRoute.OpsPortal.route) },
+                    )
                 } else {
-                    onSelectRoot(TvRootDestination.LibraryType(type))
-                }
-            },
-            onSearchClick = onSearchPressed,
-            onProfileClick = focusState::enterProfileMenu,
-            onMoveToContent = { moveFocusToContent(currentRoute) },
-            isMenuFocused = focusState.isMenuFocused,
-            onMenuFocusChange = focusState::updateMenuFocused,
-            isFocusSuppressed = focusState.isMenuFocusSuppressed ||
-                calendarFocusHandoffPending ||
-                requestsFocusHandoffPending ||
-                currentRoute == TvMainRoute.RequestDetail.ROUTE,
-            focusRequest = focusState.menuFocusRequest,
-            focusRequestTarget = focusState.menuFocusTarget,
-            onInstallAnchorFocus = { hook -> focusState.focusBarAnchorNow = hook },
-            profileFocusRequest = focusState.profileFocusRequest,
-            isSearchActive = currentRoute == TvMainRoute.Search.route,
-            visible = currentRoute != TvMainRoute.RequestDetail.ROUTE,
-            librarySubItems = buildLibrarySubItems,
-            forYouSubItems = forYouSubItems,
-            profileSubItems = profileSubItems,
-            extraRailItem = if (accountSnapshot.isAdmin) {
-                TvRailSubItem(
-                    id = "ops_portal",
-                    label = "Ops Portal",
-                    icon = Icons.Outlined.Dns,
-                    isActive = currentRoute == TvMainRoute.OpsPortal.route,
-                    onClick = { navigateToRoute(TvMainRoute.OpsPortal.route) },
-                )
-            } else {
-                null
-            },
-            isProfileSectionActive = currentRoute == TvMainRoute.History.route ||
-                currentRoute == TvMainRoute.Requests.route ||
-                currentRoute == TvMainRoute.Settings.route,
-            onDrillStateChanged = { isRailDrilled = it },
-            drillOutRequest = railDrillOutRequest,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .zIndex(2f),
-        )
+                    null
+                },
+                isProfileSectionActive = currentRoute == TvMainRoute.History.route ||
+                    currentRoute == TvMainRoute.Requests.route ||
+                    currentRoute == TvMainRoute.Settings.route,
+                onDrillStateChanged = { isRailDrilled = it },
+                drillOutRequest = railDrillOutRequest,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(2f),
+            )
+        }
 
         if (reachabilityState.status == ServerReachabilityStatus.Unreachable) {
             TvServerOfflinePill(
