@@ -45,9 +45,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -96,11 +100,17 @@ import org.siloserver.silo.tv.ui.focus.TvFrameRelocationMaxAttempts
 import org.siloserver.silo.tv.ui.focus.TvObservedFocusResult
 import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
 import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
+import org.siloserver.silo.tv.ui.theme.DarkBackground
 import org.siloserver.silo.tv.ui.theme.DarkSurface
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
 import org.siloserver.silo.tv.ui.theme.GlassBorderTop
+import org.siloserver.silo.tv.ui.theme.OpsBorderSubtle
+import org.siloserver.silo.tv.ui.theme.OpsGreen
+import org.siloserver.silo.tv.ui.theme.OpsMuted
 import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.TvSkyline
 import org.siloserver.silo.util.IsoDate
@@ -165,20 +175,20 @@ internal fun calendarUpFallbackAction(
     else -> CalendarUpFallbackAction.MoveWithinContent
 }
 
-private val ObsidianPanel = Color(0xE60E141D)
-private val ObsidianCell = Color(0x14FFFFFF)
-private val ObsidianTrack = Color(0xCC0E141D)
-private val CalendarPosterBg = Color(0xFF121824)
-private val CalendarPillShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
-private val CalendarCardShape = org.siloserver.silo.tv.ui.theme.SiloOpsCardShape
-private val CalendarAgendaPanelShape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
+private val ObsidianPanel = DarkSurface.copy(alpha = 0.78f)
+private val ObsidianCell = DarkSurface.copy(alpha = 0.68f)
+private val ObsidianTrack = DarkSurface.copy(alpha = 0.84f)
+private val CalendarPosterBg = DarkSurface
+private val CalendarPillShape = RoundedCornerShape(999.dp)
+private val CalendarCardShape = RoundedCornerShape(11.dp)
+private val CalendarAgendaPanelShape = RoundedCornerShape(18.dp)
 private val CalendarAgendaRowShape = RoundedCornerShape(10.dp)
-private val CalendarMiniPosterShape = RoundedCornerShape(3.dp)
-private val CalendarAgendaPosterShape = RoundedCornerShape(6.dp)
+private val CalendarMiniPosterShape = RoundedCornerShape(4.dp)
+private val CalendarAgendaPosterShape = RoundedCornerShape(7.dp)
 private val CalendarPosterScrim = Brush.verticalGradient(
     0f to Color.Transparent,
-    0.45f to Color(0xB8080B10),
-    1f to Color(0xF2080B10),
+    0.46f to DarkBackground.copy(alpha = 0.74f),
+    1f to DarkBackground.copy(alpha = 0.96f),
 )
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -369,11 +379,34 @@ fun TvCalendarScreen(
                                     },
                                 )
                             } else {
-                                WeeklyCalendarGrid(
-                                    state = state,
-                                    onItemFocused = onItemFocus,
-                                    onItemClicked = openItem,
-                                )
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    WeeklyCalendarGrid(
+                                        state = state,
+                                        onItemFocused = onItemFocus,
+                                        onItemClicked = openItem,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth(),
+                                    )
+                                    val infoItem = focusedItem
+                                        ?: state.itemsFor(state.today).firstOrNull()
+                                        ?: state.weekDates.firstNotNullOfOrNull { state.itemsFor(it).firstOrNull() }
+                                    val infoDate = infoItem?.let { target ->
+                                        state.weekDates.firstOrNull { d ->
+                                            state.itemsFor(d).any { it.contentId == target.contentId }
+                                        }
+                                    }
+                                    if (infoItem != null) {
+                                        CalendarWeekLiveInfoBar(
+                                            item = infoItem,
+                                            isoDate = infoDate,
+                                            isToday = infoDate == state.today,
+                                        )
+                                    }
+                                }
                             }
                         }
                         else -> MonthlyCalendarSplitView(
@@ -409,111 +442,186 @@ private fun CalendarHeaderAndControls(
     val periodTitle = remember(state.viewMode, state.weekStart, state.monthStart, locale) {
         formatPeriodHeading(state, locale)
     }
+    val presets = listOf(
+        CalendarFilter.Following to stringResource(CommonR.string.calendar_filter_following),
+        CalendarFilter.Trending to stringResource(CommonR.string.calendar_filter_trending),
+        CalendarFilter.All to stringResource(CommonR.string.calendar_filter_all),
+    )
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Eyebrow + Period Heading (canonical breadcrumb slot, no extra trailing info)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            TvPageBreadcrumb(
-                text = if (state.viewMode == CalendarViewMode.Week) {
-                    "CALENDAR  ·  WEEKLY VIEW"
-                } else {
-                    "CALENDAR  ·  MONTHLY VIEW"
-                },
-            )
-            Text(
-                text = periodTitle,
-                fontSize = 22.sp,
-                lineHeight = 25.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        // Single left-aligned control bar: [Week | Month]  [‹ | Today | ›]  [Following | Trending | All]
+        // Unified Obsidian Silk Header Row: Left Period + [‹ Today ›] | Right Underline Filters + [Week | Month]
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { onControlsFocusChanged(it.hasFocus) }
                 .focusGroup(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Alternate View Switcher: Week | Month
             Row(
-                modifier = Modifier
-                    .clip(CalendarPillShape)
-                    .background(ObsidianTrack)
-                    .border(1.dp, GlassBorderTop, CalendarPillShape)
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                CalendarPillSegment(
-                    label = "Week",
-                    selected = state.viewMode == CalendarViewMode.Week,
-                    focusRequester = viewModeFocusRequesters[CalendarViewMode.Week],
-                    onClick = { onSelectViewMode(CalendarViewMode.Week) },
-                )
-                CalendarPillSegment(
-                    label = "Month",
-                    selected = state.viewMode == CalendarViewMode.Month,
-                    focusRequester = viewModeFocusRequesters[CalendarViewMode.Month],
-                    onClick = { onSelectViewMode(CalendarViewMode.Month) },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    TvPageBreadcrumb(
+                        text = if (state.viewMode == CalendarViewMode.Week) {
+                            "CALENDAR  ·  WEEKLY SCHEDULE"
+                        } else {
+                            "CALENDAR  ·  MONTHLY SCHEDULE"
+                        },
+                    )
+                    Text(
+                        text = periodTitle,
+                        fontSize = 24.sp,
+                        lineHeight = 27.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SiloOnSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                // Period Navigation Pill: ‹ | Today | ›
+                Row(
+                    modifier = Modifier
+                        .padding(bottom = 2.dp)
+                        .clip(CalendarPillShape)
+                        .background(ObsidianTrack)
+                        .border(1.dp, OpsBorderSubtle, CalendarPillShape)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CalendarNavIconPill(
+                        icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        contentDescription = stringResource(CommonR.string.calendar_previousWeek),
+                        onClick = onPrevPeriod,
+                    )
+                    CalendarActionPill(
+                        label = stringResource(CommonR.string.calendar_today),
+                        highlighted = !state.isCurrentPeriod,
+                        onClick = onToday,
+                    )
+                    CalendarNavIconPill(
+                        icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = stringResource(CommonR.string.calendar_nextWeek),
+                        onClick = onNextPeriod,
+                    )
+                }
             }
 
-            // Period Navigation: ‹ | Today | ›
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier.padding(bottom = 2.dp),
             ) {
-                CalendarNavIconPill(
-                    icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                    contentDescription = stringResource(CommonR.string.calendar_previousWeek),
-                    onClick = onPrevPeriod,
-                )
-                CalendarActionPill(
-                    label = stringResource(CommonR.string.calendar_today),
-                    highlighted = !state.isCurrentPeriod,
-                    onClick = onToday,
-                )
-                CalendarNavIconPill(
-                    icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = stringResource(CommonR.string.calendar_nextWeek),
-                    onClick = onNextPeriod,
-                )
-            }
+                // Clean Typographic Underline Filters: Following · Trending · All
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    presets.forEach { (value, label) ->
+                        CalendarUnderlineFilterTab(
+                            label = label,
+                            selected = state.filter == value,
+                            focusRequester = filterFocusRequesters[value],
+                            onClick = { onSelectFilter(value) },
+                        )
+                    }
+                }
 
-            // Filter Capsule: Following | Trending | All (aligned left with controls)
-            val presets = listOf(
-                CalendarFilter.Following to stringResource(CommonR.string.calendar_filter_following),
-                CalendarFilter.Trending to stringResource(CommonR.string.calendar_filter_trending),
-                CalendarFilter.All to stringResource(CommonR.string.calendar_filter_all),
-            )
-            Row(
-                modifier = Modifier
-                    .clip(CalendarPillShape)
-                    .background(ObsidianTrack)
-                    .border(1.dp, GlassBorderTop, CalendarPillShape)
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                presets.forEach { (value, label) ->
+                // View Switcher: Week | Month
+                Row(
+                    modifier = Modifier
+                        .clip(CalendarPillShape)
+                        .background(ObsidianTrack)
+                        .border(1.dp, OpsBorderSubtle, CalendarPillShape)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     CalendarPillSegment(
-                        label = label,
-                        selected = state.filter == value,
-                        focusRequester = filterFocusRequesters[value],
-                        onClick = { onSelectFilter(value) },
+                        label = "Week",
+                        selected = state.viewMode == CalendarViewMode.Week,
+                        focusRequester = viewModeFocusRequesters[CalendarViewMode.Week],
+                        onClick = { onSelectViewMode(CalendarViewMode.Week) },
+                    )
+                    CalendarPillSegment(
+                        label = "Month",
+                        selected = state.viewMode == CalendarViewMode.Month,
+                        focusRequester = viewModeFocusRequesters[CalendarViewMode.Month],
+                        onClick = { onSelectViewMode(CalendarViewMode.Month) },
                     )
                 }
             }
         }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(OpsBorderSubtle),
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun CalendarUnderlineFilterTab(
+    label: String,
+    selected: Boolean,
+    focusRequester: FocusRequester?,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(
+            onClick = onClick,
+            shape = ClickableSurfaceDefaults.shape(shape = CalendarPillShape),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = if (selected) SiloOnSurface else OpsMuted.copy(alpha = 0.68f),
+                focusedContainerColor = FocusedContainer,
+                focusedContentColor = FocusedContent,
+                pressedContainerColor = FocusedContainer,
+                pressedContentColor = FocusedContent,
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            border = ClickableSurfaceDefaults.border(
+                border = Border.None,
+                focusedBorder = Border.None,
+            ),
+            modifier = Modifier
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .onFocusChanged { focused = it.hasFocus },
+        ) {
+            Text(
+                text = label,
+                fontSize = 13.sp,
+                fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Medium,
+                color = when {
+                    focused -> FocusedContent
+                    selected -> SiloOnSurface
+                    else -> OpsMuted.copy(alpha = 0.68f)
+                },
+                maxLines = 1,
+                modifier = Modifier.padding(
+                    horizontal = if (focused) 11.dp else 4.dp,
+                    vertical = 5.dp,
+                ),
+            )
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .width(if (selected && !focused) 28.dp else 0.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (selected && !focused) SiloPeach else Color.Transparent),
+        )
     }
 }
 
@@ -524,13 +632,13 @@ private fun WeeklyCalendarGrid(
     state: CalendarUiState,
     onItemFocused: (CalendarItem, Boolean) -> Unit,
     onItemClicked: (CalendarItem) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val locale = currentFormatLocale()
     val weekdayFormatter = remember(locale) { LocaleFormat.dateFormatter("EEE", "EEE", locale) }
 
     Row(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = modifier
             .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -644,11 +752,11 @@ private fun WeeklyPosterCard(
         scale = CardDefaults.scale(focusedScale = 1f),
         border = CardDefaults.border(
             border = Border(
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                border = BorderStroke(1.dp, OpsBorderSubtle),
                 shape = CalendarCardShape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(2.dp, SiloPeach),
+                border = BorderStroke(2.dp, FocusedContainer),
                 shape = CalendarCardShape,
             ),
         ),
@@ -656,7 +764,7 @@ private fun WeeklyPosterCard(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(2f / 3f)
-            .alpha(if (item.watched) 0.72f else 1f),
+            .alpha(if (item.watched) 0.70f else 1f),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             ThumbhashImage(
@@ -668,87 +776,162 @@ private fun WeeklyPosterCard(
                 defaultArtwork = DefaultArtworkKind.forItemType(item.type),
             )
 
-            // Bottom obsidian gradient for crisp title & episode tag legibility
+            // Warm obsidian bottom gradient for sticker-free editorial typography
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.56f)
+                    .fillMaxHeight(0.58f)
                     .align(Alignment.BottomCenter)
                     .background(CalendarPosterScrim),
             )
 
-            // Top-left premiere/finale/digital badge
-            badges.firstOrNull()?.let { badge ->
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(5.dp)
-                        .clip(RoundedCornerShape(100.dp))
-                        .background(SiloPeach)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = badge.text(),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 8.sp,
-                        lineHeight = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = SiloOnPeach,
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            // Top-right watched indicator
-            if (item.watched) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(5.dp)
-                        .size(16.dp)
-                        .background(SiloPeach, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = stringResource(CommonR.string.calendar_watched),
-                        tint = SiloOnPeach,
-                        modifier = Modifier.size(11.dp),
-                    )
-                }
-            }
-
-            // Bottom title + episode / air-time line
+            // Bottom editorial tag + title + status dot & time (ZERO corner stickers)
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(horizontal = 7.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                badges.firstOrNull()?.let { badge ->
+                    Text(
+                        text = badge.text().uppercase(),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 8.sp,
+                        lineHeight = 10.sp,
+                        letterSpacing = 0.9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SiloPeach,
+                        maxLines = 1,
+                    )
+                }
                 Text(
                     text = item.title,
                     fontSize = 11.5.sp,
-                    lineHeight = 13.5.sp,
+                    lineHeight = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = SiloOnSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 val footer = listOfNotNull(shortMeta, airTime).joinToString(" · ")
                 if (footer.isNotBlank()) {
-                    Text(
-                        text = footer,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 8.5.sp,
-                        lineHeight = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isFocused) SiloPeach else Color.White.copy(alpha = 0.74f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(if (item.watched) OpsGreen else SiloPeach),
+                        )
+                        Text(
+                            text = footer,
+                            fontSize = 9.5.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isFocused) SiloPeach else OpsMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CalendarWeekLiveInfoBar(
+    item: CalendarItem,
+    isoDate: String?,
+    isToday: Boolean,
+) {
+    val locale = currentFormatLocale()
+    val dayFmt = remember(locale) { LocaleFormat.dateFormatter("EEEdMMM", "EEE d MMM", locale) }
+    val dateLabel = remember(isoDate, locale) {
+        isoDate?.let { runCatching { LocalDate.parse(it).format(dayFmt) }.getOrNull() }
+    }
+    val subtitle = cardSubtitle(item)
+    val airTime = remember(item) { item.localDisplayAirTime() }
+    val statusDotColor = when {
+        item.watched -> OpsGreen
+        isToday -> SiloPeach
+        else -> OpsMuted
+    }
+    val statusLabel = when {
+        item.watched -> "✓ ${stringResource(CommonR.string.calendar_watched)}"
+        isToday && !airTime.isNullOrBlank() -> "Today · $airTime"
+        isToday -> "Today"
+        !airTime.isNullOrBlank() -> airTime
+        else -> "Scheduled"
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(38.dp)
+            .clip(CalendarPillShape)
+            .background(DarkSurface.copy(alpha = 0.86f))
+            .border(1.dp, OpsBorderSubtle, CalendarPillShape)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Text(
+                text = item.title,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = SiloOnSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(text = "·", fontSize = 12.5.sp, color = OpsBorderSubtle)
+                Text(
+                    text = subtitle,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = SiloPeach,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val whenText = listOfNotNull(dateLabel, airTime).joinToString(" · ")
+            if (whenText.isNotBlank()) {
+                Text(text = "·", fontSize = 12.5.sp, color = OpsBorderSubtle)
+                Text(
+                    text = whenText,
+                    fontSize = 12.sp,
+                    color = OpsMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(statusDotColor),
+            )
+            Text(
+                text = statusLabel,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = statusDotColor,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -921,28 +1104,28 @@ private fun MonthDayCell(
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape = CalendarCardShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (isSelected) SiloPeach else ObsidianCell,
-            contentColor = if (isSelected) SiloOnPeach else Color.White,
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = SiloOnPeach,
-            pressedContainerColor = SiloPeach,
-            pressedContentColor = SiloOnPeach,
+            containerColor = if (isSelected) SiloPeach.copy(alpha = 0.14f) else ObsidianCell,
+            contentColor = SiloOnSurface,
+            focusedContainerColor = SiloPeach.copy(alpha = 0.18f),
+            focusedContentColor = SiloOnSurface,
+            pressedContainerColor = SiloPeach.copy(alpha = 0.22f),
+            pressedContentColor = SiloOnSurface,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
                 border = BorderStroke(
-                    width = if (isSelected) 2.dp else if (isToday) 1.5.dp else 1.dp,
+                    width = if (isSelected) 1.5.dp else 1.dp,
                     color = when {
-                        isSelected -> Color.White
+                        isSelected -> FocusedContainer
                         isToday -> SiloPeach.copy(alpha = 0.50f)
-                        else -> Color.White.copy(alpha = 0.08f)
+                        else -> OpsBorderSubtle
                     },
                 ),
                 shape = CalendarCardShape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(2.dp, Color.White),
+                border = BorderStroke(2.dp, FocusedContainer),
                 shape = CalendarCardShape,
             ),
         ),
@@ -964,7 +1147,7 @@ private fun MonthDayCell(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 7.dp, vertical = 5.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
@@ -978,17 +1161,17 @@ private fun MonthDayCell(
                     lineHeight = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = when {
-                        isFocused || isSelected -> SiloOnPeach
+                        isFocused || isSelected -> SiloOnSurface
                         isToday -> SiloPeach
-                        else -> Color.White.copy(alpha = 0.90f)
+                        else -> OpsMuted
                     },
                 )
                 if (isToday) {
                     Box(
                         modifier = Modifier
-                            .size(5.dp)
+                            .size(5.5.dp)
                             .clip(CircleShape)
-                            .background(if (isFocused || isSelected) SiloOnPeach else SiloPeach),
+                            .background(SiloPeach),
                     )
                 }
             }
@@ -1008,11 +1191,11 @@ private fun MonthDayCell(
                             crossfadeMillis = 0,
                             defaultArtwork = DefaultArtworkKind.forItemType(item.type),
                             modifier = Modifier
-                                .size(width = 17.dp, height = 25.dp)
+                                .size(width = 19.dp, height = 28.dp)
                                 .clip(CalendarMiniPosterShape)
                                 .border(
                                     0.5.dp,
-                                    if (isFocused) SiloOnPeach.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.22f),
+                                    Color.White.copy(alpha = 0.20f),
                                     CalendarMiniPosterShape,
                                 ),
                         )
@@ -1024,7 +1207,7 @@ private fun MonthDayCell(
                             fontSize = 9.sp,
                             lineHeight = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isFocused) SiloOnPeach else Color.White.copy(alpha = 0.80f),
+                            color = SiloPeach,
                             modifier = Modifier.padding(start = 1.dp),
                         )
                     }
@@ -1047,49 +1230,54 @@ private fun MonthDayAgendaPanel(
 ) {
     val localDate = remember(date) { LocalDate.parse(date) }
     val locale = currentFormatLocale()
-    val dayHeadingFormatter = remember(locale) { LocaleFormat.dateFormatter("EEEdMMM", "EEE d MMM", locale) }
+    val dayHeadingFormatter = remember(locale) { LocaleFormat.dateFormatter("EEEdMMM", "EEE, MMM d", locale) }
 
     Column(
         modifier = modifier
             .clip(CalendarAgendaPanelShape)
             .background(ObsidianPanel)
-            .border(1.dp, GlassBorderTop, CalendarAgendaPanelShape)
-            .padding(vertical = 14.dp)
+            .border(1.dp, OpsBorderSubtle, CalendarAgendaPanelShape)
+            .padding(vertical = 16.dp)
             .focusGroup(),
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+                .padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = buildString {
-                    if (isToday) append("TODAY · ")
-                    append(localDate.format(dayHeadingFormatter).uppercase())
+                    append(localDate.format(dayHeadingFormatter))
+                    if (isToday) append(" · Today")
                 },
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                lineHeight = 13.sp,
-                letterSpacing = 1.3.sp,
+                fontSize = 17.sp,
+                lineHeight = 21.sp,
                 fontWeight = FontWeight.Bold,
-                color = SiloPeach,
+                color = SiloOnSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
             Text(
-                text = if (items.size == 1) "1 Airing" else "${items.size} Airings",
-                fontSize = 16.sp,
-                lineHeight = 20.sp,
+                text = if (items.size == 1) "1 RELEASE" else "${items.size} RELEASES",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                letterSpacing = 1.1.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = SiloPeach,
+                maxLines = 1,
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(11.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 18.dp)
                 .height(1.dp)
-                .background(Color.White.copy(alpha = 0.10f)),
+                .background(OpsBorderSubtle),
         )
 
         if (items.isEmpty()) {
@@ -1102,10 +1290,8 @@ private fun MonthDayAgendaPanel(
             ) {
                 Text(
                     text = stringResource(CommonR.string.calendar_nothingScheduled),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    color = Color.White.copy(alpha = 0.48f),
+                    fontSize = 12.5.sp,
+                    color = OpsMuted.copy(alpha = 0.60f),
                 )
             }
         } else {
@@ -1113,8 +1299,7 @@ private fun MonthDayAgendaPanel(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 8.dp, horizontal = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(vertical = 8.dp, horizontal = 10.dp),
             ) {
                 itemsIndexed(items, key = { _, it -> "agenda-$date-${it.contentId}" }) { index, item ->
                     MonthAgendaRow(
@@ -1126,21 +1311,6 @@ private fun MonthDayAgendaPanel(
                     )
                 }
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Color.White.copy(alpha = 0.08f)),
-            )
-            Text(
-                text = "CLICK ANY ITEM → OPEN SHOW DETAIL",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 8.sp,
-                letterSpacing = 0.9.sp,
-                color = Color(0xFF7D8BA3),
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            )
         }
     }
 }
@@ -1163,100 +1333,126 @@ private fun MonthAgendaRow(
     val subtitle = cardSubtitle(item)
     val airTime = remember(item) { item.localDisplayAirTime() }
 
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(shape = CalendarAgendaRowShape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.05f),
-            contentColor = Color.White,
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = SiloOnPeach,
-            pressedContainerColor = SiloPeach,
-            pressedContentColor = SiloOnPeach,
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border.None,
-            focusedBorder = Border(
-                border = BorderStroke(2.dp, Color.White),
-                shape = CalendarAgendaRowShape,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            onClick = onClick,
+            interactionSource = interactionSource,
+            shape = ClickableSurfaceDefaults.shape(shape = CalendarAgendaRowShape),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = SiloOnSurface,
+                focusedContainerColor = SiloPeach.copy(alpha = 0.11f),
+                focusedContentColor = SiloOnSurface,
+                pressedContainerColor = SiloPeach.copy(alpha = 0.15f),
+                pressedContentColor = SiloOnSurface,
             ),
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
-                    onReturnToGrid()
-                } else {
-                    false
-                }
-            },
-    ) {
-        Row(
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            border = ClickableSurfaceDefaults.border(
+                border = Border.None,
+                focusedBorder = Border.None,
+            ),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .drawWithContent {
+                    drawContent()
+                    if (isFocused) {
+                        val barWidth = 3.dp.toPx()
+                        val vInset = 10.dp.toPx()
+                        drawRoundRect(
+                            color = SiloPeach,
+                            topLeft = Offset(0f, vInset),
+                            size = Size(barWidth, (size.height - vInset * 2f).coerceAtLeast(8f)),
+                            cornerRadius = CornerRadius(barWidth, barWidth),
+                        )
+                    }
+                }
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
+                        onReturnToGrid()
+                    } else {
+                        false
+                    }
+                },
         ) {
-            ThumbhashImage(
-                url = item.posterUrl,
-                thumbhash = item.posterThumbhash,
-                contentDescription = item.title,
-                contentScale = ContentScale.Crop,
-                defaultArtwork = DefaultArtworkKind.forItemType(item.type),
+            Row(
                 modifier = Modifier
-                    .size(width = 36.dp, height = 52.dp)
-                    .clip(CalendarAgendaPosterShape),
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = item.title,
-                    fontSize = 13.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isFocused) SiloOnPeach else Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                ThumbhashImage(
+                    url = item.posterUrl,
+                    thumbhash = item.posterThumbhash,
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    defaultArtwork = DefaultArtworkKind.forItemType(item.type),
+                    modifier = Modifier
+                        .size(width = 40.dp, height = 60.dp)
+                        .clip(CalendarAgendaPosterShape)
+                        .border(1.dp, OpsBorderSubtle, CalendarAgendaPosterShape),
                 )
-                val meta = listOfNotNull(subtitle, airTime).joinToString(" · ")
-                if (meta.isNotBlank()) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
                     Text(
-                        text = meta,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 9.5.sp,
-                        lineHeight = 12.sp,
-                        color = if (isFocused) SiloOnPeach.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.68f),
-                        maxLines = 2,
+                        text = item.title,
+                        fontSize = 13.5.sp,
+                        lineHeight = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SiloOnSurface,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-            }
-            if (item.watched) {
-                Box(
-                    modifier = Modifier
-                        .size(16.dp)
-                        .background(if (isFocused) SiloOnPeach else SiloPeach, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = stringResource(CommonR.string.calendar_watched),
-                        tint = if (isFocused) SiloPeach else SiloOnPeach,
-                        modifier = Modifier.size(11.dp),
-                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = SiloPeach.copy(alpha = 0.86f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.5.dp)
+                                .clip(CircleShape)
+                                .background(if (item.watched) OpsGreen else SiloPeach),
+                        )
+                        Text(
+                            text = when {
+                                item.watched -> stringResource(CommonR.string.calendar_watched)
+                                !airTime.isNullOrBlank() -> airTime
+                                else -> "Scheduled"
+                            },
+                            fontSize = 11.sp,
+                            color = if (item.watched) OpsGreen else OpsMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.06f)),
+        )
     }
 }
 
-// MARK: - Obsidian Glass Control Pills
+// MARK: - Obsidian Silk Control Pills
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -1270,33 +1466,33 @@ private fun CalendarPillSegment(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape = CalendarPillShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) SiloPeach else Color.Transparent,
-            contentColor = if (selected) SiloOnPeach else Color.White.copy(alpha = 0.78f),
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = SiloOnPeach,
-            pressedContainerColor = SiloPeach,
-            pressedContentColor = SiloOnPeach,
+            containerColor = if (selected) FocusedContainer else Color.Transparent,
+            contentColor = if (selected) FocusedContent else OpsMuted,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border.None,
             focusedBorder = Border(
-                border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright),
+                border = BorderStroke(1.dp, SiloPeach),
                 shape = CalendarPillShape,
             ),
         ),
         modifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
                 lineHeight = 14.sp,
                 style = MaterialTheme.typography.labelMedium.copy(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1,
             )
         }
@@ -1314,35 +1510,26 @@ private fun CalendarActionPill(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape = CalendarPillShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (highlighted) SiloPeach.copy(alpha = 0.22f) else ObsidianTrack,
-            contentColor = if (highlighted) SiloPeach else Color.White.copy(alpha = 0.86f),
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = SiloOnPeach,
-            pressedContainerColor = SiloPeach,
-            pressedContentColor = SiloOnPeach,
+            containerColor = Color.Transparent,
+            contentColor = if (highlighted) SiloPeach else OpsMuted,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (highlighted) SiloPeach.copy(alpha = 0.55f) else GlassBorderTop,
-                ),
-                shape = CalendarPillShape,
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright),
-                shape = CalendarPillShape,
-            ),
+            border = Border.None,
+            focusedBorder = Border.None,
         ),
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 lineHeight = 14.sp,
                 style = MaterialTheme.typography.labelMedium.copy(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
                 fontWeight = FontWeight.SemiBold,
@@ -1364,25 +1551,25 @@ private fun CalendarNavIconPill(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = ObsidianTrack,
-            contentColor = Color.White.copy(alpha = 0.86f),
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = SiloOnPeach,
-            pressedContainerColor = SiloPeach,
-            pressedContentColor = SiloOnPeach,
+            containerColor = Color.Transparent,
+            contentColor = OpsMuted,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, GlassBorderTop), shape = shape),
-            focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = shape),
+            border = Border.None,
+            focusedBorder = Border.None,
         ),
-        modifier = Modifier.size(30.dp),
+        modifier = Modifier.size(28.dp),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(17.dp),
             )
         }
     }
