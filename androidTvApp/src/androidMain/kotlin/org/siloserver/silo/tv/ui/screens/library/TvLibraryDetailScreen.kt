@@ -757,7 +757,7 @@ private fun LibraryGrid(
                                             lineHeight = 32.sp,
                                         ),
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White,
+                                        color = org.siloserver.silo.tv.ui.theme.SiloOnSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -767,7 +767,7 @@ private fun LibraryGrid(
                                             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                             fontSize = 10.sp,
                                             letterSpacing = 1.2.sp,
-                                            color = Color(0xFF9AA7BB),
+                                            color = org.siloserver.silo.tv.ui.theme.OpsMuted.copy(alpha = 0.70f),
                                             modifier = Modifier.padding(bottom = 4.dp),
                                             maxLines = 1,
                                         )

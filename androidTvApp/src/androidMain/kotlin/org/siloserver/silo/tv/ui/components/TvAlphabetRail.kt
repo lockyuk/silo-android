@@ -144,11 +144,11 @@ fun TvAlphabetRail(
             )
             .clip(railCapsuleShape)
             .background(
-                if (expanded) DarkSurface.copy(alpha = 0.92f) else DarkSurface.copy(alpha = 0.72f),
+                if (expanded) DarkSurface.copy(alpha = 0.95f) else DarkSurface.copy(alpha = 0.78f),
             )
             .border(
                 width = 1.dp,
-                color = if (expanded) GlassBorderTop else Color.White.copy(alpha = 0.12f),
+                color = if (expanded) SiloPeach.copy(alpha = 0.36f) else Color(0xFFFFF5E6).copy(alpha = 0.10f),
                 shape = railCapsuleShape,
             )
             .padding(vertical = 6.dp)

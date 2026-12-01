@@ -95,12 +95,22 @@ import org.siloserver.silo.model.catalog.CatalogFiltersResponse
 import org.siloserver.silo.tv.ui.components.tvOutlinedTextFieldColors
 import org.siloserver.silo.tv.ui.components.tvShowImeOnSelect
 import org.siloserver.silo.tv.ui.components.tvSkylinePanelChrome
+import org.siloserver.silo.tv.ui.theme.DarkSurface
 import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
 import org.siloserver.silo.tv.ui.theme.GlassBorderTop
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsBorderSubtle
+import org.siloserver.silo.tv.ui.theme.OpsGreen
+import org.siloserver.silo.tv.ui.theme.OpsMuted
+import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
+import org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle
 import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.SiloPeachBright
+import org.siloserver.silo.model.catalog.watchedFraction
 import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.i18n.currentNumberLocale
 
@@ -320,16 +330,16 @@ internal fun BrowseControlPill(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val chipShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+    val chipShape = SiloOpsCompactButtonShape
     val container = when {
-        isFocused -> SiloPeach
-        active -> SiloPeach.copy(alpha = 0.20f)
-        else -> org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+        isFocused -> FocusedContainer
+        active -> SiloPeach.copy(alpha = 0.16f)
+        else -> OpsSurfaceTranslucent
     }
     val foreground = when {
-        isFocused -> org.siloserver.silo.tv.ui.theme.SiloOnPeach
+        isFocused -> FocusedContent
         active -> SiloPeach
-        else -> Color.White.copy(alpha = 0.92f)
+        else -> SiloOnSurface.copy(alpha = 0.92f)
     }
 
     Surface(
@@ -339,22 +349,22 @@ internal fun BrowseControlPill(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
             contentColor = foreground,
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
-            pressedContainerColor = SiloPeach,
-            pressedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(
                 border = BorderStroke(
                     width = 1.dp,
-                    color = if (active) SiloPeach.copy(alpha = 0.55f) else org.siloserver.silo.tv.ui.theme.OpsBorderIdle,
+                    color = if (active) SiloPeach.copy(alpha = 0.45f) else OpsBorderIdle,
                 ),
                 shape = chipShape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright),
+                border = BorderStroke(1.25.dp, SiloPeachBright),
                 shape = chipShape,
             ),
         ),
@@ -1119,74 +1129,95 @@ internal fun TvBrowseTelemetryStrip(
     item: org.siloserver.silo.model.catalog.BrowseItem,
     modifier: Modifier = Modifier,
 ) {
-    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
-    val meta = buildList {
+    val shape = RoundedCornerShape(13.dp)
+    val overlay = item.overlaySummary
+    val videoSpec = buildList {
+        overlay?.resolution?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it.uppercase(java.util.Locale.US)) }
+        overlay?.hdr?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+    }.joinToString(" ")
+    val audioSpec = buildList {
+        overlay?.audio?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+        overlay?.audioChannels?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+    }.joinToString(" ")
+    val primaryRating = item.ratingImdb?.takeIf { it > 0.0 } ?: item.ratingTmdb?.takeIf { it > 0.0 }
+
+    val specs = buildList {
         if (item.year > 0) add(item.year.toString())
+        item.contentRating?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it.uppercase(java.util.Locale.US)) }
         item.runtime?.takeIf { it > 0 }?.let { mins ->
-            add(if (mins >= 60) "${mins / 60}H ${mins % 60}M" else "${mins}M")
+            add(if (mins >= 60) "${mins / 60}h ${mins % 60}m" else "${mins}m")
         }
-        item.overlaySummary?.resolution?.takeIf { it.isNotBlank() }?.let { add(it.uppercase(java.util.Locale.US)) }
-    }.joinToString(" · ")
+        if (videoSpec.isNotEmpty()) add(videoSpec)
+        if (audioSpec.isNotEmpty()) add(audioSpec)
+        if (primaryRating != null) {
+            add("★ ${String.format(java.util.Locale.US, "%.1f", primaryRating)}")
+        }
+        item.ratingRtCritic?.takeIf { it > 0 }?.let { add("RT $it%") }
+    }.joinToString("  ·  ")
+
     val watched = item.userState?.played == true
+    val pos = item.positionSeconds
+    val dur = item.durationSeconds
+    val progressPct = if (pos != null && dur != null && pos > 0.0 && dur > 0.0) {
+        ((pos / dur) * 100.0).toInt().coerceIn(1, 99)
+    } else {
+        null
+    }
+    val watchedEp = item.userState?.watchedCount ?: 0
+    val leftEp = item.userState?.unplayedCount ?: 0
+    val statusText = when {
+        watched -> "✓ Watched"
+        progressPct != null -> "Resume $progressPct%"
+        watchedEp > 0 && leftEp > 0 -> "$leftEp left"
+        else -> "Unwatched"
+    }
+    val statusColor = when {
+        watched -> OpsGreen
+        progressPct != null || (watchedEp > 0 && leftEp > 0) -> SiloPeach
+        else -> OpsMuted.copy(alpha = 0.62f)
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(28.dp)
+            .height(36.dp)
             .clip(shape)
-            .background(Color(0xC20E141D))
-            .border(1.dp, Color.White.copy(alpha = 0.11f), shape)
-            .padding(horizontal = 12.dp),
+            .background(DarkSurface.copy(alpha = 0.80f))
+            .border(1.dp, OpsBorderSubtle, shape)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
             text = item.title,
-            color = Color.White,
+            color = SiloOnSurface,
             fontWeight = FontWeight.Bold,
-            fontSize = 11.5.sp,
+            fontSize = 13.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            style = androidx.compose.ui.text.TextStyle(platformStyle = SiloOpsAlignedPlatformStyle),
             modifier = Modifier.weight(1f, fill = false),
         )
-        if (meta.isNotEmpty()) {
+        if (specs.isNotEmpty()) {
             Text(
-                text = meta,
+                text = specs,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 9.sp,
-                letterSpacing = 0.8.sp,
-                color = Color(0xFF9AA7BB),
+                fontSize = 10.5.sp,
+                letterSpacing = 0.7.sp,
+                color = SiloPeach,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = androidx.compose.ui.text.TextStyle(platformStyle = SiloOpsAlignedPlatformStyle),
             )
         }
         Spacer(modifier = Modifier.weight(1f))
-        item.ratingImdb?.takeIf { it > 0.0 }?.let { imdb ->
-            Text(
-                text = "IMDB ${String.format(java.util.Locale.US, "%.1f", imdb)}",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                color = SiloPeach,
-                maxLines = 1,
-            )
-        }
-        item.ratingRtCritic?.takeIf { it > 0 }?.let { rt ->
-            Text(
-                text = "RT $rt%",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFB8C4D8),
-                maxLines = 1,
-            )
-        }
         Text(
-            text = if (watched) "✓ WATCHED" else "UNWATCHED",
-            fontFamily = FontFamily.Monospace,
-            fontSize = 8.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.9.sp,
-            color = if (watched) SiloPeach else Color(0xFF7D8BA3),
+            text = statusText,
+            fontSize = 12.sp,
+            fontWeight = if (watched || progressPct != null) FontWeight.SemiBold else FontWeight.Medium,
+            color = statusColor,
             maxLines = 1,
+            style = androidx.compose.ui.text.TextStyle(platformStyle = SiloOpsAlignedPlatformStyle),
         )
     }
 }
