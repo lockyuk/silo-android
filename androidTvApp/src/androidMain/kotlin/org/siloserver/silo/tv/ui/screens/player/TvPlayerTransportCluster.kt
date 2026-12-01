@@ -19,22 +19,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
@@ -51,17 +49,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -83,44 +75,25 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import org.siloserver.silo.common.R as CommonR
-import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.DarkSurface
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
+import org.siloserver.silo.tv.ui.theme.OpsBorderSubtle
 import org.siloserver.silo.tv.ui.theme.OpsMuted
-import org.siloserver.silo.tv.ui.theme.OpsSurface
-import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
-import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle
-import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
-import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import java.util.Locale
 
-internal val CinemaDockHeight = 50.dp
-internal val CinemaDockBg = Color(0xDC0B1018)
-internal val CinemaDockBorder: Color get() = lerp(OpsBorderIdle, SiloPeach, 0.34f)
-
-private val DockHairline = Color.White.copy(alpha = 0.09f)
-private val DockBarEndCapShape = RoundedCornerShape(10.dp)
-private val DockInnerSlotShape = RoundedCornerShape(10.dp)
-private val DockActiveTint: Color get() = lerp(OpsSurface, SiloPeach, 0.18f)
-private val DockPrimaryIdleBg: Color get() = lerp(OpsSurface, SiloPeach, 0.14f)
-private val DockActiveInk: Color get() = SiloOnPeach
-private val DockMutedInk = OpsMuted
-private val DockBackInk = Color(0xFFC9D3E3)
-private val DockValueInk = Color(0xFF8291A8)
-
-@Composable
-private fun CinemaDockDivider() {
-    Box(
-        modifier = Modifier
-            .width(1.dp)
-            .fillMaxHeight()
-            .background(DockHairline),
-    )
-}
+internal val CinemaDockHeight = 48.dp
+private val SilkIslandBg = DarkSurface.copy(alpha = 0.84f)
+private val SilkIslandShape = RoundedCornerShape(999.dp)
+private val SilkSlotShape = RoundedCornerShape(999.dp)
+private val SilkActiveTint = SiloPeach.copy(alpha = 0.16f)
 
 /**
  * One selectable or cycling option shown inside a drilled-in section of the
- * horizontal Cinema Dock.
+ * Obsidian Silk player bar.
  */
 data class TvCinemaDockOption(
     val id: String,
@@ -136,6 +109,8 @@ data class TvCinemaDockOption(
 enum class TvCinemaDockSection {
     Subtitles,
     Audio,
+    Quality,
+    Aspect,
     Chapters,
     Options,
     Stats,
@@ -147,13 +122,16 @@ data class TvCinemaDockSectionRequest(
 )
 
 /**
- * Horizontal Morphing Cinema Dock Pill — full-width pill sharing exact height,
- * radius, and horizontal edges with the glass scrubber pill directly below it:
+ * Obsidian Silk Floating Capsules — clean split pill islands directly below
+ * the scrubber (no redundant 10s/30s/Exit buttons; remote Left/Right & Back
+ * handle skipping and exiting):
  *
- * - **Root dock:** `[ ▶ Resume/Pause | Subtitles · EN | Audio · … | Chapters | Up Next | Options   …   ‹ Exit ]`
- *   with flush left and right rounded endcaps (zero horizontal shift!).
- * - **In-place morphing drill-in:** Selecting Subtitles, Audio, Chapters,
- *   Options, or Stats morphs this bar cleanly in place without covering the video.
+ * - **Left:** Standalone Warm Ivory `▶ Resume / ❚❚ Pause` pill (or paired with
+ *   `⏭ Up Next` in a smoked-glass pill island for series).
+ * - **Right:** Smoked-glass pill island with `Subtitles · Audio · Quality ·
+ *   Aspect · Chapters · Options`.
+ * - **Drill-in:** Selecting any section morphs into a sleek rounded Obsidian
+ *   Silk bar without obscuring the paused frame.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -174,9 +152,13 @@ fun TvPlayerTransportCluster(
     skipForwardSeconds: Int = 30,
     subtitlesValue: String? = null,
     audioValue: String? = null,
+    qualityValue: String? = null,
+    aspectValue: String? = null,
     optionsValue: String? = null,
     subtitleOptions: List<TvCinemaDockOption> = emptyList(),
     audioOptions: List<TvCinemaDockOption> = emptyList(),
+    qualityOptions: List<TvCinemaDockOption> = emptyList(),
+    aspectOptions: List<TvCinemaDockOption> = emptyList(),
     chapterOptions: List<TvCinemaDockOption> = emptyList(),
     quickOptions: List<TvCinemaDockOption> = emptyList(),
     statsOptions: List<TvCinemaDockOption> = emptyList(),
@@ -193,12 +175,16 @@ fun TvPlayerTransportCluster(
 
     val subsFocus = remember { FocusRequester() }
     val audioFocus = remember { FocusRequester() }
+    val qualityFocus = remember { FocusRequester() }
+    val aspectFocus = remember { FocusRequester() }
     val chaptersFocus = remember { FocusRequester() }
     val optionsFocus = remember { FocusRequester() }
 
     fun rootRequesterFor(section: TvCinemaDockSection): FocusRequester = when (section) {
         TvCinemaDockSection.Subtitles -> subsFocus
         TvCinemaDockSection.Audio -> audioFocus
+        TvCinemaDockSection.Quality -> qualityFocus
+        TvCinemaDockSection.Aspect -> aspectFocus
         TvCinemaDockSection.Chapters -> chaptersFocus
         TvCinemaDockSection.Options, TvCinemaDockSection.Stats -> optionsFocus
     }
@@ -217,7 +203,6 @@ fun TvPlayerTransportCluster(
         drillOutToRoot()
     }
 
-    // Restore focus to the originating root slot after drilling out.
     LaunchedEffect(drilledSection, pendingReturnSection) {
         val target = pendingReturnSection
         if (drilledSection == null && target != null) {
@@ -234,27 +219,21 @@ fun TvPlayerTransportCluster(
     }
 
     val middleScroll = rememberScrollState()
-
     LaunchedEffect(drilledSection) {
         middleScroll.scrollTo(0)
     }
 
     Box(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.CenterStart,
     ) {
         val activeSection = drilledSection
         if (activeSection == null) {
-            // ---- ONE CONTINUOUS FULL-WIDTH SILO OPS BAR (Left Transport | Clean Center | Right Tracks & Options) ----
+            // ---- SPLIT FLOATING OBSIDIAN SILK PILL ISLANDS ----
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(CinemaDockHeight)
-                    .clip(SiloOpsPanelShape)
-                    .background(CinemaDockBg, SiloOpsPanelShape)
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), SiloOpsPanelShape)
-                    .siloOpsCornerNotch(visible = true, color = SiloPeach.copy(alpha = 0.45f), notchSize = 8.dp)
-                    .padding(horizontal = 6.dp, vertical = 5.dp)
                     .focusGroup()
                     .onPreviewKeyEvent { event ->
                         when {
@@ -270,65 +249,68 @@ fun TvPlayerTransportCluster(
                         }
                     },
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxHeight(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    CinemaDockRootSlot(
-                        icon = Icons.Rounded.FastRewind,
-                        label = "${skipBackSeconds}s",
-                        value = null,
-                        slotShape = DockInnerSlotShape,
-                        onClick = onSkipBack,
-                    )
-
-                    CinemaDockRootSlot(
-                        icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        label = stringResource(
-                            if (isPlaying) CommonR.string.player_audio_pause else CommonR.string.player_audio_play,
-                        ),
-                        value = null,
-                        isPrimary = true,
-                        slotShape = DockInnerSlotShape,
-                        focusRequester = playPauseFocus,
-                        onClick = onPlayPause,
-                    )
-
-                    CinemaDockRootSlot(
-                        icon = Icons.Rounded.FastForward,
-                        label = "${skipForwardSeconds}s",
-                        value = null,
-                        slotShape = DockInnerSlotShape,
-                        onClick = onSkipForward,
-                    )
-
-                    onUpNext?.let { showUpNext ->
-                        CinemaDockRootSlot(
+                // LEFT ISLAND: Standalone Warm Ivory Resume/Pause pill, or Resume + Up Next island on series
+                val playPauseLabel = stringResource(
+                    if (isPlaying) CommonR.string.player_audio_pause else CommonR.string.player_audio_play,
+                )
+                if (onUpNext != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .clip(SilkIslandShape)
+                            .background(SilkIslandBg, SilkIslandShape)
+                            .border(1.dp, OpsBorderSubtle, SilkIslandShape)
+                            .padding(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        SilkDockSlot(
+                            icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            label = playPauseLabel,
+                            value = null,
+                            isPrimary = true,
+                            focusRequester = playPauseFocus,
+                            onClick = onPlayPause,
+                        )
+                        SilkDockSlot(
                             icon = Icons.Rounded.SkipNext,
                             label = stringResource(CommonR.string.player_transport_upNext),
                             value = null,
-                            slotShape = DockInnerSlotShape,
-                            onClick = showUpNext,
+                            onClick = onUpNext,
                         )
                     }
+                } else {
+                    SilkDockSlot(
+                        icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        label = playPauseLabel,
+                        value = null,
+                        isPrimary = true,
+                        standalonePrimary = true,
+                        focusRequester = playPauseFocus,
+                        onClick = onPlayPause,
+                    )
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.width(12.dp))
 
+                // RIGHT ISLAND: Subtitles · Audio · Quality · Aspect · Chapters · Options
                 Row(
                     modifier = Modifier
                         .fillMaxHeight()
+                        .clip(SilkIslandShape)
+                        .background(SilkIslandBg, SilkIslandShape)
+                        .border(1.dp, OpsBorderSubtle, SilkIslandShape)
+                        .padding(5.dp)
                         .horizontalScroll(middleScroll),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    CinemaDockRootSlot(
+                    SilkDockSlot(
                         icon = Icons.Rounded.Subtitles,
                         label = stringResource(CommonR.string.player_hud_subtitles),
                         value = compactDockValue(subtitlesValue),
-                        slotShape = DockInnerSlotShape,
                         focusRequester = subsFocus,
                         onClick = {
                             if (subtitleOptions.isNotEmpty()) {
@@ -340,32 +322,49 @@ fun TvPlayerTransportCluster(
                     )
 
                     if (audioOptions.isNotEmpty()) {
-                        CinemaDockRootSlot(
+                        SilkDockSlot(
                             icon = Icons.AutoMirrored.Rounded.VolumeUp,
                             label = stringResource(CommonR.string.options_tabAudio),
                             value = compactDockValue(audioValue),
-                            slotShape = DockInnerSlotShape,
                             focusRequester = audioFocus,
                             onClick = { drilledSection = TvCinemaDockSection.Audio },
                         )
                     }
 
+                    if (qualityOptions.isNotEmpty()) {
+                        SilkDockSlot(
+                            icon = Icons.Rounded.HighQuality,
+                            label = "Quality",
+                            value = compactDockValue(qualityValue),
+                            focusRequester = qualityFocus,
+                            onClick = { drilledSection = TvCinemaDockSection.Quality },
+                        )
+                    }
+
+                    if (aspectOptions.isNotEmpty()) {
+                        SilkDockSlot(
+                            icon = Icons.Rounded.AspectRatio,
+                            label = "Aspect",
+                            value = compactDockValue(aspectValue),
+                            focusRequester = aspectFocus,
+                            onClick = { drilledSection = TvCinemaDockSection.Aspect },
+                        )
+                    }
+
                     if (chapterOptions.isNotEmpty()) {
-                        CinemaDockRootSlot(
+                        SilkDockSlot(
                             icon = Icons.AutoMirrored.Rounded.List,
                             label = stringResource(CommonR.string.options_tabChapters),
                             value = null,
-                            slotShape = DockInnerSlotShape,
                             focusRequester = chaptersFocus,
                             onClick = { drilledSection = TvCinemaDockSection.Chapters },
                         )
                     }
 
-                    CinemaDockRootSlot(
+                    SilkDockSlot(
                         icon = Icons.Rounded.Tune,
                         label = stringResource(CommonR.string.player_hud_options),
                         value = compactDockValue(optionsValue),
-                        slotShape = DockInnerSlotShape,
                         focusRequester = optionsFocus,
                         onClick = {
                             if (quickOptions.isNotEmpty()) {
@@ -375,26 +374,17 @@ fun TvPlayerTransportCluster(
                             }
                         },
                     )
-
-                    CinemaDockRootSlot(
-                        icon = Icons.Rounded.ChevronLeft,
-                        label = stringResource(CommonR.string.player_transport_close),
-                        value = null,
-                        isBackStyle = true,
-                        slotShape = DockInnerSlotShape,
-                        onClick = onClose,
-                    )
                 }
             }
         } else {
+            // ---- DRILLED-IN OBSIDIAN SILK PILL BAR ----
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(CinemaDockHeight)
-                    .clip(SiloOpsPanelShape)
-                    .background(CinemaDockBg, SiloOpsPanelShape)
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), SiloOpsPanelShape)
-                    .siloOpsCornerNotch(visible = true, color = SiloPeach.copy(alpha = 0.45f), notchSize = 8.dp)
+                    .clip(SilkIslandShape)
+                    .background(SilkIslandBg, SilkIslandShape)
+                    .border(1.dp, OpsBorderSubtle, SilkIslandShape)
                     .padding(horizontal = 6.dp, vertical = 5.dp)
                     .animateContentSize(
                         animationSpec = spring(
@@ -426,7 +416,6 @@ fun TvPlayerTransportCluster(
                     },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // ---- ONE CONTINUOUS FULL-WIDTH DRILLED-IN BAR ----
                 val (sectionLabel, sectionIcon, options) = when (activeSection) {
                     TvCinemaDockSection.Subtitles -> Triple(
                         stringResource(CommonR.string.player_hud_subtitles),
@@ -437,6 +426,16 @@ fun TvPlayerTransportCluster(
                         stringResource(CommonR.string.options_tabAudio),
                         Icons.AutoMirrored.Rounded.VolumeUp,
                         audioOptions,
+                    )
+                    TvCinemaDockSection.Quality -> Triple(
+                        "Quality",
+                        Icons.Rounded.HighQuality,
+                        qualityOptions,
+                    )
+                    TvCinemaDockSection.Aspect -> Triple(
+                        "Aspect",
+                        Icons.Rounded.AspectRatio,
+                        aspectOptions,
                     )
                     TvCinemaDockSection.Chapters -> Triple(
                         stringResource(CommonR.string.options_tabChapters),
@@ -479,14 +478,14 @@ fun TvPlayerTransportCluster(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    CinemaDockHeaderCap(
+                    SilkDockHeaderCap(
                         icon = sectionIcon,
                         label = sectionLabel,
                     )
 
                     options.forEachIndexed { idx, opt ->
                         key("${activeSection}_${opt.id}") {
-                            CinemaDockOptionSlot(
+                            SilkDockOptionSlot(
                                 option = opt,
                                 staggerIndex = idx,
                                 focusRequester = optionRequesters[idx],
@@ -501,7 +500,7 @@ fun TvPlayerTransportCluster(
                     }
                 }
 
-                CinemaDockBackCap(
+                SilkDockBackCap(
                     label = stringResource(CommonR.string.common_back),
                     staggerIndex = options.size,
                     focusRequester = backRequester,
@@ -514,109 +513,98 @@ fun TvPlayerTransportCluster(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun CinemaDockRootSlot(
+private fun SilkDockSlot(
     icon: ImageVector,
     label: String,
     value: String?,
     isPrimary: Boolean = false,
-    isBackStyle: Boolean = false,
-    slotShape: Shape = RectangleShape,
+    standalonePrimary: Boolean = false,
     focusRequester: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val accent = SiloPeach
-    val onAccent = DockActiveInk
+
+    val idleBg = when {
+        isPrimary -> FocusedContainer
+        else -> Color.Transparent
+    }
+    val idleFg = when {
+        isPrimary -> FocusedContent
+        else -> SiloOnSurface.copy(alpha = 0.90f)
+    }
 
     val bg by animateColorAsState(
-        targetValue = when {
-            isFocused -> accent
-            isPrimary -> DockPrimaryIdleBg
-            else -> Color.Transparent
-        },
+        targetValue = if (isFocused) FocusedContainer else idleBg,
         animationSpec = tween(120),
-        label = "dockRootBg",
+        label = "silkDockBg",
     )
     val fg by animateColorAsState(
-        targetValue = when {
-            isFocused -> onAccent
-            isPrimary -> Color.White
-            isBackStyle -> DockBackInk
-            else -> Color(0xFFEAE5DF)
-        },
+        targetValue = if (isFocused) FocusedContent else idleFg,
         animationSpec = tween(120),
-        label = "dockRootFg",
+        label = "silkDockFg",
     )
-    val drawPrimaryBottomBar = isPrimary && !isFocused
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(slotShape),
+        shape = ClickableSurfaceDefaults.shape(SilkSlotShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = bg,
             contentColor = fg,
-            focusedContainerColor = accent,
-            focusedContentColor = onAccent,
-            pressedContainerColor = accent,
-            pressedContentColor = onAccent,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = if (isPrimary) 1.03f else 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = slotShape),
-            focusedBorder = Border(border = BorderStroke(0.dp, Color.Transparent), shape = slotShape),
+            border = Border(
+                border = BorderStroke(if (standalonePrimary) 1.dp else 0.dp, if (standalonePrimary) FocusedContainer else Color.Transparent),
+                shape = SilkSlotShape,
+            ),
+            focusedBorder = Border(
+                border = BorderStroke(1.5.dp, if (isPrimary) SiloPeach else FocusedContainer),
+                shape = SilkSlotShape,
+            ),
         ),
         modifier = Modifier
-            .fillMaxHeight()
-            .drawWithContent {
-                drawContent()
-                if (drawPrimaryBottomBar) {
-                    val barHeight = 2.dp.toPx()
-                    drawRect(
-                        color = accent,
-                        topLeft = Offset(0f, size.height - barHeight),
-                        size = Size(size.width, barHeight),
-                    )
-                }
-            }
+            .then(if (standalonePrimary) Modifier.height(42.dp) else Modifier.fillMaxHeight())
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = if (standalonePrimary) 22.dp else if (isPrimary) 18.dp else 13.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = fg,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(15.dp),
             )
             Text(
                 text = label,
                 style = LocalTextStyle.current.copy(platformStyle = SiloOpsAlignedPlatformStyle),
-                fontSize = 13.5.sp,
+                fontSize = 12.5.sp,
                 fontWeight = if (isPrimary || isFocused) FontWeight.Bold else FontWeight.SemiBold,
                 color = fg,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!value.isNullOrBlank()) {
-                val isOffValue = value.equals("OFF", ignoreCase = true)
+                val isOff = value.equals("OFF", ignoreCase = true)
                 Text(
                     text = value,
                     style = LocalTextStyle.current.copy(platformStyle = SiloOpsAlignedPlatformStyle),
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 10.sp,
-                    letterSpacing = 0.8.sp,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
                     color = when {
-                        isFocused -> onAccent.copy(alpha = 0.78f)
-                        isOffValue -> DockMutedInk
-                        else -> accent
+                        isFocused -> FocusedContent.copy(alpha = 0.72f)
+                        isOff -> OpsMuted.copy(alpha = 0.62f)
+                        else -> SiloPeach.copy(alpha = 0.85f)
                     },
                     maxLines = 1,
                 )
@@ -626,40 +614,46 @@ private fun CinemaDockRootSlot(
 }
 
 @Composable
-private fun CinemaDockHeaderCap(
+private fun SilkDockHeaderCap(
     icon: ImageVector,
     label: String,
 ) {
     Row(
         modifier = Modifier
             .fillMaxHeight()
-            .clip(DockInnerSlotShape)
-            .background(DockPrimaryIdleBg, DockInnerSlotShape)
             .focusProperties { canFocus = false }
-            .padding(horizontal = 16.dp),
+            .padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = SiloPeach,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(15.dp),
         )
         Text(
-            text = label,
-            style = LocalTextStyle.current.copy(platformStyle = SiloOpsAlignedPlatformStyle),
-            fontSize = 13.5.sp,
+            text = label.uppercase(Locale.getDefault()),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
+            letterSpacing = 1.1.sp,
             color = SiloPeach,
             maxLines = 1,
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(18.dp)
+                .background(OpsBorderSubtle),
         )
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun CinemaDockOptionSlot(
+private fun SilkDockOptionSlot(
     option: TvCinemaDockOption,
     staggerIndex: Int,
     focusRequester: FocusRequester,
@@ -667,74 +661,68 @@ private fun CinemaDockOptionSlot(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val accent = SiloPeach
-    val onAccent = DockActiveInk
 
     val enterProgress = remember(option.id) { Animatable(0f) }
     LaunchedEffect(option.id) {
-        delay((staggerIndex * 18L).coerceAtMost(100L))
-        enterProgress.animateTo(1f, animationSpec = tween(150))
+        delay((staggerIndex * 16L).coerceAtMost(90L))
+        enterProgress.animateTo(1f, animationSpec = tween(140))
     }
 
     val bg = when {
-        isFocused -> accent
-        option.isActive -> DockActiveTint
+        isFocused -> FocusedContainer
+        option.isActive -> SilkActiveTint
         else -> Color.Transparent
     }
     val fg = when {
-        isFocused -> onAccent
-        option.isActive -> Color.White
-        else -> DockMutedInk
+        isFocused -> FocusedContent
+        option.isActive -> SiloPeach
+        else -> SiloOnSurface.copy(alpha = 0.82f)
     }
-    val drawActiveBottomBar = option.isActive && !isFocused
 
     Surface(
         onClick = onSelect,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(DockInnerSlotShape),
+        shape = ClickableSurfaceDefaults.shape(SilkSlotShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = bg,
             contentColor = fg,
-            focusedContainerColor = accent,
-            focusedContentColor = onAccent,
-            pressedContainerColor = accent,
-            pressedContentColor = onAccent,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = DockInnerSlotShape),
-            focusedBorder = Border(border = BorderStroke(0.dp, Color.Transparent), shape = DockInnerSlotShape),
+            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = SilkSlotShape),
+            focusedBorder = Border(border = BorderStroke(0.dp, Color.Transparent), shape = SilkSlotShape),
         ),
         modifier = Modifier
             .fillMaxHeight()
             .graphicsLayer {
                 alpha = enterProgress.value
-                translationX = (1f - enterProgress.value) * -10f
-            }
-            .drawWithContent {
-                drawContent()
-                if (drawActiveBottomBar) {
-                    val barHeight = 2.5.dp.toPx()
-                    drawRect(
-                        color = accent,
-                        topLeft = Offset(0f, size.height - barHeight),
-                        size = Size(size.width, barHeight),
-                    )
-                }
+                translationX = (1f - enterProgress.value) * -8f
             }
             .focusRequester(focusRequester),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (option.isActive) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = if (isFocused) FocusedContent else SiloPeach,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
             Text(
                 text = option.label,
                 style = LocalTextStyle.current.copy(platformStyle = SiloOpsAlignedPlatformStyle),
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
                 fontWeight = if (option.isActive || isFocused) FontWeight.SemiBold else FontWeight.Medium,
                 color = fg,
                 maxLines = 1,
@@ -742,26 +730,16 @@ private fun CinemaDockOptionSlot(
             )
             if (!option.value.isNullOrBlank()) {
                 Text(
-                    text = option.value.uppercase(Locale.getDefault()),
+                    text = option.value,
                     style = LocalTextStyle.current.copy(platformStyle = SiloOpsAlignedPlatformStyle),
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 10.sp,
-                    letterSpacing = 0.8.sp,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
                     color = when {
-                        isFocused -> onAccent.copy(alpha = 0.78f)
-                        option.isCycle -> accent
-                        else -> DockValueInk
+                        isFocused -> FocusedContent.copy(alpha = 0.72f)
+                        option.isCycle -> SiloPeach.copy(alpha = 0.88f)
+                        else -> OpsMuted
                     },
                     maxLines = 1,
-                )
-            }
-            if (option.isActive) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = if (isFocused) onAccent else accent,
-                    modifier = Modifier.size(14.dp),
                 )
             }
         }
@@ -770,7 +748,7 @@ private fun CinemaDockOptionSlot(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun CinemaDockBackCap(
+private fun SilkDockBackCap(
     label: String,
     staggerIndex: Int,
     focusRequester: FocusRequester,
@@ -778,60 +756,57 @@ private fun CinemaDockBackCap(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = DockBarEndCapShape
-    val accent = SiloPeach
-    val onAccent = DockActiveInk
 
-    val enterProgress = remember { Animatable(0f) }
+    val enterProgress = remember(Unit) { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay((staggerIndex * 18L).coerceAtMost(100L))
-        enterProgress.animateTo(1f, animationSpec = tween(150))
+        delay((staggerIndex * 16L).coerceAtMost(90L))
+        enterProgress.animateTo(1f, animationSpec = tween(140))
     }
 
-    val fg = if (isFocused) onAccent else DockBackInk
+    val fg = if (isFocused) FocusedContent else OpsMuted
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(shape),
+        shape = ClickableSurfaceDefaults.shape(SilkSlotShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (isFocused) accent else Color.Transparent,
+            containerColor = if (isFocused) FocusedContainer else Color.Transparent,
             contentColor = fg,
-            focusedContainerColor = accent,
-            focusedContentColor = onAccent,
-            pressedContainerColor = accent,
-            pressedContentColor = onAccent,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = shape),
-            focusedBorder = Border(border = BorderStroke(0.dp, Color.Transparent), shape = shape),
+            border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = SilkSlotShape),
+            focusedBorder = Border(border = BorderStroke(0.dp, Color.Transparent), shape = SilkSlotShape),
         ),
         modifier = Modifier
             .fillMaxHeight()
             .graphicsLayer {
                 alpha = enterProgress.value
-                translationX = (1f - enterProgress.value) * -10f
+                translationX = (1f - enterProgress.value) * -8f
             }
             .focusRequester(focusRequester),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.ChevronLeft,
                 contentDescription = label,
                 tint = fg,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(15.dp),
             )
             Text(
                 text = label,
                 style = LocalTextStyle.current.copy(platformStyle = SiloOpsAlignedPlatformStyle),
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = fg,
                 maxLines = 1,
@@ -842,5 +817,5 @@ private fun CinemaDockBackCap(
 
 private fun compactDockValue(raw: String?): String? {
     val cleaned = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
-    return cleaned.take(10).uppercase(Locale.getDefault())
+    return cleaned.take(10)
 }

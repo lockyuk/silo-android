@@ -164,7 +164,7 @@ private val HudMaxWidth = 780.dp
 private val HudCardMinHeight = 156.dp
 private val HudCardMaxHeight = 336.dp
 private val HudPanelCorner = 20.dp
-private val HudSmokedFill = Color(0xE60E141D)
+private val HudSmokedFill = Color(0xEB141210)
 private val HudPanelPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 18.dp)
 private val HudRailTop = 24.dp
 private val HudTabCardGap = 10.dp

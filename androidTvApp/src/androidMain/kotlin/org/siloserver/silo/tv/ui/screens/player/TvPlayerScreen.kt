@@ -2631,6 +2631,32 @@ fun TvPlayerScreen(
                         }
                     }
                     val activeQualityOption = state.videoQualities.firstOrNull { it.isSelected }
+                    val dockQualityOptions = remember(state.videoQualities, watchParty) {
+                        state.videoQualities.map { opt ->
+                            TvCinemaDockOption(
+                                id = "qual_${opt.id}",
+                                label = opt.label,
+                                isActive = opt.isSelected,
+                                onClick = {
+                                    switchTvPlaybackQuality(viewModel, watchParty, opt.id)
+                                    viewModel.setControlsVisible(true)
+                                },
+                            )
+                        }
+                    }
+                    val dockAspectOptions = remember(state.videoFillMode) {
+                        VideoFillMode.entries.map { mode ->
+                            TvCinemaDockOption(
+                                id = "aspect_${mode.name}",
+                                label = mode.name,
+                                isActive = mode == state.videoFillMode,
+                                onClick = {
+                                    viewModel.onVideoFillModeChanged(mode)
+                                    viewModel.setControlsVisible(true)
+                                },
+                            )
+                        }
+                    }
                     val speedSteps = remember { listOf(1.0, 1.25, 1.5, 2.0, 0.75) }
                     val effectiveSpeed = if (watchParty != null) 1.0 else playbackSpeed
                     val speedText = remember(effectiveSpeed) {
@@ -2641,22 +2667,6 @@ fun TvPlayerScreen(
                         }
                     }
                     val dockQuickOptions = buildList {
-                        if (state.videoQualities.size > 1) {
-                            add(
-                                TvCinemaDockOption(
-                                    id = "opt_quality",
-                                    label = "Quality",
-                                    value = activeQualityOption?.label ?: "Auto",
-                                    isCycle = true,
-                                    onClick = {
-                                        val curIdx = state.videoQualities.indexOfFirst { it.isSelected }.coerceAtLeast(0)
-                                        val next = state.videoQualities[(curIdx + 1) % state.videoQualities.size]
-                                        switchTvPlaybackQuality(viewModel, watchParty, next.id)
-                                        viewModel.setControlsVisible(true)
-                                    },
-                                ),
-                            )
-                        }
                         if (watchParty == null) {
                             add(
                                 TvCinemaDockOption(
@@ -2692,20 +2702,6 @@ fun TvPlayerScreen(
                                 ),
                             )
                         }
-                        add(
-                            TvCinemaDockOption(
-                                id = "opt_aspect",
-                                label = "Aspect",
-                                value = state.videoFillMode.name,
-                                isCycle = true,
-                                onClick = {
-                                    val modes = VideoFillMode.entries
-                                    val next = modes[(modes.indexOf(state.videoFillMode) + 1) % modes.size]
-                                    viewModel.onVideoFillModeChanged(next)
-                                    viewModel.setControlsVisible(true)
-                                },
-                            ),
-                        )
                         if (state.intro != null) {
                             val introLabel = when (introSkipMode) {
                                 org.siloserver.silo.domain.player.IntroSkipMode.ALWAYS -> "AUTO"
@@ -2864,9 +2860,13 @@ fun TvPlayerScreen(
                             ?.let { row -> tvSubtitleRowParts(row.label).title }
                             ?: stringResource(CommonR.string.player_tracks_subtitlesOff),
                         audioValue = activeAudioValue,
-                        optionsValue = if (kotlin.math.abs(effectiveSpeed - 1.0) > 0.05) speedText else activeQualityOption?.label,
+                        qualityValue = activeQualityOption?.label ?: "Auto",
+                        aspectValue = state.videoFillMode.name,
+                        optionsValue = if (kotlin.math.abs(effectiveSpeed - 1.0) > 0.05) speedText else null,
                         subtitleOptions = dockSubtitleOptions,
                         audioOptions = dockAudioOptions,
+                        qualityOptions = dockQualityOptions,
+                        aspectOptions = dockAspectOptions,
                         chapterOptions = dockChapterOptions,
                         quickOptions = dockQuickOptions,
                         statsOptions = dockStatsOptions,
@@ -3428,9 +3428,13 @@ private fun TvPlayerIdleOverlay(
     // What the Subtitles button says ("English", "Off").
     subtitlesValue: String?,
     audioValue: String? = null,
+    qualityValue: String? = null,
+    aspectValue: String? = null,
     optionsValue: String? = null,
     subtitleOptions: List<TvCinemaDockOption> = emptyList(),
     audioOptions: List<TvCinemaDockOption> = emptyList(),
+    qualityOptions: List<TvCinemaDockOption> = emptyList(),
+    aspectOptions: List<TvCinemaDockOption> = emptyList(),
     chapterOptions: List<TvCinemaDockOption> = emptyList(),
     quickOptions: List<TvCinemaDockOption> = emptyList(),
     statsOptions: List<TvCinemaDockOption> = emptyList(),
@@ -3558,224 +3562,270 @@ private fun TvPlayerIdleOverlay(
                 }
             },
     ) {
-        // Subtle top cinema scrim so canonical top-left breadcrumb/logo/synopsis and
-        // top-right finish-time pill stay readable while center frame stays clear.
+        val editorialScrimAlpha by animateFloatAsState(
+            targetValue = if (isPaused && !isScrubbing) 1f else 0f,
+            animationSpec = tween(260),
+            label = "editorialPauseScrim",
+        )
+        val headerAlpha by animateFloatAsState(
+            targetValue = if (isScrubbing) 0.14f else 1f,
+            animationSpec = tween(160),
+            label = "pauseHeaderScrubDim",
+        )
+        val obsidian = org.siloserver.silo.tv.ui.theme.DarkBackground
+
+        // Warm obsidian top scrim
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp)
+                .height(220.dp)
                 .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
-                        0.00f to Color.Black.copy(alpha = 0.78f),
-                        0.50f to Color.Black.copy(alpha = 0.42f),
-                        0.82f to Color.Black.copy(alpha = 0.14f),
+                        0.00f to obsidian.copy(alpha = if (isPaused) 0.56f else 0.76f),
+                        0.55f to obsidian.copy(alpha = if (isPaused) 0.18f else 0.34f),
                         1.00f to Color.Transparent,
                     ),
                 ),
         )
 
-        // Bottom cinema scrim anchoring the unified Glass Cinema Console.
+        // Style 3: Warm left-side editorial gradient when paused (fades out on scrub or play)
+        if (editorialScrimAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = editorialScrimAlpha }
+                    .background(
+                        Brush.horizontalGradient(
+                            0.00f to obsidian.copy(alpha = 0.90f),
+                            0.42f to obsidian.copy(alpha = 0.58f),
+                            0.74f to obsidian.copy(alpha = 0.08f),
+                            1.00f to Color.Transparent,
+                        ),
+                    ),
+            )
+        }
+
+        // Bottom warm obsidian scrim anchoring the scrubber & floating silk capsules
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(240.dp)
+                .height(260.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
                         0.00f to Color.Transparent,
-                        0.48f to Color.Black.copy(alpha = 0.56f),
-                        1.00f to Color.Black.copy(alpha = 0.90f),
+                        0.42f to obsidian.copy(alpha = 0.62f),
+                        1.00f to obsidian.copy(alpha = 0.94f),
                     ),
                 ),
         )
 
-        // Modern Top-Left Item Info Block (Status Dot + Clear Logo + Title + Micro Chips + Synopsis)
-        val headerAlpha by animateFloatAsState(
-            targetValue = if (isScrubbing) 0.25f else 1f,
-            animationSpec = tween(160),
-            label = "pauseHeaderScrubDim",
-        )
-        val topRemainingSec = (durationSec - playerScrubberLabelPosition(positionSec, scrubPreviewSec, isScrubbing)).coerceAtLeast(0.0)
+        val currentLabelSec = playerScrubberLabelPosition(positionSec, scrubPreviewSec, isScrubbing)
+        val topRemainingSec = (durationSec - currentLabelSec).coerceAtLeast(0.0)
         val topEndTimeLabel = org.siloserver.silo.common.player.rememberPlayerEndTimeLabel(topRemainingSec, playbackSpeed)
-        Row(
+        val activeChapterIdx = remember(chapters, currentLabelSec) {
+            chapters.indexOfLast { currentLabelSec >= it.startSeconds }
+        }
+        val activeChapter = chapters.getOrNull(activeChapterIdx)
+
+        // Clean borderless Top-Right Wall Clock + Finish Time (ZERO corner-notched box!)
+        if (!topEndTimeLabel.isNullOrBlank()) {
+            val nowTimeLabel = remember(topEndTimeLabel) {
+                java.time.LocalTime.now().format(
+                    java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(
+                        end = org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset,
+                        top = org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset,
+                    )
+                    .graphicsLayer { alpha = headerAlpha },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                androidx.tv.material3.Text(
+                    text = nowTimeLabel,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TvPlayerChrome.Paper,
+                    maxLines = 1,
+                )
+                androidx.tv.material3.Text(
+                    text = "·",
+                    fontSize = 14.sp,
+                    color = TvPlayerChrome.Paper.copy(alpha = 0.34f),
+                    maxLines = 1,
+                )
+                androidx.tv.material3.Text(
+                    text = topEndTimeLabel,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TvPlayerChrome.Accent,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        // Plain typographic spec readout (no boxed monospace chips!)
+        val plainSpecLine = remember(metadataBadges, metadataLine) {
+            when {
+                metadataBadges.isNotEmpty() -> metadataBadges.joinToString("  ·  ")
+                !metadataLine.isNullOrBlank() -> metadataLine
+                else -> null
+            }
+        }
+
+        val resolvedLogoUrl = titleLogoUrl(clearLogoUrl)
+        var logoFailed by remember(resolvedLogoUrl) { mutableStateOf(false) }
+        val hasClearLogo = !resolvedLogoUrl.isNullOrBlank() && !logoFailed
+        val showEpisodeOrFallbackTitle = when {
+            !hasClearLogo -> title.isNotBlank()
+            !seriesTitle.isNullOrBlank() && title.isNotBlank() && !title.equals(seriesTitle, ignoreCase = true) -> true
+            else -> false
+        }
+
+        val crumbText = buildString {
+            append(if (isPaused) "PAUSED" else "PLAYING")
+            eyebrow?.takeIf { it.isNotBlank() }?.let {
+                append("  ·  ")
+                append(it.uppercase())
+            }
+        }
+
+        // STYLE 3: Editorial Pause Stage (lower-left above scrubber when paused; compact top-left when playing)
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopStart)
+                .align(if (isPaused) Alignment.BottomStart else Alignment.TopStart)
                 .padding(
                     start = org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset,
                     end = org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset,
-                    top = org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset,
+                    top = if (isPaused) 0.dp else org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset,
+                    bottom = if (isPaused) 146.dp else 0.dp,
                 )
+                .widthIn(max = 560.dp)
                 .graphicsLayer { alpha = headerAlpha },
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
+            verticalArrangement = Arrangement.spacedBy(if (isPaused) 9.dp else 6.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val crumbText = buildString {
-                    append(if (isPaused) "PAUSED" else "PLAYING")
-                    eyebrow?.takeIf { it.isNotBlank() }?.let {
-                        append("  ·  ")
-                        append(it.uppercase())
-                    }
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(if (isPaused) SiloPeach else Color(0xFF4ADE80)),
-                    )
-                    TvPageBreadcrumb(text = crumbText)
-                }
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (isPaused) SiloPeach else Color(0xFF4ADE80)),
+                )
+                TvPageBreadcrumb(text = crumbText)
+            }
 
-                val resolvedLogoUrl = titleLogoUrl(clearLogoUrl)
-                var logoFailed by remember(resolvedLogoUrl) { mutableStateOf(false) }
-                val hasClearLogo = !resolvedLogoUrl.isNullOrBlank() && !logoFailed
-                if (hasClearLogo) {
-                    val logoContext = LocalContext.current
-                    val logoRequest = remember(resolvedLogoUrl) {
-                        ImageRequest.Builder(logoContext)
-                            .data(resolvedLogoUrl)
-                            .crossfade(false)
-                            .trimTransparentLogo()
-                            .build()
-                    }
-                    AsyncImage(
-                        model = logoRequest,
-                        contentDescription = title,
-                        contentScale = ContentScale.Fit,
-                        alignment = Alignment.CenterStart,
-                        onError = { logoFailed = true },
-                        modifier = Modifier
-                            .padding(top = 2.dp)
-                            .widthIn(max = 320.dp)
-                            .heightIn(max = 56.dp),
-                    )
+            if (hasClearLogo) {
+                val logoContext = LocalContext.current
+                val logoRequest = remember(resolvedLogoUrl) {
+                    ImageRequest.Builder(logoContext)
+                        .data(resolvedLogoUrl)
+                        .crossfade(false)
+                        .trimTransparentLogo()
+                        .build()
                 }
-                val showEpisodeOrFallbackTitle = when {
-                    !hasClearLogo -> title.isNotBlank()
-                    !seriesTitle.isNullOrBlank() && title.isNotBlank() && !title.equals(seriesTitle, ignoreCase = true) -> true
-                    else -> false
-                }
-                if (showEpisodeOrFallbackTitle) {
-                    androidx.tv.material3.Text(
-                        text = title,
-                        style = if (hasClearLogo) {
-                            TvPlayerType.Title.copy(fontSize = 20.sp, lineHeight = 26.sp)
-                        } else {
-                            TvPlayerType.Title
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                AsyncImage(
+                    model = logoRequest,
+                    contentDescription = title,
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.CenterStart,
+                    onError = { logoFailed = true },
+                    modifier = Modifier
+                        .widthIn(max = 320.dp)
+                        .heightIn(max = if (isPaused) 58.dp else 44.dp),
+                )
+            }
 
-                if (metadataBadges.isNotEmpty()) {
-                    val badgeShape = RoundedCornerShape(6.dp)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        metadataBadges.forEach { badge ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(badgeShape)
-                                    .background(Color.White.copy(alpha = 0.08f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.14f), badgeShape)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                            ) {
-                                androidx.tv.material3.Text(
-                                    text = badge,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 10.sp,
-                                    letterSpacing = 0.7.sp,
-                                    color = Color.White.copy(alpha = 0.86f),
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    metadataLine?.takeIf { it.isNotBlank() }?.let { meta ->
-                        androidx.tv.material3.Text(
-                            text = meta,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.0.sp,
-                            color = TvPlayerChrome.Graphite,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+            if (showEpisodeOrFallbackTitle) {
+                androidx.tv.material3.Text(
+                    text = title,
+                    style = if (hasClearLogo) {
+                        TvPlayerType.Title.copy(fontSize = 19.sp, lineHeight = 24.sp)
+                    } else {
+                        TvPlayerType.Title.copy(fontSize = if (isPaused) 28.sp else 23.sp)
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
 
+            plainSpecLine?.let { specs ->
+                androidx.tv.material3.Text(
+                    text = specs,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TvPlayerChrome.Paper.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (isPaused) {
                 overview?.trim()?.takeIf { it.isNotBlank() }?.let { synopsis ->
                     androidx.tv.material3.Text(
                         text = synopsis,
-                        fontSize = 13.5.sp,
+                        fontSize = 13.sp,
                         lineHeight = 19.sp,
-                        color = Color.White.copy(alpha = 0.82f),
+                        color = TvPlayerChrome.Paper.copy(alpha = 0.76f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 520.dp),
+                    )
+                }
+
+                if (activeChapter != null) {
+                    val chapterPillShape = RoundedCornerShape(999.dp)
+                    Row(
                         modifier = Modifier
                             .padding(top = 2.dp)
-                            .widthIn(max = 580.dp),
-                    )
-                }
-            }
-            if (!topEndTimeLabel.isNullOrBlank()) {
-                val nowTimeLabel = remember(topEndTimeLabel) {
-                    java.time.LocalTime.now().format(
-                        java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US),
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .clip(SiloOpsCompactButtonShape)
-                        .background(OpsSurfaceTranslucent)
-                        .border(1.dp, OpsBorderIdle, SiloOpsCompactButtonShape)
-                        .siloOpsCornerNotch(visible = true, color = TvPlayerChrome.Accent.copy(alpha = 0.45f), notchSize = 6.dp)
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    androidx.tv.material3.Text(
-                        text = nowTimeLabel,
-                        style = TvPlayerType.Eyebrow.copy(
-                            color = Color.White,
-                        ),
-                        maxLines = 1,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(10.dp)
-                            .background(Color.White.copy(alpha = 0.22f)),
-                    )
-                    androidx.tv.material3.Text(
-                        text = topEndTimeLabel.uppercase(),
-                        style = TvPlayerType.Eyebrow.copy(
+                            .clip(chapterPillShape)
+                            .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.74f))
+                            .border(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderSubtle, chapterPillShape)
+                            .padding(horizontal = 13.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        androidx.tv.material3.Text(
+                            text = "CH ${activeChapterIdx + 1}",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.0.sp,
                             color = TvPlayerChrome.Accent,
-                        ),
-                        maxLines = 1,
-                    )
+                            maxLines = 1,
+                        )
+                        activeChapter.title.takeIf { it.isNotBlank() }?.let { chTitle ->
+                            androidx.tv.material3.Text(
+                                text = chTitle,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = TvPlayerChrome.Paper.copy(alpha = 0.86f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        androidx.tv.material3.Text(
+                            text = "·  ${formatScrubberTime(activeChapter.startSeconds)}",
+                            fontSize = 11.5.sp,
+                            color = TvPlayerChrome.Graphite,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
 
-        // SPLIT FLOATING GLASS CINEMA CONSOLE (Scrubber Beam over bottom gradient + Split Transport/Options Pills)
+        // BOTTOM CONSOLE (Obsidian Silk Chapter Scrubber + Floating Split Silk Capsules)
         val dockAlpha by animateFloatAsState(
-            targetValue = if (isScrubbing) 0.28f else 1f,
+            targetValue = if (isScrubbing) 0.22f else 1f,
             animationSpec = tween(160),
             label = "cinemaDockScrubDim",
         )
@@ -3783,22 +3833,15 @@ private fun TvPlayerIdleOverlay(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        0.00f to Color.Transparent,
-                        0.32f to Color(0x8806090F),
-                        1.00f to Color(0xEC06090F),
-                    ),
-                )
                 .padding(
                     start = org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset,
                     end = org.siloserver.silo.tv.ui.screens.detail.TvDetailHorizontalInset,
-                    top = 20.dp,
+                    top = 16.dp,
                     bottom = TvPlayerChrome.BottomInset,
                 ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Top of Console: Chapter-Notched Warm-Peach Scrubber (NO clip so preview card floats cleanly above!)
+            // Top of Console: Chapter-Segmented Silk Scrubber (NO clip so trickplay preview floats cleanly above!)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3843,7 +3886,7 @@ private fun TvPlayerIdleOverlay(
                 )
             }
 
-            // Bottom of Console: Split Frosted Glass Transport & Quick-Control Pills
+            // Bottom of Console: Split Floating Obsidian Silk Pill Capsules
             TvPlayerTransportCluster(
                 modifier = Modifier
                     .zIndex(2f)
@@ -3851,9 +3894,13 @@ private fun TvPlayerIdleOverlay(
                     .onFocusChanged { transportHasFocus = it.hasFocus },
                 subtitlesValue = subtitlesValue,
                 audioValue = audioValue,
+                qualityValue = qualityValue,
+                aspectValue = aspectValue,
                 optionsValue = optionsValue,
                 subtitleOptions = subtitleOptions,
                 audioOptions = audioOptions,
+                qualityOptions = qualityOptions,
+                aspectOptions = aspectOptions,
                 chapterOptions = chapterOptions,
                 quickOptions = quickOptions,
                 statsOptions = statsOptions,

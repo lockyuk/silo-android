@@ -262,18 +262,18 @@ fun TvPlayerScrubber(
 
     val trackHeight by animateDpAsState(
         targetValue = when {
-            isTimelineScrubbing -> 5.5.dp
-            isFocused -> 4.5.dp
-            else -> 3.5.dp
+            isTimelineScrubbing -> 7.5.dp
+            isFocused -> 6.dp
+            else -> 4.5.dp
         },
         animationSpec = tween(120),
         label = "scrubberTrackHeight",
     )
     val puckSize by animateDpAsState(
         targetValue = when {
-            isTimelineScrubbing -> 13.dp
-            isFocused -> 12.dp
-            else -> 10.dp
+            isTimelineScrubbing -> 14.dp
+            isFocused -> 13.dp
+            else -> 11.dp
         },
         animationSpec = tween(120),
         label = "scrubberPuckSize",
@@ -479,8 +479,8 @@ fun TvPlayerScrubber(
                 )
             }
 
-            // Modern luminous solid Warm Peach playhead dot with subtle outer halo.
-            val haloSize = puckSize + if (isFocused || isTimelineScrubbing) 8.dp else 6.dp
+            // Luminous Warm Ivory playhead orb with brushed champagne halo.
+            val haloSize = puckSize + if (isFocused || isTimelineScrubbing) 10.dp else 7.dp
             val haloSizePx = with(density) { haloSize.toPx() }
             Box(
                 modifier = Modifier
@@ -495,7 +495,7 @@ fun TvPlayerScrubber(
                     .clip(CircleShape)
                     .background(
                         TvPlayerChrome.Accent.copy(
-                            alpha = if (isFocused || isTimelineScrubbing) 0.28f else 0.18f,
+                            alpha = if (isFocused || isTimelineScrubbing) 0.32f else 0.20f,
                         ),
                     ),
                 contentAlignment = Alignment.Center,
@@ -504,16 +504,16 @@ fun TvPlayerScrubber(
                     modifier = Modifier
                         .size(puckSize)
                         .clip(CircleShape)
-                        .background(TvPlayerChrome.Accent),
+                        .background(TvPlayerChrome.Paper),
                 )
             }
 
             if (isScrubbing && previewThumbnail != null) {
                 var cardSize by remember { mutableStateOf(IntSize.Zero) }
-                val liftPx = with(density) { (if (autoSeekRate != 0) 52.dp else 22.dp).toPx() }
-                val cardShape = SiloOpsPanelShape
+                val liftPx = with(density) { (if (autoSeekRate != 0) 50.dp else 26.dp).toPx() }
+                val cardShape = RoundedCornerShape(14.dp)
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    horizontalAlignment = Alignment.Start,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .wrapContentSize(unbounded = true)
@@ -524,56 +524,50 @@ fun TvPlayerScrubber(
                             IntOffset(x, -(liftPx + cardSize.height / 2f).roundToInt())
                         }
                         .clip(cardShape)
-                        .background(OpsSurface)
-                        .border(1.5.dp, TvPlayerChrome.Accent, cardShape)
-                        .padding(5.dp),
+                        .background(Color(0xF0141210))
+                        .border(1.5.dp, TvPlayerChrome.Accent.copy(alpha = 0.55f), cardShape),
                 ) {
-                    Box {
+                    Box(modifier = Modifier.size(196.dp, 110.dp)) {
                         Image(
                             bitmap = previewThumbnail,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(176.dp, 99.dp)
-                                .clip(SiloOpsCardShape),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .width(196.dp)
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = formatScrubberTime(scrubPreviewSec),
+                            style = TvPlayerType.Time.copy(color = TvPlayerChrome.Paper),
+                            maxLines = 1,
                         )
                         if (activeChapter != null) {
-                            val cardChapterLabel = buildString {
-                                append("CH ")
-                                append(activeChapterIndex + 1)
-                                activeChapter.title?.takeIf { it.isNotBlank() }?.let {
-                                    append(" · ")
-                                    append(it.uppercase())
-                                }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(6.dp)
-                                    .clip(SiloOpsCompactButtonShape)
-                                    .background(OpsSurfaceTranslucent)
-                                    .border(1.dp, TvPlayerChrome.Accent.copy(alpha = 0.45f), SiloOpsCompactButtonShape)
-                                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = cardChapterLabel,
-                                    style = TvPlayerType.Chip.copy(color = TvPlayerChrome.Accent),
-                                    maxLines = 1,
-                                )
-                            }
+                            val chLabel = activeChapter.title?.takeIf { it.isNotBlank() }
+                                ?.let { "CH ${activeChapterIndex + 1} · $it" }
+                                ?: "CH ${activeChapterIndex + 1}"
+                            Text(
+                                text = chLabel,
+                                style = TvPlayerType.Eyebrow.copy(
+                                    color = TvPlayerChrome.Accent,
+                                ),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
-                    Text(
-                        text = formatScrubberTime(scrubPreviewSec),
-                        style = TvPlayerType.Time.copy(color = TvPlayerChrome.Accent),
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
                 }
             }
 
             if (autoSeekRate != 0) {
                 var chipWidthPx by remember { mutableStateOf(0) }
-                val chipLiftPx = with(density) { 40.dp.roundToPx() }
+                val chipLiftPx = with(density) { 42.dp.roundToPx() }
                 TvScrubberAutoSeekChip(
                     rate = autoSeekRate,
                     modifier = Modifier
@@ -642,12 +636,12 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTvSegmentedTrac
 
 @Composable
 private fun TvScrubberAutoSeekChip(rate: Int, modifier: Modifier = Modifier) {
+    val pillShape = RoundedCornerShape(999.dp)
     Row(
         modifier = modifier
-            .clip(SiloOpsCompactButtonShape)
-            .background(TvPlayerChrome.Accent)
-            .border(1.dp, TvPlayerChrome.Accent, SiloOpsCompactButtonShape)
-            .padding(horizontal = 9.dp, vertical = 3.dp),
+            .clip(pillShape)
+            .background(TvPlayerChrome.Paper)
+            .padding(horizontal = 10.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -658,7 +652,7 @@ private fun TvScrubberAutoSeekChip(rate: Int, modifier: Modifier = Modifier) {
             modifier = Modifier.size(12.dp),
         )
         Text(
-            text = "${abs(rate)}x", // i18n-ignore
+            text = "${abs(rate)}×", // i18n-ignore
             color = TvPlayerChrome.Ink,
             maxLines = 1,
             softWrap = false,
