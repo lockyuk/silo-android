@@ -16,6 +16,7 @@ class TvSettingsCategoryTest {
                 TvSettingsCategory.Diagnostics,
                 TvSettingsCategory.Server,
                 TvSettingsCategory.AdminRequests,
+                TvSettingsCategory.ServerMaintenance,
             ),
             TvSettingsCategory.entries,
         )
@@ -32,6 +33,7 @@ class TvSettingsCategoryTest {
                 TvSettingsCategory.Diagnostics,
                 TvSettingsCategory.Server,
                 TvSettingsCategory.AdminRequests,
+                TvSettingsCategory.ServerMaintenance,
             ),
             tvSettingsVisibleCategories(diagnosticsEligible = true, isAdmin = true),
         )

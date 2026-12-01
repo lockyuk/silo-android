@@ -42,6 +42,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.MonitorHeart
@@ -461,6 +462,15 @@ internal enum class TvSettingsCategory(
         railDescriptionOverride = "Approve, decline & retry",
         blurbOverride = "Review incoming media requests and approve, decline, retry, or cancel submissions.",
     ),
+    ServerMaintenance(
+        title = CommonR.string.settings_category_server,
+        railDescription = CommonR.string.settings_rail_server,
+        blurb = CommonR.string.settings_blurb_server,
+        icon = Icons.Outlined.Build,
+        titleOverride = "Server Maintenance",
+        railDescriptionOverride = "Tasks, scans & backups",
+        blurbOverride = "Run scheduled jobs, library scans, snapshots, and server restarts.",
+    ),
 }
 
 @Composable
@@ -485,7 +495,9 @@ internal fun tvSettingsVisibleCategories(
     TvSettingsCategory.entries.filter {
         when (it) {
             TvSettingsCategory.Diagnostics -> diagnosticsEligible
-            TvSettingsCategory.AdminRequests -> isAdmin
+            TvSettingsCategory.AdminRequests,
+            TvSettingsCategory.ServerMaintenance,
+                -> isAdmin
             else -> true
         }
     }
@@ -1123,6 +1135,9 @@ private fun SettingsDetailPane(
                 onManageServers = onManageServers,
             )
             TvSettingsCategory.AdminRequests -> TvAdminRequestsPane(
+                firstFocusRequester = detailFocusRequester,
+            )
+            TvSettingsCategory.ServerMaintenance -> TvServerMaintenancePane(
                 firstFocusRequester = detailFocusRequester,
             )
         }

@@ -120,4 +120,5 @@ val networkModule = module {
     single { FanartPluginV2Api(get(), get()) }
     single { AutomationPluginV2Api(get(), get()) }
     single { AdminRequestsV2Api(get(), get()) }
+    single { AdminMaintenanceV2Api(get(), get()) }
 }
