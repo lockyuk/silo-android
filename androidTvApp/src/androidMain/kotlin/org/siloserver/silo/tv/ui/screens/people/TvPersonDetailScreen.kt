@@ -122,15 +122,15 @@ import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import java.time.LocalDate
 import java.util.Locale
 
-private val FilmographyBg = Color(0xFF080B10)
-private val FilmographyGlassPanel = Color(0xFF0E141D).copy(alpha = 0.88f)
-private val FilmographyGlassBorder = Color.White.copy(alpha = 0.12f)
+private val FilmographyBg = Color(0xFF0B0D12)
+private val FilmographyGlassPanel = Color(0xFF0E1117).copy(alpha = 0.94f)
+private val FilmographyGlassBorder = Color.White.copy(alpha = 0.10f)
 private val FilmographyMutedMono = Color(0xFF9AA7BB)
 private val FilmographyDimMono = Color(0xFF8D99AB)
 private val FilmographyBodyText = Color(0xFFD3DBEA)
 private val FilmographyMetaText = Color(0xFFC9D3E3)
-private val FilmographyDivider = Color.White.copy(alpha = 0.14f)
-private val FilmographyActiveInk = Color(0xFF0A0E14)
+private val FilmographyDivider = Color.White.copy(alpha = 0.12f)
+private val FilmographyActiveInk = Color(0xFF0B0D12)
 
 private sealed class FilmographyEntry(val key: String) {
     data class YearHeader(val label: String, val position: Int) : FilmographyEntry("yr_${label}_$position")

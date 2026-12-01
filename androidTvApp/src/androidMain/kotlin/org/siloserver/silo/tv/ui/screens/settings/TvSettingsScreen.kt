@@ -41,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.MonitorHeart
@@ -83,6 +84,7 @@ import org.siloserver.silo.tv.ui.components.TvDialogAction
 import org.siloserver.silo.tv.ui.components.TvDialogActionStyle
 import org.siloserver.silo.tv.ui.components.TvSignOutDialog
 import org.siloserver.silo.tv.ui.components.TvTextInputDialog
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import org.siloserver.silo.tv.ui.components.tvDialogSurface
 import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
 import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
@@ -273,10 +275,12 @@ fun TvSettingsScreen(
     // tvOS parity: eligibility can flip while Settings is open (profile switch,
     // server capability refresh). Falling back keeps the pane and the rail in
     // agreement instead of stranding focus in a category that just vanished.
-    LaunchedEffect(diagnosticsState.profileEligible) {
+    val isAdmin = state.user?.role?.equals("admin", ignoreCase = true) == true
+    LaunchedEffect(diagnosticsState.profileEligible, isAdmin) {
         val fallback = tvSettingsCategoryForEligibility(
-            selectedCategory,
-            diagnosticsState.profileEligible,
+            current = selectedCategory,
+            diagnosticsEligible = diagnosticsState.profileEligible,
+            isAdmin = isAdmin,
         )
         if (fallback == selectedCategory) return@LaunchedEffect
         selectedCategory = fallback
@@ -405,6 +409,9 @@ internal enum class TvSettingsCategory(
     @StringRes val railDescription: Int,
     @StringRes val blurb: Int,
     val icon: ImageVector,
+    val titleOverride: String? = null,
+    val railDescriptionOverride: String? = null,
+    val blurbOverride: String? = null,
 ) {
     General(
         title = CommonR.string.settings_general,
@@ -442,15 +449,42 @@ internal enum class TvSettingsCategory(
         blurb = CommonR.string.settings_blurb_server,
         icon = Icons.Outlined.Dns,
     ),
+    AdminRequests(
+        title = CommonR.string.settings_category_server,
+        railDescription = CommonR.string.settings_rail_server,
+        blurb = CommonR.string.settings_blurb_server,
+        icon = Icons.Outlined.AdminPanelSettings,
+        titleOverride = "Admin Requests",
+        railDescriptionOverride = "Approve, decline & retry",
+        blurbOverride = "Review incoming media requests and approve, decline, retry, or cancel submissions.",
+    ),
 }
+
+@Composable
+private fun TvSettingsCategory.resolvedTitle(): String = titleOverride ?: stringResource(title)
+
+@Composable
+private fun TvSettingsCategory.resolvedRailDescription(): String =
+    railDescriptionOverride ?: stringResource(railDescription)
+
+@Composable
+private fun TvSettingsCategory.resolvedBlurb(): String = blurbOverride ?: stringResource(blurb)
 
 /**
  * tvOS `visibleCategories`: Diagnostics is hidden outright for a profile that
  * may not manage diagnostics (a kids profile, or a server that hides it).
+ * AdminRequests is visible only when an admin user is signed in.
  */
-internal fun tvSettingsVisibleCategories(diagnosticsEligible: Boolean): List<TvSettingsCategory> =
+internal fun tvSettingsVisibleCategories(
+    diagnosticsEligible: Boolean,
+    isAdmin: Boolean = false,
+): List<TvSettingsCategory> =
     TvSettingsCategory.entries.filter {
-        it != TvSettingsCategory.Diagnostics || diagnosticsEligible
+        when (it) {
+            TvSettingsCategory.Diagnostics -> diagnosticsEligible
+            TvSettingsCategory.AdminRequests -> isAdmin
+            else -> true
+        }
     }
 
 /**
@@ -461,8 +495,9 @@ internal fun tvSettingsVisibleCategories(diagnosticsEligible: Boolean): List<TvS
 internal fun tvSettingsCategoryForEligibility(
     current: TvSettingsCategory,
     diagnosticsEligible: Boolean,
+    isAdmin: Boolean = false,
 ): TvSettingsCategory =
-    if (current in tvSettingsVisibleCategories(diagnosticsEligible)) {
+    if (current in tvSettingsVisibleCategories(diagnosticsEligible, isAdmin)) {
         current
     } else {
         TvSettingsCategory.General
@@ -563,9 +598,13 @@ private fun SettingsSplitLayout(
             verticalAlignment = Alignment.Top,
         ) {
         val smokedGlassShape = SiloOpsPanelShape
+        val isAdmin = state.user?.role?.equals("admin", ignoreCase = true) == true
         SettingsRail(
             state = state,
-            visibleCategories = tvSettingsVisibleCategories(diagnosticsState.profileEligible),
+            visibleCategories = tvSettingsVisibleCategories(
+                diagnosticsEligible = diagnosticsState.profileEligible,
+                isAdmin = isAdmin,
+            ),
             selectedCategory = selectedCategory,
             categoryFocusRequesters = categoryFocusRequesters,
             detailFocusRequester = detailFocusRequester,
@@ -702,6 +741,24 @@ private fun SettingsRail(
         )
         Spacer(modifier = Modifier.height(9.dp))
         visibleCategories.forEach { category ->
+            if (category == TvSettingsCategory.AdminRequests) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 2.dp, start = 12.dp, end = 12.dp)
+                        .height(1.dp)
+                        .background(Color.White.copy(alpha = 0.08f)),
+                )
+                Text(
+                    text = "ADMINISTRATION · ADMIN ONLY",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.0.sp,
+                    color = SiloPeach,
+                    modifier = Modifier.padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+                )
+            }
             SettingsRailCategoryRow(
                 category = category,
                 selected = category == selectedCategory && !railActionHasFocus,
@@ -752,7 +809,8 @@ private fun SettingsRailCategoryRow(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val foreground = if (isFocused) FocusedContent else Color.White
+    val foreground = Color.White
+    val focusedGraphite = Color(0xFF1A202C)
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
@@ -760,10 +818,10 @@ private fun SettingsRailCategoryRow(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) SiloPeach.copy(alpha = 0.14f) else Color.Transparent,
             contentColor = Color.White,
-            focusedContainerColor = FocusedContainer,
-            focusedContentColor = FocusedContent,
-            pressedContainerColor = FocusedContainer,
-            pressedContentColor = FocusedContent,
+            focusedContainerColor = focusedGraphite,
+            focusedContentColor = Color.White,
+            pressedContainerColor = focusedGraphite,
+            pressedContentColor = Color.White,
         ),
         border = ClickableSurfaceDefaults.border(
             border = if (selected) {
@@ -771,13 +829,14 @@ private fun SettingsRailCategoryRow(
             } else {
                 Border.None
             },
-            focusedBorder = Border.None,
-            pressedBorder = Border.None,
+            focusedBorder = Border(BorderStroke(1.5.dp, SiloPeach.copy(alpha = 0.72f)), shape = RowShape),
+            pressedBorder = Border(BorderStroke(1.5.dp, SiloPeach.copy(alpha = 0.72f)), shape = RowShape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
         modifier = (focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
             .fillMaxWidth()
             .height(RailRowHeight)
+            .siloOpsCornerNotch(visible = isFocused || selected, color = SiloPeach)
             .focusProperties {
                 right = rightFocusRequester ?: FocusRequester.Default
             }
@@ -794,8 +853,7 @@ private fun SettingsRailCategoryRow(
                 imageVector = category.icon,
                 contentDescription = null,
                 tint = when {
-                    isFocused -> FocusedContent
-                    selected -> SiloPeach
+                    isFocused || selected -> SiloPeach
                     else -> Color.White.copy(alpha = 0.78f)
                 },
                 modifier = Modifier.size(17.dp),
@@ -804,7 +862,7 @@ private fun SettingsRailCategoryRow(
                 // One line each: the row is a fixed height, so a wrapped
                 // description at a large font scale would be cut off mid-line.
                 Text(
-                    text = stringResource(category.title),
+                    text = category.resolvedTitle(),
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 18.sp),
                     fontWeight = FontWeight.Medium,
                     color = foreground,
@@ -813,9 +871,9 @@ private fun SettingsRailCategoryRow(
                 )
                 // TV text keeps its 14sp floor, a little above tvOS's 16pt.
                 Text(
-                    text = stringResource(category.railDescription),
+                    text = category.resolvedRailDescription(),
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, lineHeight = 17.sp),
-                    color = foreground.copy(alpha = 0.62f),
+                    color = foreground.copy(alpha = if (isFocused) 0.78f else 0.62f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -827,12 +885,10 @@ private fun SettingsRailCategoryRow(
                         .getBoolean("emailPluginEnabled", true)
                 }
                 val badgeBg = when {
-                    isFocused -> FocusedContent.copy(alpha = 0.14f)
                     emailOn -> Color(0xFF4FD08A).copy(alpha = 0.16f)
                     else -> Color.White.copy(alpha = 0.08f)
                 }
                 val badgeFg = when {
-                    isFocused -> FocusedContent
                     emailOn -> Color(0xFF4FD08A)
                     else -> Color.White.copy(alpha = 0.56f)
                 }
@@ -1064,6 +1120,9 @@ private fun SettingsDetailPane(
                 firstFocusRequester = detailFocusRequester,
                 onManageServers = onManageServers,
             )
+            TvSettingsCategory.AdminRequests -> TvAdminRequestsPane(
+                firstFocusRequester = detailFocusRequester,
+            )
         }
       }
     }
@@ -1077,8 +1136,8 @@ private fun SettingsDetailPane(
 private fun SettingsPaneHeader(category: TvSettingsCategory) {
     SettingsPaneHeader(
         icon = category.icon,
-        title = stringResource(category.title),
-        blurb = stringResource(category.blurb),
+        title = category.resolvedTitle(),
+        blurb = category.resolvedBlurb(),
     )
 }
 

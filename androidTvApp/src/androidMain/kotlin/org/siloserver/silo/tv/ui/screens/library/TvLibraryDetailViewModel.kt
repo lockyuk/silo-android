@@ -56,6 +56,8 @@ enum class TvLibraryTab {
     Genres,
     Alphabet,
     RecentlyAdded,
+    Premieres,
+    TopRated,
     Authors,
     Series,
 }
@@ -366,7 +368,9 @@ class TvLibraryDetailViewModel(
             TvLibraryTab.Browse,
             TvLibraryTab.Genres,
             TvLibraryTab.Alphabet,
-            TvLibraryTab.RecentlyAdded -> {
+            TvLibraryTab.RecentlyAdded,
+            TvLibraryTab.Premieres,
+            TvLibraryTab.TopRated -> {
                 if (!loadedFilters) loadFilters()
                 if (!loadedBrowse || filterChanged || state.selectedTab != tab) loadBrowse(reset = true)
             }
@@ -805,7 +809,9 @@ class TvLibraryDetailViewModel(
             TvLibraryTab.Browse,
             TvLibraryTab.Genres,
             TvLibraryTab.Alphabet,
-            TvLibraryTab.RecentlyAdded -> {
+            TvLibraryTab.RecentlyAdded,
+            TvLibraryTab.Premieres,
+            TvLibraryTab.TopRated -> {
                 loadFilters()
                 loadBrowse(reset = true)
             }
@@ -1426,6 +1432,22 @@ class TvLibraryDetailViewModel(
                 genre = null,
                 namePrefix = null,
                 sort = TvLibrarySortOption.DateAdded.wireValue,
+                order = "desc",
+                queryGroups = emptyList(),
+                facetSelection = TvCatalogFacetSelection(),
+            )
+            TvLibraryTab.Premieres -> copy(
+                genre = null,
+                namePrefix = null,
+                sort = CatalogSortField.ReleaseDate.wireValue,
+                order = "desc",
+                queryGroups = emptyList(),
+                facetSelection = TvCatalogFacetSelection(),
+            )
+            TvLibraryTab.TopRated -> copy(
+                genre = null,
+                namePrefix = null,
+                sort = CatalogSortField.ImdbRating.wireValue,
                 order = "desc",
                 queryGroups = emptyList(),
                 facetSelection = TvCatalogFacetSelection(),

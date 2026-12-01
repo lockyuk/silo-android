@@ -23,16 +23,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import org.siloserver.silo.model.catalog.BrowseItem
 import org.siloserver.silo.model.section.ResolvedSection
 import org.siloserver.silo.model.section.SectionCollectionCard
 import org.siloserver.silo.model.section.SectionItem
+import org.siloserver.silo.network.ApiResult
+import org.siloserver.silo.repository.CollectionRepository
 import org.siloserver.silo.tv.data.preferences.TvHomeSectionPreferences
+import org.siloserver.silo.tv.data.preferences.TvSubMenuPreferences
 import org.siloserver.silo.tv.ui.components.TvErrorScreen
 import org.siloserver.silo.tv.ui.components.TvLoadingScreen
 import org.siloserver.silo.tv.ui.components.TvMediaCardActions
@@ -50,6 +55,25 @@ import androidx.compose.ui.res.stringResource
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.i18n.UiText
 import org.siloserver.silo.common.i18n.text
+
+private fun BrowseItem.toHomeSectionItem(): SectionItem = SectionItem(
+    contentId = contentId,
+    type = type,
+    title = title,
+    year = year,
+    genres = genres,
+    status = status,
+    ratingImdb = ratingImdb,
+    ratingTmdb = ratingTmdb,
+    contentRating = contentRating,
+    overlaySummary = overlaySummary,
+    overview = overview,
+    posterUrl = posterUrl,
+    posterThumbhash = posterThumbhash,
+    backdropUrl = backdropUrl,
+    backdropThumbhash = backdropThumbhash,
+    userState = userState,
+)
 
 internal fun shouldShowHomeEmptyState(
     isLoading: Boolean,
@@ -92,12 +116,53 @@ fun TvHomeScreen(
      */
     homeCollectionLibraryIds: Set<Int>? = null,
     viewModel: HomeViewModel = koinViewModel(),
+    collectionRepository: CollectionRepository = koinInject(),
 ) {
+    val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     val homeSectionPreferences: TvHomeSectionPreferences = koinInject()
     val homeSectionPreferenceState by homeSectionPreferences.state.collectAsState()
-    val normalizedSections = remember(state.sections, homeCollectionLibraryIds) {
-        state.sections.normalizeTvHomeSections().withTvShownCollections(homeCollectionLibraryIds)
+    val subMenuState by TvSubMenuPreferences.state.collectAsState()
+    var pinnedCollectionSections by remember { mutableStateOf<List<ResolvedSection>>(emptyList()) }
+
+    LaunchedEffect(context) {
+        TvSubMenuPreferences.init(context)
+    }
+
+    LaunchedEffect(subMenuState.pinnedSmartCollectionIds, collectionRepository) {
+        val pinnedIds = subMenuState.pinnedSmartCollectionIds
+        if (pinnedIds.isEmpty()) {
+            pinnedCollectionSections = emptyList()
+            return@LaunchedEffect
+        }
+        val listResult = collectionRepository.listCollections()
+        val collectionsById = when (listResult) {
+            is ApiResult.Success -> listResult.data.collections.associateBy { it.id }
+            else -> emptyMap()
+        }
+        val resolved = pinnedIds.mapNotNull { colId ->
+            val col = collectionsById[colId] ?: return@mapNotNull null
+            val pageResult = collectionRepository.getItems(collectionId = col.id, limit = 24)
+            val items = when (pageResult) {
+                is ApiResult.Success -> pageResult.data.catalog.items.map { it.toHomeSectionItem() }
+                else -> emptyList()
+            }
+            if (items.isEmpty()) return@mapNotNull null
+            ResolvedSection(
+                id = "smart_collection_${col.id}",
+                sectionType = "collection",
+                title = col.name,
+                itemLimit = 24,
+                totalCount = items.size,
+                isCustom = true,
+                items = items,
+            )
+        }
+        pinnedCollectionSections = resolved
+    }
+
+    val normalizedSections = remember(state.sections, homeCollectionLibraryIds, pinnedCollectionSections) {
+        state.sections.normalizeTvHomeSections().withTvShownCollections(homeCollectionLibraryIds) + pinnedCollectionSections
     }
     val visibleSections = remember(normalizedSections, homeSectionPreferenceState.layout) {
         TvHomeSectionPreferences.arrange(

@@ -126,8 +126,10 @@ object TvTopMenuLayout {
     val trailingInset: Dp = TvSkyline.safeAreaX
     val profileMenuTopInset: Dp = TvSkyline.dropdownTopInset
 
-    /** Top clearance below the collapsed top-middle drop-down marker. */
-    val contentTopInset: Dp = 28.dp
+    /** Top clearance in Arctic Cinema layout (top bar replaced by left rail). */
+    val contentTopInset: Dp = 14.dp
+    /** Width reserved on the left for the collapsed Arctic Cinema icon rail. */
+    val leftRailInset: Dp = 52.dp
 }
 
 private sealed class TvTopMenuFocus {

@@ -96,9 +96,9 @@ fun TvHeroActionPill(
     val isFocused by interactionSource.collectIsFocusedAsState()
     val (baseRestBg, restFg, baseRestBorder) = when (variant) {
         TvPillVariant.Filled -> Triple(
-            SiloPeach,
-            DarkOnPrimary,
-            SiloPeachBright.copy(alpha = 0.65f),
+            Color(0xFF181D27),
+            Color.White,
+            SiloPeach.copy(alpha = 0.72f),
         )
         TvPillVariant.Hollow -> Triple(
             OpsSurfaceTranslucent,
@@ -111,8 +111,8 @@ fun TvHeroActionPill(
             OpsBorderIdle.copy(alpha = 0.55f),
         )
     }
-    val restBg = if (selected) SiloPeach.copy(alpha = 0.20f) else baseRestBg
-    val restBorder = if (selected) SiloPeach.copy(alpha = 0.72f) else baseRestBorder
+    val restBg = if (selected) SiloPeach.copy(alpha = 0.18f) else baseRestBg
+    val restBorder = if (selected) SiloPeach.copy(alpha = 0.75f) else baseRestBorder
     val effectiveRestFg = if (selected && variant != TvPillVariant.Filled) SiloPeach else restFg
 
     val pillShape = SiloOpsButtonShape
@@ -126,8 +126,9 @@ fun TvHeroActionPill(
         TvPillVariant.Hollow -> 22.dp
         TvPillVariant.Ghost -> 16.dp
     }
-    val focusedBg = if (variant == TvPillVariant.Filled) SiloPeachBright else FocusedContainer
-    val focusedBorderWidth = focusedBorderWidthOverride ?: 1.2.dp
+    val focusedBg = Color(0xFF1C222E)
+    val focusedFg = Color.White
+    val focusedBorderWidth = focusedBorderWidthOverride ?: 1.5.dp
 
     Surface(
         onClick = onClick,
@@ -138,9 +139,9 @@ fun TvHeroActionPill(
             containerColor = restBg,
             contentColor = effectiveRestFg,
             focusedContainerColor = focusedBg,
-            focusedContentColor = FocusedContent,
+            focusedContentColor = focusedFg,
             pressedContainerColor = focusedBg,
-            pressedContentColor = FocusedContent,
+            pressedContentColor = focusedFg,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
@@ -163,7 +164,7 @@ fun TvHeroActionPill(
         glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
         modifier = modifier
             .siloOpsCornerNotch(
-                visible = !isFocused && variant != TvPillVariant.Filled,
+                visible = isFocused || variant == TvPillVariant.Filled,
                 color = SiloPeach,
                 notchSize = 7.dp,
             )
@@ -215,7 +216,7 @@ fun TvHeroActionPill(
                 Text(
                     text = label,
                     style = labelStyle.copy(platformStyle = SiloOpsAlignedPlatformStyle),
-                    color = (if (isFocused) FocusedContent else effectiveRestFg).copy(alpha = if (enabled) 1f else 0.48f),
+                    color = (if (isFocused) focusedFg else effectiveRestFg).copy(alpha = if (enabled) 1f else 0.48f),
                     maxLines = 1,
                 )
             }

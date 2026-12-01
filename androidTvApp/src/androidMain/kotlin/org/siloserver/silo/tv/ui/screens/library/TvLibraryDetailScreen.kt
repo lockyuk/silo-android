@@ -238,7 +238,9 @@ fun TvLibraryDetailScreen(
                 showAlphabetRail = true,
                 onContentUpFallbackChanged = onContentUpFallbackChanged,
             )
-            TvLibraryTab.RecentlyAdded -> LibraryTab(
+            TvLibraryTab.RecentlyAdded,
+            TvLibraryTab.Premieres,
+            TvLibraryTab.TopRated -> LibraryTab(
                 state = state,
                 onItemClick = onItemClick,
                 onJumpToLetter = viewModel::onJumpToAlphabetLetter,
@@ -247,6 +249,14 @@ fun TvLibraryDetailScreen(
                 onLoadMore = viewModel::loadMoreBrowse,
                 onRetry = viewModel::retryBrowse,
                 onInitialContentFocus = onInitialContentFocus,
+                showAlphabetRail = true,
+                showBrowseControls = true,
+                onSortKeySelected = viewModel::onSortKeySelected,
+                onFacetSelectionApplied = viewModel::onFacetSelectionApplied,
+                onPreserveFiltersChanged = viewModel::onPreserveFiltersChanged,
+                onShowPosterLabelsChanged = viewModel::onShowPosterLabelsChanged,
+                onContentUpFallbackChanged = onContentUpFallbackChanged,
+                onShuffle = onShuffleLibrary,
             )
             TvLibraryTab.Authors -> {
                 if (state.selectedAudiobookGroup == null) {

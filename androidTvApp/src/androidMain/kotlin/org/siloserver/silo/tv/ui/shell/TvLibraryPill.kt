@@ -5,7 +5,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.graphics.vector.ImageVector
 import org.siloserver.silo.common.R as CommonR
 
@@ -29,6 +31,8 @@ enum class TvLibraryPill {
     Genres,
     Alphabet,
     RecentlyAdded,
+    Premieres,
+    TopRated,
     Authors,
     Series;
 
@@ -41,7 +45,7 @@ enum class TvLibraryPill {
             Browse -> CommonR.string.library_browse
             Genres -> CommonR.string.menu_section_genres
             Alphabet -> CommonR.string.menu_section_alphabet
-            RecentlyAdded -> CommonR.string.menu_section_recentlyAdded
+            RecentlyAdded, Premieres, TopRated -> CommonR.string.menu_section_recentlyAdded
             Authors -> CommonR.string.menu_section_authors
             Series -> CommonR.string.menu_section_bookSeries
         }
@@ -55,6 +59,8 @@ enum class TvLibraryPill {
             Genres -> Icons.Filled.AutoAwesome
             Alphabet -> Icons.Filled.GridView
             RecentlyAdded -> Icons.Filled.AutoAwesome
+            Premieres -> Icons.Filled.NewReleases
+            TopRated -> Icons.Filled.Star
             Authors -> Icons.Filled.Person
             Series -> Icons.Filled.Collections
         }

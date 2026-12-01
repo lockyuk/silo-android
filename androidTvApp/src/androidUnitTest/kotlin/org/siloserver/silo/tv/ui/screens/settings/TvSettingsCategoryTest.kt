@@ -6,8 +6,7 @@ import kotlin.test.assertEquals
 class TvSettingsCategoryTest {
     @Test
     fun diagnosticsSitsBetweenSubtitlesAndServer() {
-        // tvOS TVSettingsCategory order — the rail should read the same on both
-        // platforms.
+        // tvOS TVSettingsCategory order plus admin-only moderation at the end.
         assertEquals(
             listOf(
                 TvSettingsCategory.General,
@@ -16,8 +15,25 @@ class TvSettingsCategoryTest {
                 TvSettingsCategory.Notifications,
                 TvSettingsCategory.Diagnostics,
                 TvSettingsCategory.Server,
+                TvSettingsCategory.AdminRequests,
             ),
             TvSettingsCategory.entries,
+        )
+    }
+
+    @Test
+    fun adminRequestsRequiresAdminRole() {
+        assertEquals(
+            listOf(
+                TvSettingsCategory.General,
+                TvSettingsCategory.Playback,
+                TvSettingsCategory.Subtitles,
+                TvSettingsCategory.Notifications,
+                TvSettingsCategory.Diagnostics,
+                TvSettingsCategory.Server,
+                TvSettingsCategory.AdminRequests,
+            ),
+            tvSettingsVisibleCategories(diagnosticsEligible = true, isAdmin = true),
         )
     }
 

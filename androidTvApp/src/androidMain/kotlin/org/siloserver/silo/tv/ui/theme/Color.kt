@@ -21,13 +21,13 @@ val SiloOnSurface = Color(0xFFF5F3F0)
 // 0.78: 10-ft legibility floor for supporting copy on obsidian backdrops.
 val SiloSecondaryText = Color(0xFFEAE5DF).copy(alpha = 0.78f)
 
-val DarkBackground = Color(0xFF0A0C11)
-val DarkSurface = Color(0xFF10131B)
-val DarkSurfaceVariant = Color(0xFF161B25)
-val DarkSurfaceElevated = Color(0xFF1C222F)
+val DarkBackground = Color(0xFF0B0D12)
+val DarkSurface = Color(0xFF10131A)
+val DarkSurfaceVariant = Color(0xFF141820)
+val DarkSurfaceElevated = Color(0xFF191E29)
 
-val GlassSurface = Color(0xFF121621).copy(alpha = 0.86f)
-val GlassSurfaceLight = Color(0xFF1B2130).copy(alpha = 0.84f)
+val GlassSurface = Color(0xFF11141B).copy(alpha = 0.92f)
+val GlassSurfaceLight = Color(0xFF181D27).copy(alpha = 0.92f)
 val GlassBorderTop = Color.White.copy(alpha = 0.22f)
 val GlassBorderBottom = Color.White.copy(alpha = 0.06f)
 

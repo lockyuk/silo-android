@@ -613,6 +613,10 @@ fun TvMainShell(
     // same hand-back: Home's feed restores focus to the row's "Explore all"
     // card, and a library's feed does the same through its own return target.
     val context = LocalContext.current
+    LaunchedEffect(context) {
+        org.siloserver.silo.tv.data.preferences.TvSubMenuPreferences.init(context)
+    }
+    val subMenuPrefsState by org.siloserver.silo.tv.data.preferences.TvSubMenuPreferences.state.collectAsState()
     val openHomeSection: (org.siloserver.silo.model.section.ResolvedSection) -> Unit = { section ->
         restoreContentAfterDetail = true
         detailReturnRoot = TvMainRoute.Home.route
@@ -1285,12 +1289,19 @@ fun TvMainShell(
                 }
             },
     ) {
-        // Content layer — full-bleed, no left rail reserve. Up-arrow inside the
-        // content's preview key handler routes focus to the menu when the user
-        // is at the top row.
+        // Content layer — offset by the collapsed 52dp Arctic left rail so
+        // cards stay unobstructed while D-pad Left/Up from the edge opens the
+        // expanded drawer cleanly.
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(
+                    start = if (currentRoute != TvMainRoute.RequestDetail.ROUTE) {
+                        TvTopMenuLayout.leftRailInset
+                    } else {
+                        0.dp
+                    },
+                )
                 .nestedScroll(nestedScrollConnection)
                 .onFocusChanged { contentHasFocus = it.hasFocus }
                 .focusRequester(contentFocusRequester)
@@ -1298,14 +1309,9 @@ fun TvMainShell(
                 // gone (the shell left composition), so fall back to the
                 // active feed's launch-card requester; Default otherwise.
                 .focusRestorer(detailReturnFallback)
-                // Block any GEOMETRIC focus escape upward out of the content
-                // group. Without this, moveFocus(Up) from the top content row
-                // does a 2D search into the sibling top bar and lands on the
-                // nearest button (the trailing profile avatar) — bypassing the
-                // bar's `enter`/selected-tab routing. Cancelling the exit makes
-                // the manual moveFocus(Up) below return false at the top row, so
-                // the `!moved` branch routes to the bar's SELECTED tab via
-                // menuFocusRequest++. Intra-content row moves don't hit `exit`.
+                // Block any GEOMETRIC focus escape upward or leftward out of
+                // the content group so D-pad navigation goes through our
+                // explicit focus router into TvArcticLeftRail.
                 .focusProperties {
                     exit = { direction ->
                         if (direction == FocusDirection.Up || direction == FocusDirection.Left) {
@@ -1317,18 +1323,26 @@ fun TvMainShell(
                 }
                 .focusGroup()
                 .onPreviewKeyEvent { ev ->
-                    val railHidden = currentRoute == TvMainRoute.Settings.route ||
-                        currentRoute == TvMainRoute.RequestDetail.ROUTE
+                    val railHidden = currentRoute == TvMainRoute.RequestDetail.ROUTE
                     when {
-                        ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp -> {
+                        !railHidden && ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft -> {
+                            val moved = focusManager.moveFocus(FocusDirection.Left)
+                            if (!moved || !contentHasFocus) {
+                                focusState.requestMenuFocusIfAvailable(
+                                    selectedMenuFocusTarget,
+                                    allowNullTarget = true,
+                                )
+                            }
+                            true
+                        }
+                        !railHidden && ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp -> {
                             val isRepeat = ev.nativeKeyEvent.repeatCount > 0
                             val contentHandledUp = contentUpFallback?.invoke(isRepeat)
                             if (contentHandledUp != null) {
                                 if (shouldRequestMenuAfterContentUp(contentHandledUp, isRepeat)) {
                                     focusState.requestMenuFocusIfAvailable(
                                         selectedMenuFocusTarget,
-                                        allowNullTarget = currentRoute == TvMainRoute.Search.route ||
-                                            currentRoute == TvMainRoute.OpsPortal.route,
+                                        allowNullTarget = true,
                                     )
                                 }
                             } else {
@@ -1337,8 +1351,7 @@ fun TvMainShell(
                                 if (shouldRequestMenuAfterContentUp(moved && !escapedContent, isRepeat)) {
                                     focusState.requestMenuFocusIfAvailable(
                                         selectedMenuFocusTarget,
-                                        allowNullTarget = currentRoute == TvMainRoute.Search.route ||
-                                            currentRoute == TvMainRoute.OpsPortal.route,
+                                        allowNullTarget = true,
                                     )
                                 }
                             }
@@ -1746,20 +1759,28 @@ fun TvMainShell(
             } else {
                 val activePill = pillSelections[type] ?: TvLibraryPill.Recommended
                 val onThisRoot = selectedRoot == TvRootDestination.LibraryType(type)
-                val pills = TvLibraryPill.set(type).filter { pill ->
+                val basePills = TvLibraryPill.set(type).filter { pill ->
                     pill != TvLibraryPill.Collections ||
                         type == TvLibraryTabType.Movies ||
                         (librariesWithCollections?.contains(activeLib.id) ?: true)
                 }
+                val customVideoPills = if (type == TvLibraryTabType.Movies || type == TvLibraryTabType.Series) {
+                    buildList {
+                        if (subMenuPrefsState.showPremieresSubMenu) add(TvLibraryPill.Premieres)
+                        if (subMenuPrefsState.showTopRatedSubMenu) add(TvLibraryPill.TopRated)
+                    }
+                } else {
+                    emptyList()
+                }
+                val pills = basePills + customVideoPills
                 buildList {
                     pills.forEach { pill ->
-                        val pillLabel = if (
+                        val pillLabel = when {
+                            pill == TvLibraryPill.Premieres -> "Premieres"
+                            pill == TvLibraryPill.TopRated -> "Top Rated"
                             pill == TvLibraryPill.Browse &&
-                            (type == TvLibraryTabType.Movies || type == TvLibraryTabType.Series)
-                        ) {
-                            "Browse A–Z"
-                        } else {
-                            context.getString(pill.titleRes)
+                                (type == TvLibraryTabType.Movies || type == TvLibraryTabType.Series) -> "Browse A–Z"
+                            else -> context.getString(pill.titleRes)
                         }
                         add(
                             TvRailSubItem(
@@ -1899,8 +1920,8 @@ fun TvMainShell(
             )
         }
 
-        // Menu overlay — Claude floating pill with in-rail drill-in sub-menus.
-        TvTopMenuBar(
+        // Arctic Cinema collapsible slim left icon rail + expanded drawer.
+        TvArcticLeftRail(
             selectedRoot = selectedRoot,
             destinations = visibleRoots,
             accountState = accountSnapshot,
@@ -1915,34 +1936,19 @@ fun TvMainShell(
             },
             onSearchClick = onSearchPressed,
             onProfileClick = focusState::enterProfileMenu,
-            onProfileDwell = {},
-            onProfileBlur = {},
-            onEnterProfileMenu = focusState::enterProfileMenu,
-            onMoveDown = { moveFocusToContent(currentRoute) },
+            onMoveToContent = { moveFocusToContent(currentRoute) },
             isMenuFocused = focusState.isMenuFocused,
             onMenuFocusChange = focusState::updateMenuFocused,
             isFocusSuppressed = focusState.isMenuFocusSuppressed ||
                 calendarFocusHandoffPending ||
                 requestsFocusHandoffPending ||
-                currentRoute == TvMainRoute.Settings.route ||
                 currentRoute == TvMainRoute.RequestDetail.ROUTE,
             focusRequest = focusState.menuFocusRequest,
             focusRequestTarget = focusState.menuFocusTarget,
-            focusRequestSuppressesDwell = focusState.menuFocusSuppressesDwell,
             onInstallAnchorFocus = { hook -> focusState.focusBarAnchorNow = hook },
             profileFocusRequest = focusState.profileFocusRequest,
             isSearchActive = currentRoute == TvMainRoute.Search.route,
-            visibility = if (currentRoute == TvMainRoute.Settings.route || currentRoute == TvMainRoute.RequestDetail.ROUTE) {
-                0f
-            } else {
-                menuVisibility.value
-            },
-            showCollapsedMarker = currentRoute != TvMainRoute.Settings.route &&
-                currentRoute != TvMainRoute.RequestDetail.ROUTE,
-            openPanel = null,
-            onDwell = {},
-            onEnterPanel = {},
-            onTabAnchor = { panel, coords -> tabAnchors[panel] = coords },
+            visible = currentRoute != TvMainRoute.RequestDetail.ROUTE,
             librarySubItems = buildLibrarySubItems,
             forYouSubItems = forYouSubItems,
             profileSubItems = profileSubItems,
@@ -1963,8 +1969,7 @@ fun TvMainShell(
             onDrillStateChanged = { isRailDrilled = it },
             drillOutRequest = railDrillOutRequest,
             modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
+                .align(Alignment.CenterStart)
                 .zIndex(2f),
         )
 
@@ -2153,6 +2158,8 @@ private fun TvLibraryPill.toLibraryTab(): TvLibraryTab = when (this) {
     TvLibraryPill.Genres -> TvLibraryTab.Genres
     TvLibraryPill.Alphabet -> TvLibraryTab.Alphabet
     TvLibraryPill.RecentlyAdded -> TvLibraryTab.RecentlyAdded
+    TvLibraryPill.Premieres -> TvLibraryTab.Premieres
+    TvLibraryPill.TopRated -> TvLibraryTab.TopRated
     TvLibraryPill.Authors -> TvLibraryTab.Authors
     TvLibraryPill.Series -> TvLibraryTab.Series
 }

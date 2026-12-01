@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import org.siloserver.silo.common.i18n.displayUppercase
 import org.siloserver.silo.common.ui.components.BoxSetSleeveColors
 import org.siloserver.silo.common.ui.components.boxSetSleeves
+import org.siloserver.silo.tv.ui.theme.arcticBottomFocusBar
 import org.siloserver.silo.common.ui.components.SpoilerImage
 import org.siloserver.silo.common.ui.components.DefaultArtworkKind
 import org.siloserver.silo.common.ui.components.ThumbhashImage
@@ -195,7 +196,7 @@ fun TvMediaCard(
                         .size(width, height)
                 },
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.fillMaxSize().arcticBottomFocusBar(isFocused)) {
                     SpoilerImage(
                         hidden = hideArtwork,
                         url = posterUrl,

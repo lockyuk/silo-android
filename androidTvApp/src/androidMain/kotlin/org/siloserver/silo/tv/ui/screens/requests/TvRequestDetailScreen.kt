@@ -541,52 +541,54 @@ private fun RequestDetailContent(
                     onBack = onBack,
                     backLabel = "Requests",
                     actions = {
-                        Row(
-                            modifier = Modifier.onFocusChanged { actionFocusFallback.onRowFocusChanged(it.hasFocus) },
-                            horizontalArrangement = Arrangement.spacedBy(9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RequestPrimaryActionPill(
-                                state = state,
-                                focusRequester = primaryActionFocusRequester,
-                                onClick = onPrimary,
-                                modifier = Modifier.onFocusChanged { onPrimaryFocusChanged(it.hasFocus) },
-                            )
-                            if (playPrimaryTrailer != null) {
-                                RequestActionPill(
-                                    icon = Icons.Filled.PlayArrow,
-                                    title = "Trailer",
-                                    onClick = playPrimaryTrailer,
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.onFocusChanged { actionFocusFallback.onRowFocusChanged(it.hasFocus) },
+                                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RequestPrimaryActionPill(
+                                    state = state,
+                                    focusRequester = primaryActionFocusRequester,
+                                    onClick = onPrimary,
+                                    modifier = Modifier.onFocusChanged { onPrimaryFocusChanged(it.hasFocus) },
                                 )
+                                if (playPrimaryTrailer != null) {
+                                    RequestActionPill(
+                                        icon = Icons.Filled.PlayArrow,
+                                        title = "Trailer",
+                                        onClick = playPrimaryTrailer,
+                                    )
+                                }
+                                if (state.canCancel) {
+                                    RequestActionPill(icon = Icons.Filled.Close, title = stringResource(CommonR.string.requests_action_cancel), onClick = onCancel, focusFallback = actionFocusFallback)
+                                }
+                                if (state.canFollow) {
+                                    // One node across toggles: only the label and icon change, so focus stays.
+                                    key("follow") {
+                                        RequestActionPill(
+                                            icon = if (state.isFollowing) Icons.Filled.NotificationsOff else Icons.Filled.Notifications,
+                                            title = state.followActionTitle.text(),
+                                            pending = state.isFollowPending,
+                                            onClick = onToggleFollow,
+                                            focusFallback = actionFocusFallback,
+                                        )
+                                    }
+                                }
+                                (state.actionErrorMessage ?: state.shownFollowNotice)?.let { message ->
+                                    Text(
+                                        text = message.text.text(),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
+                                        color = SiloOnSurface.copy(alpha = 0.72f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                             if (watchOffers.isNotEmpty() && state.primaryAction !is RequestPrimaryAction.OpenInLibrary) {
                                 TvWatchProvidersRow(
                                     offers = watchOffers,
                                     onLaunch = { offer -> TvWatchProvidersClient.launchOffer(context, offer) },
-                                )
-                            }
-                            if (state.canCancel) {
-                                RequestActionPill(icon = Icons.Filled.Close, title = stringResource(CommonR.string.requests_action_cancel), onClick = onCancel, focusFallback = actionFocusFallback)
-                            }
-                            if (state.canFollow) {
-                                // One node across toggles: only the label and icon change, so focus stays.
-                                key("follow") {
-                                    RequestActionPill(
-                                        icon = if (state.isFollowing) Icons.Filled.NotificationsOff else Icons.Filled.Notifications,
-                                        title = state.followActionTitle.text(),
-                                        pending = state.isFollowPending,
-                                        onClick = onToggleFollow,
-                                        focusFallback = actionFocusFallback,
-                                    )
-                                }
-                            }
-                            (state.actionErrorMessage ?: state.shownFollowNotice)?.let { message ->
-                                Text(
-                                    text = message.text.text(),
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
-                                    color = SiloOnSurface.copy(alpha = 0.72f),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }

@@ -9,17 +9,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Visibility
@@ -36,11 +40,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -65,14 +71,24 @@ import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.i18n.displayUppercase
 import org.siloserver.silo.common.i18n.sectionTitle
 import org.siloserver.silo.common.i18n.stringResourceWithNames
+import org.siloserver.silo.model.personal.Collection
 import org.siloserver.silo.model.section.ResolvedSection
+import org.siloserver.silo.network.ApiResult
+import org.siloserver.silo.repository.CollectionRepository
 import org.siloserver.silo.tv.data.preferences.TvHomeSectionPreferences
+import org.siloserver.silo.tv.data.preferences.TvSubMenuPreferences
 import org.siloserver.silo.tv.ui.focus.TvContentInitialFocusMaxAttempts
 import org.siloserver.silo.tv.ui.focus.TvFrameRelocationMaxAttempts
 import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
 import org.siloserver.silo.tv.ui.screens.home.normalizeTvHomeSections
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsSurface
+import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import org.siloserver.silo.viewmodel.HomeViewModel
 
 /** Full-screen, remote-first Home row editor matching the tvOS settings flow. */
@@ -82,11 +98,29 @@ internal fun TvHomeSectionsEditor(
     onDismiss: () -> Unit,
     viewModel: HomeViewModel = koinViewModel(),
     preferences: TvHomeSectionPreferences = koinInject(),
+    collectionRepository: CollectionRepository = koinInject(),
 ) {
+    val context = LocalContext.current
     val homeState by viewModel.uiState.collectAsState()
     val preferenceState by preferences.state.collectAsState()
-    val sections = remember(homeState.sections) {
-        homeState.sections.normalizeTvHomeSections()
+    val subMenuState by TvSubMenuPreferences.state.collectAsState()
+    var serverCollections by remember { mutableStateOf<List<Collection>>(emptyList()) }
+    var collectionsLoading by remember { mutableStateOf(true) }
+    val pinnedCollectionStubs = remember(serverCollections, subMenuState.pinnedSmartCollectionIds) {
+        val byId = serverCollections.associateBy { it.id }
+        subMenuState.pinnedSmartCollectionIds.mapNotNull { colId ->
+            val col = byId[colId] ?: return@mapNotNull null
+            ResolvedSection(
+                id = "smart_collection_${col.id}",
+                sectionType = "collection",
+                title = col.name,
+                totalCount = col.itemCount ?: 0,
+                isCustom = true,
+            )
+        }
+    }
+    val sections = remember(homeState.sections, pinnedCollectionStubs) {
+        homeState.sections.normalizeTvHomeSections() + pinnedCollectionStubs
     }
     val arrangedSections = remember(sections, preferenceState.layout) {
         TvHomeSectionPreferences.arrange(
@@ -156,6 +190,16 @@ internal fun TvHomeSectionsEditor(
         // Settings entry can still arrive before that first load completes,
         // so explicitly retry only while there is nothing useful to edit.
         if (homeState.sections.isEmpty()) viewModel.loadSections()
+    }
+
+    LaunchedEffect(context, collectionRepository) {
+        TvSubMenuPreferences.init(context)
+        collectionsLoading = true
+        when (val result = collectionRepository.listCollections()) {
+            is ApiResult.Success -> serverCollections = result.data.collections
+            else -> Unit
+        }
+        collectionsLoading = false
     }
 
     LaunchedEffect(Unit) {
@@ -295,6 +339,76 @@ internal fun TvHomeSectionsEditor(
                                     },
                                 )
                             }
+                            item(key = "header_library_submenus") {
+                                EditorSubSectionHeader(
+                                    title = "LIBRARY SUB-MENUS",
+                                    subtitle = "Toggle optional Premieres & Top Rated browse destinations in the left drawer",
+                                )
+                            }
+                            item(key = "submenu_premieres") {
+                                SubMenuToggleRow(
+                                    title = "Premieres",
+                                    subtitle = "Newest theatrical & streaming releases under Movies & TV Shows",
+                                    enabled = subMenuState.showPremieresSubMenu,
+                                    onToggle = {
+                                        TvSubMenuPreferences.setPremieresEnabled(
+                                            context = context,
+                                            enabled = !subMenuState.showPremieresSubMenu,
+                                        )
+                                    },
+                                )
+                            }
+                            item(key = "submenu_top_rated") {
+                                SubMenuToggleRow(
+                                    title = "Top Rated",
+                                    subtitle = "Highest IMDb & TMDb rated titles across your libraries",
+                                    enabled = subMenuState.showTopRatedSubMenu,
+                                    onToggle = {
+                                        TvSubMenuPreferences.setTopRatedEnabled(
+                                            context = context,
+                                            enabled = !subMenuState.showTopRatedSubMenu,
+                                        )
+                                    },
+                                )
+                            }
+                            item(key = "header_smart_collections") {
+                                EditorSubSectionHeader(
+                                    title = "SERVER SMART COLLECTIONS",
+                                    subtitle = "Pin server-created smart & custom collections onto Home",
+                                )
+                            }
+                            when {
+                                collectionsLoading -> item(key = "collections_loading") {
+                                    Text(
+                                        text = "Loading server collections…",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                        color = Color.White.copy(alpha = 0.56f),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    )
+                                }
+                                serverCollections.isEmpty() -> item(key = "collections_empty") {
+                                    Text(
+                                        text = "No server collections found.",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                        color = Color.White.copy(alpha = 0.56f),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    )
+                                }
+                                else -> items(serverCollections, key = { "col_pin_${it.id}" }) { col ->
+                                    val isPinned = col.id in subMenuState.pinnedSmartCollectionIds
+                                    SmartCollectionPinRow(
+                                        collection = col,
+                                        pinned = isPinned,
+                                        onToggle = {
+                                            TvSubMenuPreferences.setSmartCollectionPinned(
+                                                context = context,
+                                                collectionId = col.id,
+                                                pinned = !isPinned,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
                         }
                         Text(
                             text = if (isEditing) {
@@ -346,6 +460,230 @@ private fun HomeSectionsMessage(message: String) {
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 18.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun EditorSubSectionHeader(
+    title: String,
+    subtitle: String,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 4.dp, start = 4.dp, end = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = title,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.1.sp,
+            color = SiloPeach,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
+            color = Color.White.copy(alpha = 0.62f),
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun SubMenuToggleRow(
+    title: String,
+    subtitle: String,
+    enabled: Boolean,
+    onToggle: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val focusedBg = Color(0xFF1A202C)
+    Surface(
+        onClick = onToggle,
+        shape = ClickableSurfaceDefaults.shape(shape = SiloOpsButtonShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = OpsSurface,
+            contentColor = Color.White,
+            focusedContainerColor = focusedBg,
+            focusedContentColor = Color.White,
+            pressedContainerColor = focusedBg,
+            pressedContentColor = Color.White,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, if (enabled) SiloPeach.copy(alpha = 0.34f) else OpsBorderIdle), shape = SiloOpsButtonShape),
+            focusedBorder = Border(BorderStroke(1.5.dp, SiloPeach), shape = SiloOpsButtonShape),
+            pressedBorder = Border(BorderStroke(1.5.dp, SiloPeach), shape = SiloOpsButtonShape),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { focused = it.hasFocus }
+            .siloOpsCornerNotch(visible = focused || enabled, color = SiloPeach),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp, lineHeight = 18.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp),
+                    color = Color.White.copy(alpha = 0.65f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(SiloOpsCompactButtonShape)
+                    .background(if (enabled) SiloPeach.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.07f))
+                    .border(
+                        1.dp,
+                        if (enabled) SiloPeach.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.16f),
+                        SiloOpsCompactButtonShape,
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = if (enabled) "SHOWN" else "HIDDEN",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = if (enabled) SiloPeach else Color.White.copy(alpha = 0.65f),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun SmartCollectionPinRow(
+    collection: Collection,
+    pinned: Boolean,
+    onToggle: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val focusedBg = Color(0xFF1A202C)
+    val isSmart = collection.collectionType.equals("smart", ignoreCase = true)
+    Surface(
+        onClick = onToggle,
+        shape = ClickableSurfaceDefaults.shape(shape = SiloOpsButtonShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = OpsSurface,
+            contentColor = Color.White,
+            focusedContainerColor = focusedBg,
+            focusedContentColor = Color.White,
+            pressedContainerColor = focusedBg,
+            pressedContentColor = Color.White,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, if (pinned) SiloPeach.copy(alpha = 0.36f) else OpsBorderIdle), shape = SiloOpsButtonShape),
+            focusedBorder = Border(BorderStroke(1.5.dp, SiloPeach), shape = SiloOpsButtonShape),
+            pressedBorder = Border(BorderStroke(1.5.dp, SiloPeach), shape = SiloOpsButtonShape),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { focused = it.hasFocus }
+            .siloOpsCornerNotch(visible = focused || pinned, color = SiloPeach),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = collection.name,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp, lineHeight = 18.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(SiloOpsCompactButtonShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), SiloOpsCompactButtonShape)
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                    ) {
+                        Text(
+                            text = if (isSmart) "SMART" else "COLLECTION",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                            color = Color.White.copy(alpha = 0.72f),
+                        )
+                    }
+                }
+                val itemCount = collection.itemCount
+                if (itemCount != null) {
+                    Text(
+                        text = "$itemCount titles on server",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp),
+                        color = Color.White.copy(alpha = 0.58f),
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clip(SiloOpsCompactButtonShape)
+                    .background(if (pinned) SiloPeach.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f))
+                    .border(
+                        1.dp,
+                        if (pinned) SiloPeach.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.18f),
+                        SiloOpsCompactButtonShape,
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Icon(
+                    imageVector = if (pinned) Icons.Filled.Check else Icons.Filled.Add,
+                    contentDescription = null,
+                    tint = if (pinned) SiloPeach else Color.White,
+                    modifier = Modifier.size(13.dp),
+                )
+                Spacer(modifier = Modifier.width(2.dp))
+                Text(
+                    text = if (pinned) "ADDED" else "ADD",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = if (pinned) SiloPeach else Color.White,
+                )
+            }
+        }
     }
 }
 

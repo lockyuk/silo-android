@@ -5,10 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.LruCache
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,7 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,16 +50,13 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.network.SiloOkHttp
-import org.siloserver.silo.tv.ui.theme.DarkBackground
 import org.siloserver.silo.tv.ui.theme.OpsAmber
-import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
 import org.siloserver.silo.tv.ui.theme.OpsGreen
-import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
-import org.siloserver.silo.tv.ui.theme.SiloOnPeach
 import org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle
 import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.SiloPeachBright
+import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 import java.util.Locale
 
 data class WatchProviderOffer(
@@ -337,12 +331,8 @@ object TvWatchProvidersClient {
 }
 
 /**
- * Style B inline streaming service pills:
- * - Unfocused: compact circular obsidian-glass official provider icon with
- *   green (Included) / amber (Rent/Buy) rim dot.
- * - Focused: smoothly slides open horizontally (the ONLY button animation) into
- *   a solid Warm Peach (`SiloPeach`) single top-right 45° cut-corner button
- *   matching `+ Request` and `▶ Trailer` identically.
+ * Arctic Cinema understated streaming deep-link micro-chips ("ALSO ON:") sitting
+ * cleanly beneath the Request / Trailer controls on unowned detail pages.
  */
 @Composable
 internal fun TvWatchProvidersRow(
@@ -356,16 +346,17 @@ internal fun TvWatchProvidersRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Subtle 1dp vertical hairline separator after Trailer
-        Box(
-            modifier = Modifier
-                .padding(horizontal = 2.dp)
-                .width(1.dp)
-                .height(22.dp)
-                .background(Color.White.copy(alpha = 0.22f)),
+        Text(
+            text = "ALSO ON:",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.0.sp,
+            color = Color.White.copy(alpha = 0.52f),
+            maxLines = 1,
         )
         offers.forEach { offer ->
-            WatchProviderSlideButton(
+            WatchProviderSubtleChip(
                 offer = offer,
                 onClick = { onLaunch(offer) },
             )
@@ -374,116 +365,74 @@ internal fun TvWatchProvidersRow(
 }
 
 @Composable
-private fun WatchProviderSlideButton(
+private fun WatchProviderSubtleChip(
     offer: WatchProviderOffer,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     var isFocused by remember { mutableStateOf(false) }
 
-    val shape = if (isFocused) SiloOpsButtonShape else CircleShape
-    val bg = if (isFocused) SiloPeach else OpsSurfaceTranslucent
-    val borderColor = if (isFocused) SiloPeachBright else OpsBorderIdle
+    val shape = SiloOpsButtonShape
+    val bg = if (isFocused) Color(0xFF1A1F2B) else Color(0xFF13161E).copy(alpha = 0.88f)
+    val borderColor = if (isFocused) SiloPeachBright else Color.White.copy(alpha = 0.11f)
+    val labelColor = if (isFocused) Color.White else Color.White.copy(alpha = 0.78f)
+    val availabilityColor = when {
+        isFocused -> SiloPeachBright
+        offer.isIncluded -> OpsGreen.copy(alpha = 0.85f)
+        else -> Color.White.copy(alpha = 0.56f)
+    }
 
     Box(
         modifier = Modifier
-            .height(38.dp)
+            .height(30.dp)
             .clip(shape)
             .background(bg, shape)
             .border(1.dp, borderColor, shape)
+            .siloOpsCornerNotch(visible = isFocused, color = SiloPeach)
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             )
-            .padding(
-                start = 5.dp,
-                end = if (isFocused) 14.dp else 5.dp,
-            ),
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // Official circular JustWatch provider icon + rim status dot when collapsed
-            Box(modifier = Modifier.size(28.dp)) {
-                ThumbhashImage(
-                    url = offer.iconUrl,
-                    thumbhash = null,
-                    contentDescription = offer.displayName,
-                    contentScale = ContentScale.Crop,
-                    decodeSizePx = 96,
-                    crossfadeMillis = 0,
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape),
-                )
-                if (!isFocused) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(DarkBackground)
-                            .padding(1.5.dp)
-                            .clip(CircleShape)
-                            .background(if (offer.isIncluded) OpsGreen else OpsAmber),
-                    )
-                }
-            }
-
-            // ONLY allowed button animation: smooth horizontal slide-open detail on focus
-            AnimatedVisibility(
-                visible = isFocused,
-                enter = expandHorizontally(animationSpec = tween(160)),
-                exit = shrinkHorizontally(animationSpec = tween(120)),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    Text(
-                        text = "${offer.verb} ${offer.displayName}",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            platformStyle = SiloOpsAlignedPlatformStyle,
-                        ),
-                        color = SiloOnPeach,
-                        maxLines = 1,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(SiloOnPeach.copy(alpha = 0.16f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = offer.badgeText,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                platformStyle = SiloOpsAlignedPlatformStyle,
-                            ),
-                            color = SiloOnPeach,
-                            maxLines = 1,
-                        )
-                    }
-                    Text(
-                        text = "↗",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            platformStyle = SiloOpsAlignedPlatformStyle,
-                        ),
-                        color = SiloOnPeach,
-                    )
-                }
-            }
+            ThumbhashImage(
+                url = offer.iconUrl,
+                thumbhash = null,
+                contentDescription = offer.displayName,
+                contentScale = ContentScale.Crop,
+                decodeSizePx = 64,
+                crossfadeMillis = 0,
+                modifier = Modifier
+                    .size(16.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+            )
+            Text(
+                text = offer.shortName,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 12.sp,
+                    fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Medium,
+                    platformStyle = SiloOpsAlignedPlatformStyle,
+                ),
+                color = labelColor,
+                maxLines = 1,
+            )
+            Text(
+                text = "· ${offer.badgeText} ↗",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Normal,
+                    platformStyle = SiloOpsAlignedPlatformStyle,
+                ),
+                color = availabilityColor,
+                maxLines = 1,
+            )
         }
     }
 }
