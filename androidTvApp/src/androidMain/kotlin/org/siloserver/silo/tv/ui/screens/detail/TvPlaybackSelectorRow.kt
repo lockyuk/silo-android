@@ -239,7 +239,7 @@ internal fun TvPlaybackActionSelectors(
             },
             triggerFocusRequester = versionFocusRequester,
             interactive = currentVersion != null,
-            triggerStyle = TvSelectorTriggerStyle.CircularAction,
+            triggerStyle = TvSelectorTriggerStyle.SilkPill,
         )
     }
     val showVersions = currentVersion != null && selectorIsInteractive(scopedVersions.size)
@@ -251,7 +251,7 @@ internal fun TvPlaybackActionSelectors(
             options = versionOptions,
             triggerFocusRequester = versionFocusRequester.takeUnless { showEditions },
             interactive = true,
-            triggerStyle = TvSelectorTriggerStyle.CircularAction,
+            triggerStyle = TvSelectorTriggerStyle.SilkPill,
         )
     }
     TvAnchoredSelectorMenu(
@@ -261,7 +261,8 @@ internal fun TvPlaybackActionSelectors(
         options = audioOptions,
         triggerFocusRequester = versionFocusRequester.takeUnless { showEditions || showVersions },
         interactive = currentVersion != null && formattedAudioOptions.isNotEmpty(),
-        triggerStyle = TvSelectorTriggerStyle.CircularAction,
+        triggerStyle = TvSelectorTriggerStyle.SilkPill,
+        silkLabelPrefix = stringResource(CommonR.string.detail_audio),
     )
     TvAnchoredSelectorMenu(
         icon = Icons.AutoMirrored.Filled.Chat,
@@ -269,6 +270,7 @@ internal fun TvPlaybackActionSelectors(
         value = subtitleValue,
         options = subtitleOptions,
         interactive = currentVersion != null,
-        triggerStyle = TvSelectorTriggerStyle.CircularAction,
+        triggerStyle = TvSelectorTriggerStyle.SilkPill,
+        silkLabelPrefix = "Subs",
     )
 }

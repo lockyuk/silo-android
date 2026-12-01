@@ -48,41 +48,48 @@ internal fun TvDetailFactsTable(
     val facts = remember(detail, locale) { detail.assembleFacts(locale) }
     if (facts.isEmpty()) return
 
-    val glassShape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
-    val columns = remember(facts) { facts.take(4) }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(glassShape)
-            .background(org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent)
-            .border(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderIdle, glassShape)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
+    val columns = remember(facts) { facts.take(5) }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        columns.forEach { fact ->
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stringResource(fact.label).uppercaseForUi(),
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.1.sp,
-                    fontSize = 9.sp,
-                    lineHeight = 12.sp,
-                    color = org.siloserver.silo.tv.ui.theme.SiloPeach,
-                    maxLines = 1,
-                )
-                Text(
-                    text = fact.value,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp,
-                    color = Color.White,
-                    maxLines = 3,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color(0xFFF6F1E7).copy(alpha = 0.11f)),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            columns.forEach { fact ->
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(fact.label).uppercaseForUi(),
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        fontSize = 9.sp,
+                        lineHeight = 12.sp,
+                        color = Color(0xFFE5D1B0),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = fact.value,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
+                        lineHeight = 16.5.sp,
+                        color = Color(0xFFF5F2EC),
+                        maxLines = 3,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

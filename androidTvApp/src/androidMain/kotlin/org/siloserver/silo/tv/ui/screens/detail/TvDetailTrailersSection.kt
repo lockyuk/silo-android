@@ -135,94 +135,99 @@ private fun TvDetailTrailerCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1f,
-        animationSpec = tween(180),
+        targetValue = if (isFocused) 1.04f else 1f,
+        animationSpec = tween(160),
         label = "trailerCardScale",
     )
     val cardShape = RoundedCornerShape(10.dp)
     val secondary = remember(entry) { trailerSecondaryLine(entry) }
 
-    Box(
+    Column(
         modifier = modifier
-            .width(180.dp)
-            .height(92.dp)
-            .clip(cardShape)
-            .background(DarkSurfaceElevated)
-            .border(
-                width = if (isFocused) 2.dp else 1.dp,
-                color = if (isFocused) org.siloserver.silo.tv.ui.theme.SiloPeach else Color.White.copy(alpha = 0.14f),
-                shape = cardShape,
-            )
+            .width(176.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             ),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        val thumbnailUrl = entry.thumbnailUrl
-        if (thumbnailUrl != null) {
-            AsyncImage(
-                model = thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Filled.Movie,
-                contentDescription = null,
-                tint = SiloSecondaryText,
-                modifier = Modifier.size(28.dp).align(Alignment.Center),
-            )
-        }
+        // Sticker-free 16:9 trailer frame with subtle centered play ring
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.35f),
-                        0.45f to Color.Transparent,
-                        1.0f to Color.Black.copy(alpha = 0.88f),
-                    ),
+                .width(176.dp)
+                .height(99.dp)
+                .scale(scale)
+                .clip(cardShape)
+                .background(Color(0xFF181512))
+                .border(
+                    width = if (isFocused) 2.dp else 1.dp,
+                    color = if (isFocused) Color(0xFFF6F1E7) else Color(0xFFF6F1E7).copy(alpha = 0.14f),
+                    shape = cardShape,
                 ),
-        )
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(7.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xC2080B10))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
-                .padding(horizontal = 7.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = Icons.Filled.PlayArrow,
-                contentDescription = null,
-                tint = org.siloserver.silo.tv.ui.theme.SiloPeach,
-                modifier = Modifier.size(10.dp),
+            val thumbnailUrl = entry.thumbnailUrl
+            if (thumbnailUrl != null) {
+                AsyncImage(
+                    model = thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.Movie,
+                    contentDescription = null,
+                    tint = SiloSecondaryText,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x380B0A09)),
             )
-            Text(
-                text = entry.title.text(),
-                color = Color.White,
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(if (isFocused) Color(0xFFF6F1E7) else Color(0xC7141210))
+                    .border(
+                        width = 1.dp,
+                        color = if (isFocused) Color(0xFFF6F1E7) else Color(0xFFF6F1E7).copy(alpha = 0.34f),
+                        shape = CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = if (isFocused) Color(0xFF14110E) else Color(0xFFF6F1E7),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
+
+        // Caption cleanly BELOW the video frame (zero collision with YouTube artwork!)
+        Text(
+            text = entry.title.text(),
+            color = if (isFocused) Color(0xFFF6F1E7) else Color(0xFFF5F2EC).copy(alpha = 0.90f),
+            fontSize = 11.5.sp,
+            lineHeight = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         if (secondary != null) {
             Text(
-                text = secondary.uppercase(),
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                fontSize = 8.5.sp,
-                letterSpacing = 0.8.sp,
-                color = Color(0xFFB8C4D8),
+                text = secondary,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFFF5F2EC).copy(alpha = 0.48f),
                 maxLines = 1,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

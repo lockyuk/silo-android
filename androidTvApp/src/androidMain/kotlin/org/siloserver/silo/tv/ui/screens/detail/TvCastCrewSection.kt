@@ -1,6 +1,9 @@
 package org.siloserver.silo.tv.ui.screens.detail
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -211,128 +214,105 @@ fun TvCastCrewSection(
     }
 }
 
-private val CastPillBg = Color(0xFF0E141D).copy(alpha = 0.90f)
-private val CastPillBorderIdle = Color.White.copy(alpha = 0.14f)
-private val CastPillActiveInk = Color(0xFF0A0E14)
-private val CastPillMutedRole = Color(0xFF9AA7BB)
+private val CastAvatarBg = Color(0xFF1C1815)
+private val CastAvatarBorderIdle = Color(0xFFF6F1E7).copy(alpha = 0.16f)
+private val CastIvory = Color(0xFFF6F1E7)
+private val CastChampagne = Color(0xFFE5D1B0)
+private val CastMutedRole = Color(0xFFF5F2EC).copy(alpha = 0.50f)
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun TvCastCard(
     member: CastMember,
-    photoSize: Dp,
+    @Suppress("UNUSED_PARAMETER") photoSize: Dp,
     focusRequester: FocusRequester?,
     cardModifier: Modifier,
     onClick: () -> Unit = {},
 ) {
-    val pillShape = RoundedCornerShape(percent = 50)
-    val avatarSize = 58.dp
+    val avatarSize = 72.dp
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-
-    val containerColor by animateColorAsState(
-        targetValue = if (isFocused) SiloPeach else CastPillBg,
-        animationSpec = tween(durationMillis = 140),
-        label = "castPillBg",
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.07f else 1f,
+        animationSpec = tween(durationMillis = 150),
+        label = "castAvatarScale",
     )
-    val nameColor = if (isFocused) CastPillActiveInk else Color.White
-    val roleColor = if (isFocused) CastPillActiveInk.copy(alpha = 0.72f) else CastPillMutedRole
 
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(shape = pillShape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = containerColor,
-            contentColor = nameColor,
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = CastPillActiveInk,
-            pressedContainerColor = SiloPeach,
-            pressedContentColor = CastPillActiveInk,
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(border = BorderStroke(1.dp, CastPillBorderIdle), shape = pillShape),
-            focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = pillShape),
-        ),
+    Column(
         modifier = cardModifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .height(72.dp)
-            .widthIn(min = 218.dp, max = 276.dp),
+            .width(96.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(start = 7.dp, end = 22.dp, top = 7.dp, bottom = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                .size(avatarSize)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(CircleShape)
+                .background(CastAvatarBg)
+                .border(
+                    width = if (isFocused) 2.5.dp else 1.5.dp,
+                    color = if (isFocused) CastIvory else CastAvatarBorderIdle,
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(avatarSize)
-                    .clip(CircleShape)
-                    .background(DarkSurfaceElevated)
-                    .border(
-                        width = 1.dp,
-                        color = if (isFocused) CastPillActiveInk.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.18f),
-                        shape = CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (!member.photoUrl.isNullOrBlank()) {
-                    ThumbhashImage(
-                        url = member.photoUrl,
-                        thumbhash = member.photoThumbhash,
-                        contentDescription = member.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    val initials = remember(member.name) {
-                        member.name.trim().split(" ").filter { it.isNotEmpty() }.take(2)
-                            .joinToString("") { it.first().uppercaseChar().toString() }
-                            .ifEmpty { "?" }
-                    }
-                    Text(
-                        text = initials,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isFocused) CastPillActiveInk else SiloPeach,
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            Column(
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = member.name,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
-                        lineHeight = 19.sp,
-                    ),
-                    color = nameColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            if (!member.photoUrl.isNullOrBlank()) {
+                ThumbhashImage(
+                    url = member.photoUrl,
+                    thumbhash = member.photoThumbhash,
+                    contentDescription = member.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
-                if (!member.character.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = member.character!!,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.5.sp,
-                            lineHeight = 16.sp,
-                        ),
-                        color = roleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            } else {
+                val initials = remember(member.name) {
+                    member.name.trim().split(" ").filter { it.isNotEmpty() }.take(2)
+                        .joinToString("") { it.first().uppercaseChar().toString() }
+                        .ifEmpty { "?" }
                 }
+                Text(
+                    text = initials,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isFocused) CastIvory else CastChampagne,
+                    maxLines = 1,
+                )
             }
+        }
+
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = member.name,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.5.sp,
+            lineHeight = 14.sp,
+            color = if (isFocused) CastChampagne else CastIvory,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!member.character.isNullOrBlank()) {
+            Text(
+                text = member.character!!,
+                fontWeight = FontWeight.Normal,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                color = CastMutedRole,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

@@ -274,36 +274,27 @@ private fun EditorialColumn(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(24.dp),
+                .height(22.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (onBack != null || breadcrumbText.isNotEmpty() || !availabilityBadge.isNullOrBlank() || trailingEyebrowBadge != null) {
+            if (breadcrumbText.isNotEmpty() || !availabilityBadge.isNullOrBlank() || trailingEyebrowBadge != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (onBack != null && !backLabel.isNullOrBlank()) {
-                        org.siloserver.silo.tv.ui.components.TvHeroActionPill(
-                            label = "← $backLabel",
-                            variant = org.siloserver.silo.tv.ui.components.TvPillVariant.Hollow,
-                            heightOverride = 22.dp,
-                            horizontalPaddingOverride = 10.dp,
-                            onClick = onBack,
-                        )
-                    }
                     if (breadcrumbText.isNotEmpty()) {
                         org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(text = breadcrumbText)
                     }
                     availabilityBadge?.takeIf { it.isNotBlank() }?.let { badge ->
-                        val badgeShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+                        val badgeShape = RoundedCornerShape(999.dp)
                         Row(
                             modifier = Modifier
                                 .clip(badgeShape)
-                                .background(Color(0xE60E141D))
+                                .background(Color(0xE6141210))
                                 .border(
                                     width = 1.dp,
-                                    color = SiloPeach.copy(alpha = 0.65f),
+                                    color = Color(0xFFE5D1B0).copy(alpha = 0.55f),
                                     shape = badgeShape,
                                 )
                                 .padding(horizontal = 9.dp, vertical = 2.dp),
@@ -314,7 +305,7 @@ private fun EditorialColumn(
                                 modifier = Modifier
                                     .size(5.dp)
                                     .clip(CircleShape)
-                                    .background(SiloPeach),
+                                    .background(Color(0xFFE5D1B0)),
                             )
                             Text(
                                 text = badge.uppercase(),
@@ -323,7 +314,7 @@ private fun EditorialColumn(
                                 lineHeight = 11.sp,
                                 letterSpacing = 1.3.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = SiloPeach,
+                                color = Color(0xFFE5D1B0),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -342,11 +333,11 @@ private fun EditorialColumn(
             modifier = Modifier.widthIn(max = contentMaxWidth),
             verticalArrangement = Arrangement.spacedBy(verticalSpacing),
         ) {
-            // 2. Fixed-height Clearlogo / Display Title box (top: 48dp, w: 360dp, h: 104dp)
+            // 2. Fixed-height Clearlogo / Display Title box
             Box(
                 modifier = Modifier
                     .width(360.dp)
-                    .height(104.dp),
+                    .height(90.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 TitleBlock(
@@ -359,7 +350,7 @@ private fun EditorialColumn(
                 )
             }
 
-            // 3. Pixel-locked Monospace Metadata + Obsidian Glass Codec Badges (top: 160dp, h: 20dp)
+            // 3. Plain Warm-Ivory & Brushed Champagne Editorial Metadata (zero boxed codec chips)
             Box(
                 modifier = Modifier
                     .height(SERIES_METADATA_SLOT_HEIGHT)
@@ -378,20 +369,37 @@ private fun EditorialColumn(
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 10.sp,
                                 lineHeight = 14.sp,
-                                letterSpacing = 1.5.sp,
-                                color = Color(0xFFB8C4D8),
+                                letterSpacing = 1.2.sp,
+                                color = Color(0xFFF5F2EC).copy(alpha = 0.86f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        codecBadges.take(3).forEach { badge ->
-                            HeroCodecBadge(text = badge)
+                        if (monoMetaText.isNotEmpty() && codecBadges.isNotEmpty()) {
+                            Text(
+                                text = "·",
+                                fontSize = 10.sp,
+                                color = Color(0xFFE5D1B0).copy(alpha = 0.48f),
+                            )
+                        }
+                        if (codecBadges.isNotEmpty()) {
+                            Text(
+                                text = codecBadges.take(3).joinToString("  ·  ") { it.uppercase() },
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 10.sp,
+                                lineHeight = 14.sp,
+                                letterSpacing = 1.0.sp,
+                                color = Color(0xFFE5D1B0),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
             }
 
-            // 4. Inline Obsidian-Peach Reviews Capsule directly underneath metadata (top: 187dp, h: 26dp)
+            // 4. Borderless Obsidian Silk Inline Whisper Reviews directly underneath metadata
             if (telemetryRatings.isNotEmpty()) {
                 TvInlineReviewsCapsule(ratings = telemetryRatings)
             }
@@ -730,7 +738,7 @@ internal fun TvDetailFixedBackdrop(
                 .drawBehind {
                     val alpha = scrimAlphaProvider()
                     if (alpha > 0.001f) {
-                        drawRect(Color(0xFF080B10).copy(alpha = alpha))
+                        drawRect(Color(0xFF0B0A09).copy(alpha = alpha))
                     }
                 },
         )
@@ -781,15 +789,15 @@ private fun TvDetailBackdropArtwork(
     }
 }
 
-/** Pixel-locked first-fold hero geometry matching renderDetailFirstFold on 960×540dp canvas. */
-private const val HERO_HEIGHT_FRACTION = 398f / 540f
+/** Pixel-locked first-fold hero geometry matching Obsidian Silk detail viewport on 960×540dp canvas. */
+private const val HERO_HEIGHT_FRACTION = 374f / 540f
 private const val ARTWORK_WIDTH_FRACTION = 1.00f
 private const val ARTWORK_HEIGHT_FRACTION = 0.90f
 private val HERO_TOP_INSET = org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset
-private val HERO_CONTENT_MAX_WIDTH = 440.dp
-private val EDITORIAL_SPACING = 7.dp
-private val SERIES_METADATA_SLOT_HEIGHT = 20.dp
-private val SERIES_EPISODE_SYNOPSIS_HEIGHT = 82.dp
+private val HERO_CONTENT_MAX_WIDTH = 460.dp
+private val EDITORIAL_SPACING = 6.dp
+private val SERIES_METADATA_SLOT_HEIGHT = 18.dp
+private val SERIES_EPISODE_SYNOPSIS_HEIGHT = 76.dp
 
 /**
  * Condensed family for the hero display title. tvOS renders the title in SF

@@ -15,8 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.font.FontFamily
 import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
 import org.siloserver.silo.tv.ui.theme.OpsSurface
 import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
@@ -120,13 +121,15 @@ fun TvMediaInfoDialog(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true, dismissOnBackPress = true),
     ) {
+    val drawerShape = RoundedCornerShape(20.dp)
     Box(
         modifier = modifier
-            .fillMaxWidth(0.36f)
-            .fillMaxHeight(0.88f)
-            .clip(CutCornerShape(topStart = 12.dp, bottomStart = 2.dp))
-            .background(OpsSurface)
-            .border(1.dp, OpsBorderIdle, CutCornerShape(topStart = 12.dp, bottomStart = 2.dp))
+            .padding(end = 16.dp, top = 16.dp, bottom = 16.dp)
+            .fillMaxWidth(0.37f)
+            .fillMaxHeight(0.92f)
+            .clip(drawerShape)
+            .background(Color(0xF5141210))
+            .border(1.dp, Color(0xFFF6F1E7).copy(alpha = 0.16f), drawerShape)
             .onPreviewKeyEvent { ev ->
                 when {
                     ev.type == KeyEventType.KeyUp && (ev.key == Key.Back || ev.key == Key.Escape) -> {
@@ -156,17 +159,33 @@ fun TvMediaInfoDialog(
                 .verticalScroll(scrollState)
                 .focusRequester(focus)
                 .focusable()
-                .padding(horizontal = 20.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp),
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Text(
+                text = "MEDIA INFORMATION",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                lineHeight = 11.sp,
+                letterSpacing = 1.3.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFE5D1B0),
+            )
             Text(
                 text = stringResource(CommonR.string.detail_mediaInfo_title),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontSize = 18.sp,
                     lineHeight = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                 ),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = Color(0xFFF6F1E7),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp)
+                    .height(1.dp)
+                    .background(Color(0xFFF6F1E7).copy(alpha = 0.09f)),
             )
             if (versions.isEmpty()) {
                 Text(
@@ -235,32 +254,49 @@ fun TvMediaInfoDialog(
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(
-            fontSize = 14.sp,
-            lineHeight = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-        ),
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-        modifier = Modifier.padding(top = 6.dp),
+        text = text.uppercase(Locale.US),
+        fontFamily = FontFamily.Monospace,
+        fontSize = 9.5.sp,
+        lineHeight = 12.sp,
+        letterSpacing = 1.2.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color(0xFFE5D1B0),
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
     )
 }
 
 @Composable
 private fun InfoRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 18.sp),
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-            modifier = Modifier.fillMaxWidth(0.4f),
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 18.sp),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = Color(0xFFF5F2EC).copy(alpha = 0.56f),
+                modifier = Modifier.weight(0.42f),
+            )
+            Text(
+                text = value,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFF6F1E7),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(0.58f),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color(0xFFF6F1E7).copy(alpha = 0.07f)),
         )
     }
 }

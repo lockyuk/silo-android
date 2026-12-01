@@ -72,16 +72,15 @@ import org.siloserver.silo.tv.ui.theme.SiloOnPeach
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.TvControlCorner
 
-private val RulerCapsuleShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
-private val RulerCapsuleBg = Color(0xB80E141D)
-private val RulerCapsuleBorder = Color.White.copy(alpha = 0.12f)
-private val RulerDividerColor = Color.White.copy(alpha = 0.12f)
-private val RulerTrackIdle = Color.White.copy(alpha = 0.16f)
-private val RulerUnwatchedDot = Color(0xFF2B3444)
-private val RulerUnwatchedBorder = Color.White.copy(alpha = 0.24f)
-private val RulerBucketBg = Color(0xB30E141D)
-private val RulerBucketActiveBg = Color(0x33F3AF93)
-private val SeasonChipShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+private val SilkIvory = Color(0xFFF6F1E7)
+private val SilkEspresso = Color(0xFF14110E)
+private val SilkChampagne = Color(0xFFE5D1B0)
+private val SilkMuted = Color(0xFFF5F2EC).copy(alpha = 0.50f)
+private val SilkHairline = Color(0xFFF6F1E7).copy(alpha = 0.11f)
+private val RulerCapsuleBorder = Color(0xFFF6F1E7).copy(alpha = 0.14f)
+private val RulerBucketBg = Color(0xC2141210)
+private val RulerBucketActiveBg = Color(0x2EE5D1B0)
+private val SeasonChipShape = RoundedCornerShape(999.dp)
 
 private data class SeasonEraBucket(
     val label: String,
@@ -238,19 +237,21 @@ fun TvSeriesModePicker(
         listState.animateScrollBy(itemCenter - viewportCenter)
     }
 
-    val activeTitle = remember(activeSeason, resources) {
-        tvSeasonPickerLabel(resources, activeSeason).uppercase()
-    }
     val activeYear = remember(activeSeason.airDate) { activeSeason.premiereYear() }
-    val activeProgressText = remember(activeSeason.episodeCount, activeSeason.userData) {
+    val activeRightMeta = remember(activeSeason, activeYear) {
         val total = activeSeason.episodeCount
-        val watched = activeSeason.userData?.watchedCount ?: if (activeSeason.userData?.played == true) total else 0
-        when {
-            total > 0 && activeYear != null -> "$activeYear · $watched/$total"
-            total > 0 -> "$watched/$total"
-            activeYear != null -> activeYear
-            else -> null
-        }
+        val watched = activeSeason.userData?.watchedCount
+            ?: if (activeSeason.userData?.played == true) total else 0
+        buildList {
+            if (activeYear != null) add(activeYear)
+            if (total > 0) {
+                if (watched > 0) {
+                    add("$watched OF $total WATCHED")
+                } else {
+                    add(if (total == 1) "1 EPISODE" else "$total EPISODES")
+                }
+            }
+        }.joinToString("  ·  ")
     }
 
     val upKeyModifier = if (onDirectionUp != null) {
@@ -291,184 +292,96 @@ fun TvSeriesModePicker(
             }
         }
 
-        // Slim single-row 28dp Chronological Ruler Capsule
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(28.dp)
-                .clip(RulerCapsuleShape)
-                .background(RulerCapsuleBg)
-                .border(1.dp, RulerCapsuleBorder, RulerCapsuleShape)
-                .padding(horizontal = 12.dp)
-                .then(if (eraBuckets.isEmpty()) upKeyModifier else Modifier),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // Left inline anchor: active season + year + watched progress
+        // Obsidian Silk Typographic Season Underline Tabs + Right Summary
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(26.dp)
+                    .then(if (eraBuckets.isEmpty()) upKeyModifier else Modifier),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = activeTitle,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.5.sp,
-                    lineHeight = 11.sp,
-                    letterSpacing = 1.1.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = SiloPeach,
-                    maxLines = 1,
-                )
-                activeProgressText?.let { meta ->
+                LazyRow(
+                    state = listState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusProperties { enter = { selectedFocusRequester } }
+                        .focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    items(
+                        seasons,
+                        key = { "series-tab-${it.seasonNumber}-${it.contentId}" },
+                        contentType = { "series-season-tab" },
+                    ) { season ->
+                        val isSelected = season.seasonNumber == activeSeason.seasonNumber
+                        SeasonUnderlineTab(
+                            season = season,
+                            label = tvSeasonPickerLabel(resources, season),
+                            isSelected = isSelected,
+                            onActivated = { onSeasonSelected(season) },
+                            modifier = if (isSelected) Modifier.focusRequester(selectedFocusRequester) else Modifier,
+                        )
+                    }
+                }
+
+                if (activeRightMeta.isNotEmpty()) {
                     Text(
-                        text = meta,
+                        text = activeRightMeta,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 8.5.sp,
-                        lineHeight = 10.sp,
+                        fontSize = 9.5.sp,
+                        lineHeight = 12.sp,
+                        letterSpacing = 0.8.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.64f),
+                        color = SilkMuted,
                         maxLines = 1,
+                        modifier = Modifier.padding(start = 12.dp, bottom = 7.dp),
                     )
                 }
             }
-
             Box(
                 modifier = Modifier
-                    .width(1.dp)
-                    .height(14.dp)
-                    .background(RulerDividerColor),
-            )
-
-            // Center dot-spine (focus-driven immediate selection)
-            val progressFraction = if (seasons.size <= 1) {
-                1f
-            } else {
-                selectedIndex.toFloat() / (seasons.size - 1).toFloat()
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(26.dp)
-                    .drawBehind {
-                        val y = size.height / 2f
-                        val startX = 6.dp.toPx()
-                        val endX = (size.width - 6.dp.toPx()).coerceAtLeast(startX)
-                        val stroke = 1.dp.toPx()
-                        drawLine(
-                            color = RulerTrackIdle,
-                            start = Offset(startX, y),
-                            end = Offset(endX, y),
-                            strokeWidth = stroke,
-                        )
-                        val splitX = startX + (endX - startX) * progressFraction
-                        if (splitX > startX) {
-                            drawLine(
-                                color = SiloPeach,
-                                start = Offset(startX, y),
-                                end = Offset(splitX, y),
-                                strokeWidth = stroke,
-                            )
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (seasons.size <= 12) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusProperties { enter = { selectedFocusRequester } }
-                            .focusGroup(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        seasons.forEach { season ->
-                            val isSelected = season.seasonNumber == activeSeason.seasonNumber
-                            SeasonRulerNode(
-                                season = season,
-                                isSelected = isSelected,
-                                onActivated = { onSeasonSelected(season) },
-                                modifier = if (isSelected) Modifier.focusRequester(selectedFocusRequester) else Modifier,
-                            )
-                        }
-                    }
-                } else {
-                    LazyRow(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusProperties { enter = { selectedFocusRequester } }
-                            .focusGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        items(
-                            seasons,
-                            key = { "series-ruler-${it.seasonNumber}-${it.contentId}" },
-                            contentType = { "series-ruler-node" },
-                        ) { season ->
-                            val isSelected = season.seasonNumber == activeSeason.seasonNumber
-                            SeasonRulerNode(
-                                season = season,
-                                isSelected = isSelected,
-                                onActivated = { onSeasonSelected(season) },
-                                modifier = if (isSelected) Modifier.focusRequester(selectedFocusRequester) else Modifier,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(14.dp)
-                    .background(RulerDividerColor),
-            )
-            Text(
-                text = "${seasons.size} SEASONS",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 8.5.sp,
-                lineHeight = 10.sp,
-                letterSpacing = 0.8.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color.White.copy(alpha = 0.62f),
-                maxLines = 1,
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(SilkHairline),
             )
         }
     }
 }
 
 @Composable
-private fun SeasonRulerNode(
+private fun SeasonUnderlineTab(
     season: Season,
+    label: String,
     isSelected: Boolean,
     onActivated: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val watchedCount = season.userData?.watchedCount ?: 0
-    val isCompleted = season.userData?.played == true ||
-        (season.episodeCount > 0 && watchedCount >= season.episodeCount)
-    val isInProgress = !isCompleted &&
-        ((season.userData?.inProgressCount ?: 0) > 0 || watchedCount > 0)
-    val shortCode = remember(season.seasonNumber, season.isSpecials) {
-        if (season.isSpecialsForDisplay()) "SP" else "S${season.seasonNumber}"
+    val total = season.episodeCount
+    val watched = season.userData?.watchedCount
+        ?: if (season.userData?.played == true) total else 0
+    val countLabel = remember(total, watched, season.isSpecials) {
+        when {
+            total <= 0 -> null
+            season.isSpecialsForDisplay() -> "$total"
+            else -> "$watched/$total"
+        }
     }
-    val expanded = isSelected || isFocused
+    val textColor = when {
+        isFocused || isSelected -> SilkIvory
+        else -> SilkMuted
+    }
+    val underlineWidth = when {
+        isFocused || isSelected -> 36.dp
+        else -> 0.dp
+    }
 
-    Box(
+    Column(
         modifier = modifier
-            .graphicsLayer {
-                val pressScale = if (isPressed) 0.96f else 1f
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            .height(22.dp)
-            .widthIn(min = if (expanded) 34.dp else 18.dp)
             .onFocusChanged { focusState ->
                 if (focusState.isFocused && !isSelected) onActivated()
             }
@@ -477,64 +390,40 @@ private fun SeasonRulerNode(
                 indication = null,
                 onClick = onActivated,
             ),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        if (expanded) {
-            Box(
-                modifier = Modifier
-                    .height(20.dp)
-                    .seriesModeFocusRing(visible = isFocused)
-                    .background(
-                        color = if (isFocused) SiloPeach else SiloPeach.copy(alpha = 0.88f),
-                        shape = CircleShape,
-                    )
-                    .padding(horizontal = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                lineHeight = 14.sp,
+                fontWeight = if (isSelected || isFocused) FontWeight.SemiBold else FontWeight.Medium,
+                color = textColor,
+                maxLines = 1,
+            )
+            if (countLabel != null) {
                 Text(
-                    text = shortCode,
+                    text = countLabel,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 9.5.sp,
-                    lineHeight = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = SiloOnPeach,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (isSelected || isFocused) SilkChampagne else SilkMuted.copy(alpha = 0.72f),
                     maxLines = 1,
                 )
             }
-        } else {
-            val dotSize = when {
-                isInProgress -> 7.dp
-                isCompleted -> 6.dp
-                else -> 5.dp
-            }
-            val dotFill = when {
-                isCompleted -> SiloPeach
-                isInProgress -> Color.White
-                else -> RulerUnwatchedDot
-            }
-            val dotBorder = when {
-                isInProgress -> SiloPeach
-                isCompleted -> Color.Transparent
-                else -> RulerUnwatchedBorder
-            }
-            Box(
-                modifier = Modifier
-                    .size(dotSize)
-                    .clip(CircleShape)
-                    .background(dotFill)
-                    .then(
-                        if (dotBorder != Color.Transparent) {
-                            Modifier.border(
-                                width = if (isInProgress) 1.5.dp else 1.dp,
-                                color = dotBorder,
-                                shape = CircleShape,
-                            )
-                        } else {
-                            Modifier
-                        },
-                    ),
-            )
         }
+        Box(
+            modifier = Modifier
+                .width(underlineWidth)
+                .height(2.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (isFocused) SilkIvory else SilkChampagne),
+        )
     }
 }
 

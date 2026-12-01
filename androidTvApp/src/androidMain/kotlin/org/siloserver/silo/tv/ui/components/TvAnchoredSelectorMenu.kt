@@ -108,6 +108,7 @@ internal enum class TvSelectorTriggerStyle {
     SquaredPill,
     ConnectedSegment,
     CircularAction,
+    SilkPill,
 }
 
 internal fun selectorExpansionAfterInteractivityChange(
@@ -204,6 +205,8 @@ internal fun TvAnchoredSelectorMenu(
     connectedFillWidth: Boolean = false,
     /** Compact fixed bands keep their value stable instead of growing on focus. */
     connectedExpandValue: Boolean = true,
+    /** Optional compact label prefix shown before the value on [TvSelectorTriggerStyle.SilkPill]. */
+    silkLabelPrefix: String? = null,
 ) {
     var expansionRequested by remember { mutableStateOf(false) }
     // Derived, not deferred: a LaunchedEffect would leave the dropdown drawn
@@ -225,6 +228,15 @@ internal fun TvAnchoredSelectorMenu(
     // top-start), so it opens at/under the pill rather than as a centered modal.
     Box(modifier = modifier) {
         when (triggerStyle) {
+            TvSelectorTriggerStyle.SilkPill -> SilkSelectorTrigger(
+                icon = icon,
+                label = label,
+                labelPrefix = silkLabelPrefix,
+                value = value,
+                interactive = interactive,
+                focusRequester = triggerFr,
+                onClick = { if (interactive) expansionRequested = true },
+            )
             TvSelectorTriggerStyle.CircularAction -> TvSquareToggleButton(
                 icon = icon,
                 iconActive = icon,
@@ -441,6 +453,83 @@ internal fun TvAnchoredSelectorMenu(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Obsidian Silk smoked-glass labelled trigger showing active Audio / Subs / Version at a glance. */
+@Composable
+private fun SilkSelectorTrigger(
+    icon: ImageVector,
+    label: String,
+    labelPrefix: String?,
+    value: String,
+    interactive: Boolean,
+    focusRequester: FocusRequester,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val pillShape = RoundedCornerShape(999.dp)
+    val bgColor by animateColorAsState(
+        targetValue = if (focused) Color(0xFFF6F1E7) else Color(0xC2141210),
+        animationSpec = tween(130),
+        label = "silkSelectorBg",
+    )
+    val primaryInk = if (focused) Color(0xFF14110E) else Color(0xFFF5F2EC)
+    val accentInk = if (focused) Color(0xFF14110E) else Color(0xFFE5D1B0)
+    val borderColor = if (focused) Color(0xFFF6F1E7) else Color(0xFFF6F1E7).copy(alpha = 0.16f)
+
+    Row(
+        modifier = Modifier
+            .height(34.dp)
+            .clip(pillShape)
+            .background(bgColor)
+            .border(width = if (focused) 1.5.dp else 1.dp, color = borderColor, shape = pillShape)
+            .focusRequester(focusRequester)
+            .semantics { contentDescription = "$label, $value" }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = primaryInk.copy(alpha = if (focused) 1f else 0.88f),
+            modifier = Modifier.size(13.dp),
+        )
+        if (!labelPrefix.isNullOrBlank()) {
+            Text(
+                text = "$labelPrefix ·",
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = primaryInk.copy(alpha = if (focused) 0.78f else 0.76f),
+                maxLines = 1,
+            )
+        }
+        Text(
+            text = value.ifBlank { label },
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = accentInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 96.dp),
+        )
+        if (interactive) {
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = primaryInk.copy(alpha = 0.55f),
+                modifier = Modifier.size(11.dp),
+            )
         }
     }
 }

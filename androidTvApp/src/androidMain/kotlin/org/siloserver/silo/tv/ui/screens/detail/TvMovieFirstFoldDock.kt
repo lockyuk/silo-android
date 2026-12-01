@@ -108,23 +108,20 @@ import org.siloserver.silo.tv.ui.theme.cardFocusedScale
 import org.siloserver.silo.tv.ui.theme.tvRailPinOnFocus
 import java.util.Locale
 
-private val DockRulerShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
-private val DockRulerBg = Color(0xB80E141D)
-private val DockRulerBorder = Color.White.copy(alpha = 0.12f)
-private val DockDividerColor = Color.White.copy(alpha = 0.12f)
-private val DockTrackIdle = Color.White.copy(alpha = 0.16f)
-private val DockDotIdle = Color(0xFF2B3444)
-private val DockDotBorder = Color.White.copy(alpha = 0.24f)
-private val DockCardWidth = 144.dp
-private val DockCardHeight = 81.dp
+private val DockSilkIvory = Color(0xFFF6F1E7)
+private val DockSilkChampagne = Color(0xFFE5D1B0)
+private val DockSilkEmerald = Color(0xFF4ADE80)
+private val DockSilkMuted = Color(0xFFF5F2EC).copy(alpha = 0.50f)
+private val DockSilkHairline = Color(0xFFF6F1E7).copy(alpha = 0.11f)
+private val DockCardWidth = 152.dp
+private val DockCardHeight = 85.5.dp
 private val DockCardShape = RoundedCornerShape(10.dp)
-private val DockBadgeShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
-private val DockBadgeBg = Color(0xC2080B10)
 
 private data class CinemaDockCardModel(
     val key: String,
-    val tag: String,
-    val subtitle: String,
+    val code: String,
+    val title: String,
+    val meta: String,
     val imageUrl: String?,
     val thumbhash: String?,
     val imageBitmap: ImageBitmap? = null,
@@ -336,10 +333,12 @@ internal fun TvMovieFirstFoldDock(
                     null
                 }
                 val tsLabel = formatChapterTimestamp(chapter.startSeconds)
-                val subtitleLabel = if (chTitle.equals("Chapter $chNum", ignoreCase = true)) {
-                    tsLabel
-                } else {
-                    "$tsLabel · $chTitle"
+                val codeLabel = String.format(Locale.US, "%02d", chNum)
+                val displayTitle = chTitle
+                val metaLabel = when {
+                    isDone -> "Watched · $tsLabel"
+                    chProgress != null -> "In Progress · $tsLabel"
+                    else -> tsLabel
                 }
                 val resolvedChapterUrl = chapter.thumbnailUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
                     if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
@@ -353,8 +352,9 @@ internal fun TvMovieFirstFoldDock(
                 add(
                     CinemaDockCardModel(
                         key = "dock-ch-${chapter.index}-$idx",
-                        tag = "Chapter $chNum",
-                        subtitle = subtitleLabel,
+                        code = codeLabel,
+                        title = displayTitle,
+                        meta = metaLabel,
                         imageUrl = resolvedChapterUrl ?: fallbackBackdrop,
                         thumbhash = chapter.thumbnailThumbhash ?: fallbackThumbhash,
                         imageBitmap = if (resolvedChapterUrl == null) trickplayBitmaps[idx] else null,
@@ -372,8 +372,9 @@ internal fun TvMovieFirstFoldDock(
                 add(
                     CinemaDockCardModel(
                         key = "dock-feature-play",
-                        tag = if (resumePositionSeconds != null && resumePositionSeconds > 0.0) "Resume" else "Feature Film",
-                        subtitle = specLabel,
+                        code = "01",
+                        title = if (resumePositionSeconds != null && resumePositionSeconds > 0.0) "Resume Feature" else "Feature Film",
+                        meta = specLabel,
                         imageUrl = fallbackBackdrop,
                         thumbhash = fallbackThumbhash,
                         progress = if (resumePositionSeconds != null && durationSeconds > 0.0) {
@@ -388,237 +389,84 @@ internal fun TvMovieFirstFoldDock(
         }
     }
 
-    val upModifier = Modifier.onPreviewKeyEvent { ev ->
-        if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp) {
-            onReturnToHero()
-        } else {
-            false
-        }
+    val rightHeaderMeta = remember(clampedChapterIdx, chapters.size, resumePositionSeconds, runtimeRightLabel) {
+        buildList {
+            if (chapters.isNotEmpty()) add("CHAPTER ${clampedChapterIdx + 1} OF ${chapters.size}")
+            if (resumePositionSeconds != null && resumePositionSeconds > 0.0) {
+                val cur = formatChapterTimestamp(resumePositionSeconds)
+                add(if (runtimeRightLabel != null) "$cur / $runtimeRightLabel" else cur)
+            } else if (runtimeRightLabel != null) {
+                add(runtimeRightLabel)
+            }
+        }.joinToString("  ·  ")
     }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // 1. Slim 28dp Chapter Ruler Capsule
-        MovieSlimChapterRuler(
-            chapters = chapters,
-            activeIndex = clampedChapterIdx,
-            resumePositionSeconds = resumePositionSeconds,
-            selectedVersion = selectedVersion,
-            runtimeLabel = runtimeRightLabel,
-            onChapterFocused = { activeChapterIdx = it },
-            onChapterSelected = { idx ->
-                activeChapterIdx = idx
-                chapters.getOrNull(idx)?.let { onPlayAt(it.startSeconds) }
-            },
-            modifier = Modifier
-                .padding(horizontal = TvDetailHorizontalInset)
-                .then(upModifier),
+        // 1. Clean Obsidian Silk Scenes & Chapters Header Strip (replaces cool-slate chapter ruler)
+        ObsidianDockHeaderStrip(
+            title = "SCENES & CHAPTERS",
+            rightMeta = rightHeaderMeta,
+            modifier = Modifier.padding(horizontal = TvDetailHorizontalInset),
         )
 
-        // 2. 144×81dp 16:9 Chapters Stills Dock (exact same geometry as Series Episode Dock)
+        // 2. Sticker-Free 16:9 Chapters Stills Dock with captions neatly below
         CinemaStillsDockRow(
             cards = dockCards,
             onCardFocused = { idx ->
                 if (idx in chapters.indices) activeChapterIdx = idx
             },
-            onDirectionUp = if (chapters.isEmpty()) onReturnToHero else null,
+            onDirectionUp = onReturnToHero,
         )
     }
 }
 
 @Composable
-private fun MovieSlimChapterRuler(
-    chapters: List<VersionChapter>,
-    activeIndex: Int,
-    resumePositionSeconds: Double?,
-    selectedVersion: FileVersion?,
-    runtimeLabel: String?,
-    onChapterFocused: (Int) -> Unit,
-    onChapterSelected: (Int) -> Unit,
+private fun ObsidianDockHeaderStrip(
+    title: String,
+    rightMeta: String,
     modifier: Modifier = Modifier,
 ) {
-    val activeChapter = chapters.getOrNull(activeIndex)
-    val leftTitle = if (activeChapter != null) {
-        val num = activeIndex + 1
-        val name = activeChapter.title.trim().ifBlank { "SCENE $num" }.uppercase(Locale.US)
-        "CH $num · $name"
-    } else {
-        "SCENES & EXTRAS"
-    }
-    val leftSub = if (activeChapter != null) {
-        formatChapterTimestamp(activeChapter.startSeconds)
-    } else {
-        TvDetailMetadata.codecBadges(selectedVersion).joinToString(" · ").ifBlank { "FEATURE" }
-    }
-    val progressFraction = when {
-        chapters.size > 1 -> activeIndex.toFloat() / (chapters.size - 1).toFloat()
-        resumePositionSeconds != null && (selectedVersion?.duration ?: 0.0) > 0.0 ->
-            (resumePositionSeconds / selectedVersion!!.duration).toFloat().coerceIn(0f, 1f)
-        else -> 0.25f
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(28.dp)
-            .clip(DockRulerShape)
-            .background(DockRulerBg)
-            .border(1.dp, DockRulerBorder, DockRulerShape)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            modifier = Modifier.widthIn(max = 220.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = leftTitle,
+                text = title,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 9.sp,
-                lineHeight = 11.sp,
-                letterSpacing = 1.0.sp,
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
+                letterSpacing = 1.3.sp,
                 fontWeight = FontWeight.Bold,
-                color = SiloPeach,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Text(
-                text = leftSub,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 8.5.sp,
-                lineHeight = 10.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color.White.copy(alpha = 0.64f),
+                color = DockSilkChampagne,
                 maxLines = 1,
             )
-        }
-
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .height(14.dp)
-                .background(DockDividerColor),
-        )
-
-        // Center timeline spine
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(24.dp)
-                .drawBehind {
-                    val y = size.height / 2f
-                    val startX = 6.dp.toPx()
-                    val endX = (size.width - 6.dp.toPx()).coerceAtLeast(startX)
-                    val stroke = 1.dp.toPx()
-                    drawLine(
-                        color = DockTrackIdle,
-                        start = Offset(startX, y),
-                        end = Offset(endX, y),
-                        strokeWidth = stroke,
-                    )
-                    val splitX = startX + (endX - startX) * progressFraction
-                    if (splitX > startX) {
-                        drawLine(
-                            color = SiloPeach,
-                            start = Offset(startX, y),
-                            end = Offset(splitX, y),
-                            strokeWidth = stroke,
-                        )
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (chapters.isNotEmpty()) {
-                val visibleChapters = remember(chapters) { chapters.take(16) }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusGroup(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    visibleChapters.forEachIndexed { idx, chapter ->
-                        val isSelected = idx == activeIndex
-                        val isDone = resumePositionSeconds != null &&
-                            chapter.endSeconds > 0.0 &&
-                            resumePositionSeconds >= chapter.endSeconds
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val isFocused by interactionSource.collectIsFocusedAsState()
-                        val expanded = isSelected || isFocused
-                        Box(
-                            modifier = Modifier
-                                .height(20.dp)
-                                .widthIn(min = if (expanded) 30.dp else 16.dp)
-                                .onFocusChanged { if (it.isFocused) onChapterFocused(idx) }
-                                .clickable(
-                                    interactionSource = interactionSource,
-                                    indication = null,
-                                    onClick = { onChapterSelected(idx) },
-                                )
-                                .then(
-                                    if (expanded) {
-                                        Modifier
-                                            .clip(DockRulerShape)
-                                            .background(SiloPeach)
-                                            .border(
-                                                width = if (isFocused) 1.5.dp else 1.dp,
-                                                color = Color.White,
-                                                shape = DockRulerShape,
-                                            )
-                                            .padding(horizontal = 6.dp)
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (expanded) {
-                                Text(
-                                    text = "C${idx + 1}",
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 8.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = SiloOnPeach,
-                                    maxLines = 1,
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(if (isDone) 5.5.dp else 4.5.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isDone) SiloPeach else DockDotIdle)
-                                        .border(1.dp, if (isDone) SiloPeach else DockDotBorder, CircleShape),
-                                )
-                            }
-                        }
-                    }
-                }
+            if (rightMeta.isNotEmpty()) {
+                Text(
+                    text = rightMeta,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
+                    letterSpacing = 0.8.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = DockSilkMuted,
+                    maxLines = 1,
+                )
             }
         }
-
-        runtimeLabel?.let { rightText ->
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(14.dp)
-                    .background(DockDividerColor),
-            )
-            Text(
-                text = rightText,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 8.5.sp,
-                lineHeight = 10.sp,
-                letterSpacing = 0.8.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color.White.copy(alpha = 0.56f),
-                maxLines = 1,
-            )
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(DockSilkHairline),
+        )
     }
 }
 
@@ -676,12 +524,13 @@ internal fun TvRequestFirstFoldDock(
     val dockCards = remember(detail.tmdbId, detail.mediaType, videos, fallbackBackdrop, ytSearchUrl) {
         if (videos.isNotEmpty()) {
             videos.mapIndexed { idx, v ->
-                val typeLabel = v.type.ifBlank { "Trailer" }.uppercase(Locale.US)
+                val typeLabel = v.type.ifBlank { "Trailer" }
                 val ytThumb = "https://i.ytimg.com/vi/${Uri.encode(v.key)}/hqdefault.jpg"
                 CinemaDockCardModel(
                     key = "ext-trailer-${detail.tmdbId}-${v.key}-$idx",
-                    tag = if (v.official) "▶ $typeLabel · OFFICIAL" else "▶ $typeLabel",
-                    subtitle = v.name.ifBlank { "${detail.title} · ${v.type.ifBlank { "Trailer" }}" },
+                    code = String.format(Locale.US, "%02d", idx + 1),
+                    title = v.name.ifBlank { "${detail.title} · $typeLabel" },
+                    meta = if (v.official) "YouTube · Official $typeLabel" else "YouTube · $typeLabel",
                     imageUrl = ytThumb,
                     thumbhash = null,
                     onClick = { playYoutubeKey(v.key, v.name, v.type, v.official) },
@@ -691,8 +540,9 @@ internal fun TvRequestFirstFoldDock(
             listOf(
                 CinemaDockCardModel(
                     key = "ext-trailer-search-${detail.tmdbId}",
-                    tag = "▶ YOUTUBE TRAILER",
-                    subtitle = "${detail.title} · Official Trailer",
+                    code = "01",
+                    title = "${detail.title} · Official Trailer",
+                    meta = "YouTube",
                     imageUrl = fallbackBackdrop,
                     thumbhash = null,
                     onClick = { openUrl(ytSearchUrl) },
@@ -701,121 +551,21 @@ internal fun TvRequestFirstFoldDock(
         }
     }
 
-    val upKeyModifier = if (onReturnToHero != null) {
-        Modifier.onPreviewKeyEvent { ev ->
-            if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp) {
-                onReturnToHero()
-            } else {
-                false
-            }
-        }
+    val headerMeta = if (videos.isNotEmpty()) {
+        "${videos.size} ${if (videos.size == 1) "VIDEO" else "VIDEOS"}  ·  YOUTUBE"
     } else {
-        Modifier
+        "YOUTUBE"
     }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // Slim 28dp Trailers & Clips Ruler (replaces Chapters/Episodes bar on out-of-library items)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = TvDetailHorizontalInset)
-                .height(28.dp)
-                .clip(DockRulerShape)
-                .background(DockRulerBg)
-                .border(1.dp, DockRulerBorder, DockRulerShape)
-                .padding(horizontal = 12.dp)
-                .then(upKeyModifier),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = "▶ TRAILERS & CLIPS",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.sp,
-                    letterSpacing = 1.1.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = SiloPeach,
-                    maxLines = 1,
-                )
-                Text(
-                    text = if (videos.isNotEmpty()) "${videos.size} ${if (videos.size == 1) "VIDEO" else "VIDEOS"}" else "YOUTUBE",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 8.5.sp,
-                    color = Color.White.copy(alpha = 0.64f),
-                    maxLines = 1,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(14.dp)
-                    .background(DockDividerColor),
-            )
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val pillItems: List<Pair<String, () -> Unit>> = if (videos.isNotEmpty()) {
-                    videos.take(5).map { v ->
-                        val label = v.type.ifBlank { "Trailer" }.uppercase(Locale.US)
-                        label to { playYoutubeKey(v.key, v.name, v.type, v.official) }
-                    }
-                } else {
-                    listOf("OFFICIAL TRAILER" to { openUrl(ytSearchUrl) })
-                }
-                pillItems.forEachIndexed { idx, (label, action) ->
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val isFocused by interactionSource.collectIsFocusedAsState()
-                    val active = idx == clampedVideoIdx || isFocused
-                    Box(
-                        modifier = Modifier
-                            .height(18.dp)
-                            .onFocusChanged { if (it.isFocused) activeVideoIdx = idx }
-                            .clip(DockRulerShape)
-                            .background(if (active) SiloPeach else Color(0xFF0E141D))
-                            .border(
-                                width = if (isFocused) 1.5.dp else if (active) 1.dp else 0.75.dp,
-                                color = if (active) Color.White else Color.White.copy(alpha = 0.16f),
-                                shape = DockRulerShape,
-                            )
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                onClick = action,
-                            )
-                            .padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "▶ $label",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 8.sp,
-                            letterSpacing = 0.7.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (active) SiloOnPeach else Color(0xFFC9D3E3),
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-            Text(
-                text = "YOUTUBE ↗",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 8.5.sp,
-                color = Color.White.copy(alpha = 0.54f),
-                maxLines = 1,
-            )
-        }
+        ObsidianDockHeaderStrip(
+            title = "TRAILERS & CLIPS",
+            rightMeta = headerMeta,
+            modifier = Modifier.padding(horizontal = TvDetailHorizontalInset),
+        )
 
         if (dockCards.isNotEmpty()) {
             CinemaStillsDockRow(
@@ -841,7 +591,7 @@ private fun CinemaStillsDockRow(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(DockCardHeight + 12.dp)
+                .height(DockCardHeight + 44.dp)
                 .then(
                     if (onDirectionUp != null) {
                         Modifier.onPreviewKeyEvent { ev ->
@@ -856,115 +606,110 @@ private fun CinemaStillsDockRow(
                     },
                 )
                 .focusGroup(),
-            contentPadding = PaddingValues(horizontal = TvDetailHorizontalInset, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = TvDetailHorizontalInset, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(cards, key = { _, card -> card.key }) { index, card ->
                 val interactionSource = remember { MutableInteractionSource() }
                 val isFocused by interactionSource.collectIsFocusedAsState()
                 val scale by animateFloatAsState(
-                    targetValue = if (isFocused) cardFocusedScale(1.06f) else 1f,
-                    animationSpec = tween(180),
+                    targetValue = if (isFocused) cardFocusedScale(1.04f) else 1f,
+                    animationSpec = tween(160),
                     label = "cinemaDockScale",
                 )
-                Box(
+                Column(
                     modifier = Modifier
                         .width(DockCardWidth)
-                        .height(DockCardHeight)
-                        .scale(scale)
                         .tvRailPinOnFocus(listState, index, TvDetailHorizontalInset)
                         .onFocusChanged { if (it.isFocused) onCardFocused?.invoke(index) }
-                        .clip(DockCardShape)
-                        .background(DarkSurfaceElevated)
-                        .border(
-                            width = if (isFocused) CardOutline.width else 1.dp,
-                            color = if (isFocused) SiloPeach else Color.White.copy(alpha = 0.14f),
-                            shape = DockCardShape,
-                        )
                         .combinedClickable(
                             interactionSource = interactionSource,
                             indication = null,
                             onClick = card.onClick,
                         ),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    if (card.imageBitmap != null) {
-                        Image(
-                            bitmap = card.imageBitmap,
-                            contentDescription = card.subtitle,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        ThumbhashImage(
-                            url = card.imageUrl,
-                            thumbhash = card.thumbhash,
-                            contentDescription = card.subtitle,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                            defaultArtwork = DefaultArtworkKind.Video,
-                        )
-                    }
+                    // Sticker-free 16:9 Cinema Frame
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.00f to Color.Transparent,
-                                    0.42f to Color.Transparent,
-                                    1.00f to Color(0xE8080B10),
-                                ),
+                            .width(DockCardWidth)
+                            .height(DockCardHeight)
+                            .scale(scale)
+                            .clip(DockCardShape)
+                            .background(DarkSurfaceElevated)
+                            .border(
+                                width = if (isFocused) 2.dp else 1.dp,
+                                color = if (isFocused) DockSilkIvory else DockSilkIvory.copy(alpha = 0.14f),
+                                shape = DockCardShape,
                             ),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(6.dp)
-                            .clip(DockBadgeShape)
-                            .background(DockBadgeBg)
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    ) {
+                        if (card.imageBitmap != null) {
+                            Image(
+                                bitmap = card.imageBitmap,
+                                contentDescription = card.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            ThumbhashImage(
+                                url = card.imageUrl,
+                                thumbhash = card.thumbhash,
+                                contentDescription = card.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                                defaultArtwork = DefaultArtworkKind.Video,
+                            )
+                        }
+                        card.progress?.let { frac ->
+                            WatchProgressBar(frac, height = WatchProgressBarDefaults.TvHeight)
+                        }
+                    }
+
+                    // Clean 2-line caption neatly below the frame (zero sticker collision!)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Text(
-                            text = card.tag,
+                            text = card.code,
+                            fontFamily = FontFamily.Monospace,
                             fontSize = 9.5.sp,
                             lineHeight = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DockSilkChampagne,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = card.title,
+                            fontSize = 10.5.sp,
+                            lineHeight = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isFocused) SiloPeach else Color.White.copy(alpha = 0.94f),
+                            color = if (isFocused) DockSilkIvory else DockSilkIvory.copy(alpha = 0.88f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (card.completed) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(6.dp)
-                                .size(17.dp)
-                                .clip(CircleShape)
-                                .background(SiloPeach),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = SiloOnPeach,
-                                modifier = Modifier.size(10.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (card.completed || card.progress != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(if (card.completed) DockSilkEmerald else DockSilkChampagne),
                             )
                         }
-                    }
-                    Text(
-                        text = card.subtitle,
-                        fontSize = 10.sp,
-                        lineHeight = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = if (isFocused) 1f else 0.90f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 7.dp, end = 7.dp, bottom = 6.dp),
-                    )
-                    card.progress?.let { frac ->
-                        WatchProgressBar(frac, height = WatchProgressBarDefaults.TvHeight)
+                        Text(
+                            text = card.meta,
+                            fontSize = 9.5.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = DockSilkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

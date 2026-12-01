@@ -34,10 +34,11 @@ import org.siloserver.silo.tv.ui.theme.SiloPeach
 
 private val TelemetryHairlineColor = Color.White.copy(alpha = 0.14f)
 private val TelemetryUnlitPipColor = Color.White.copy(alpha = 0.14f)
-private val CapsuleSurfaceColor = Color(0xB30E141D)
-private val CapsuleBorderColor = Color.White.copy(alpha = 0.11f)
-private val CapsuleDividerColor = Color.White.copy(alpha = 0.12f)
-private val CapsuleLabelColor = Color(0xFF8D9AB0)
+private val WhisperChampagne = Color(0xFFE5D1B0)
+private val WhisperIvory = Color(0xFFF6F1E7)
+private val WhisperMutedLabel = Color(0xFFF5F2EC).copy(alpha = 0.54f)
+private val WhisperDotSep = Color(0xFFE5D1B0).copy(alpha = 0.45f)
+private val CapsuleLabelColor = WhisperMutedLabel
 private val TelemetryPipShape = RoundedCornerShape(99.dp)
 private val TelemetryTextShadow = Shadow(
     color = Color.Black.copy(alpha = 0.72f),
@@ -69,17 +70,16 @@ private data class TelemetryRowModel(
 )
 
 /**
- * Cohesive obsidian smoked-glass reviews capsule placed directly underneath the
- * metadata line on Movie, Series, Box Set, and non-library Detail pages.
- * Renders every server-supplied [DisplayRating] with muted monospace source
- * labels, crisp white tabular scores, hairline dividers, and warm-peach micro
- * progress bars. Non-focusable so it never adds a D-pad stop.
+ * Borderless Obsidian Silk inline critic scores row placed directly underneath
+ * the editorial metadata line on Movie, Series, Box Set, and non-library Detail
+ * pages (`★ 8.5 IMDB  ·  92% RT  ·  8.3 TMDB`). Non-focusable so it never adds
+ * a D-pad stop.
  */
 @Composable
 internal fun TvInlineReviewsCapsule(
     ratings: List<DisplayRating>,
     modifier: Modifier = Modifier,
-    maxItems: Int = 5,
+    maxItems: Int = 4,
 ) {
     if (ratings.isEmpty()) return
     val rows = remember(ratings, maxItems) {
@@ -92,64 +92,52 @@ internal fun TvInlineReviewsCapsule(
             )
         }
     }
-    val capsuleShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
     Row(
-        modifier = modifier
-            .height(26.dp)
-            .clip(capsuleShape)
-            .background(CapsuleSurfaceColor)
-            .border(1.dp, CapsuleBorderColor, capsuleShape)
-            .padding(horizontal = 12.dp),
+        modifier = modifier.height(18.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         rows.forEachIndexed { index, row ->
             if (index > 0) {
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(12.dp)
-                        .background(CapsuleDividerColor),
+                Text(
+                    text = "·",
+                    fontSize = 10.sp,
+                    color = WhisperDotSep,
                 )
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                if (index == 0) {
+                    Text(
+                        text = "★",
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        color = WhisperChampagne,
+                    )
+                }
+                Text(
+                    text = row.display,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    color = WhisperIvory,
+                    style = TextStyle(fontFeatureSettings = "tnum", shadow = TelemetryTextShadow),
+                    maxLines = 1,
+                )
                 Text(
                     text = row.shortTag,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 8.sp,
-                    lineHeight = 10.sp,
-                    letterSpacing = 1.1.sp,
-                    color = CapsuleLabelColor,
+                    fontSize = 8.5.sp,
+                    lineHeight = 11.sp,
+                    letterSpacing = 0.9.sp,
+                    color = WhisperMutedLabel,
+                    style = TextStyle(shadow = TelemetryTextShadow),
                     maxLines = 1,
                 )
-                Text(
-                    text = row.display,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 11.5.sp,
-                    lineHeight = 13.sp,
-                    color = Color.White,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
-                    maxLines = 1,
-                )
-                Box(
-                    modifier = Modifier
-                        .width(20.dp)
-                        .height(2.5.dp)
-                        .clip(TelemetryPipShape)
-                        .background(TelemetryUnlitPipColor),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(row.scoreFraction)
-                            .clip(TelemetryPipShape)
-                            .background(SiloPeach),
-                    )
-                }
             }
         }
     }

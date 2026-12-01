@@ -108,10 +108,10 @@ import org.siloserver.silo.common.i18n.isRightToLeftText
 import org.siloserver.silo.common.ui.components.WatchProgressBar
 import org.siloserver.silo.common.ui.components.WatchProgressBarDefaults
 
-/** Sleek 16:9 bottom dock thumbnail height matching Silo Final proportions. */
+/** Sleek Obsidian Silk 16:9 cinema still + 2-line caption height below frame. */
 @Composable
 internal fun tvSeriesEpisodeRailHeight(): Dp {
-    return SeriesThumbCardWidth * (9f / 16f) + 12.dp
+    return SeriesThumbCardWidth * (9f / 16f) + 46.dp
 }
 
 @Composable
@@ -488,7 +488,7 @@ private fun TvDetailEpisodeCard(
                 onClick = onClick,
                 onLongClick = { menuExpanded = true },
             ),
-        verticalArrangement = Arrangement.spacedBy(if (usesSeriesGeometry) 0.dp else 9.dp),
+        verticalArrangement = Arrangement.spacedBy(if (usesSeriesGeometry) 5.dp else 9.dp),
     ) {
         TvMediaCardContextMenu(
             expanded = menuExpanded,
@@ -499,7 +499,7 @@ private fun TvDetailEpisodeCard(
             isInWatchlist = false,
         )
 
-        // Still
+        // Sticker-Free 16:9 Episode Still
         Box(
             modifier = Modifier
                 .width(cardWidth)
@@ -518,9 +518,13 @@ private fun TvDetailEpisodeCard(
                 .background(DarkSurfaceElevated)
                 .then(
                     if (isFocused || isCurrent) {
-                        Modifier.border(CardOutline.width, CardOutline.color, shape)
+                        Modifier.border(
+                            width = if (isFocused) 2.dp else 1.5.dp,
+                            color = if (isFocused) Color(0xFFF6F1E7) else Color(0xFFE5D1B0).copy(alpha = 0.65f),
+                            shape = shape,
+                        )
                     } else {
-                        Modifier.border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+                        Modifier.border(1.dp, Color(0xFFF6F1E7).copy(alpha = 0.13f), shape)
                     },
                 ),
         ) {
@@ -536,63 +540,7 @@ private fun TvDetailEpisodeCard(
                 defaultArtwork = DefaultArtworkKind.Tv,
             )
 
-            if (usesSeriesGeometry) {
-                // Smooth bottom gradient scrim so overlaid episode title & progress bar pop cleanly
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(SeriesThumbScrimBrush),
-                )
-                val dateLocale = currentFormatLocale()
-                val episodeBadgeLabel = remember(episode.seasonNumber, episode.episodeNumber, episode.airDate, episodeLabels, dateLocale) {
-                    if (EpisodeLabel.labelsByAirDate(episodeLabels)) {
-                        abbreviatedEpisodeDate(episode.airDate, dateLocale) ?: "Episode ${episode.episodeNumber}"
-                    } else if (episode.seasonNumber > 0) {
-                        "S${episode.seasonNumber} · Ep ${episode.episodeNumber}"
-                    } else {
-                        "Episode ${episode.episodeNumber}"
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(6.dp)
-                        .clip(SeriesBadgeShape)
-                        .background(SeriesBadgeBg)
-                        .padding(horizontal = 7.dp, vertical = 2.5.dp),
-                ) {
-                    Text(
-                        text = episodeBadgeLabel,
-                        style = SeriesThumbBadgeStyle,
-                        color = if (isFocused || isCurrent) SiloPeach else Color.White.copy(alpha = 0.94f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                val epTitle = episode.title?.trim().orEmpty()
-                val epLabel = if (epTitle.isNotEmpty() && episode.runtime != null && episode.runtime!! > 0) {
-                    "$epTitle · ${episode.runtime}m"
-                } else {
-                    epTitle
-                }
-                if (epLabel.isNotEmpty()) {
-                    Text(
-                        text = epLabel,
-                        fontSize = 10.5.sp,
-                        lineHeight = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = if (isFocused) 1f else 0.92f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 7.dp, end = 7.dp, bottom = 7.dp),
-                    )
-                }
-            }
-
-            if (episode.userData?.played == true) {
-                // At the wide cards' overlay scale, like their badges.
+            if (!usesSeriesGeometry && episode.userData?.played == true) {
                 val checkScale = wideCardOverlayScale()
                 Box(
                     modifier = Modifier
@@ -614,6 +562,76 @@ private fun TvDetailEpisodeCard(
 
             episode.progressFraction()?.let { fraction ->
                 WatchProgressBar(fraction, height = WatchProgressBarDefaults.TvHeight)
+            }
+        }
+
+        if (usesSeriesGeometry) {
+            val dateLocale = currentFormatLocale()
+            val shortCode = remember(episode.seasonNumber, episode.episodeNumber, episode.airDate, episodeLabels, dateLocale) {
+                if (EpisodeLabel.labelsByAirDate(episodeLabels)) {
+                    abbreviatedEpisodeDate(episode.airDate, dateLocale) ?: "E${episode.episodeNumber}"
+                } else if (episode.seasonNumber == 0) {
+                    "SP${episode.episodeNumber}"
+                } else {
+                    "E${episode.episodeNumber}"
+                }
+            }
+            val epTitle = episode.title?.trim().orEmpty().ifBlank { "Episode ${episode.episodeNumber}" }
+            val metaText = remember(episode.runtime, episode.airDate, dateLocale) {
+                buildList {
+                    episode.runtime?.takeIf { it > 0 }?.let { add("${it}m") }
+                    abbreviatedEpisodeDate(episode.airDate, dateLocale)?.let { add(it) }
+                }.joinToString(" · ")
+            }
+            val isWatched = episode.userData?.played == true
+            val isWatching = !isWatched && episode.progressFraction() != null
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = shortCode,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontSize = 9.5.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE5D1B0),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = epTitle,
+                        fontSize = 10.5.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isFocused || isCurrent) Color(0xFFF6F1E7) else Color(0xFFF5F2EC).copy(alpha = 0.86f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    if (isWatched || isWatching) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(if (isWatched) Color(0xFF4ADE80) else Color(0xFFE5D1B0)),
+                        )
+                    }
+                    Text(
+                        text = metaText.ifBlank { if (isWatched) "Watched" else "" },
+                        fontSize = 9.5.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFFF5F2EC).copy(alpha = 0.48f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
 
@@ -675,8 +693,8 @@ private fun TvDetailEpisodeCard(
     }
 }
 
-private val SeriesThumbCardWidth = 144.dp
-private val SeriesThumbSpacing = 14.dp
+private val SeriesThumbCardWidth = 152.dp
+private val SeriesThumbSpacing = 12.dp
 private val SeriesThumbShape = RoundedCornerShape(10.dp)
 private val LegacyThumbShape = RoundedCornerShape(5.dp)
 private val SeriesBadgeShape = SiloOpsCompactButtonShape
