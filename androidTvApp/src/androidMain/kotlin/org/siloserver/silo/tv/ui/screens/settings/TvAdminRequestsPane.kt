@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -36,9 +38,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
@@ -59,21 +64,20 @@ import kotlinx.serialization.json.intOrNull
 import org.koin.compose.koinInject
 import org.siloserver.silo.network.SiloJson
 import org.siloserver.silo.network.apiv2.AdminRequestsV2Api
+import org.siloserver.silo.tv.ui.theme.DarkSurface
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
-import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
-import org.siloserver.silo.tv.ui.theme.OpsSurface
-import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
-import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
-import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
+import org.siloserver.silo.tv.ui.theme.OpsBorderSubtle
+import org.siloserver.silo.tv.ui.theme.OpsMuted
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.SiloPeach
-import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 
 private enum class AdminRequestFilter(val label: String) {
-    All("ALL"),
-    Pending("PENDING"),
-    Failed("FAILED"),
-    Completed("COMPLETED"),
+    All("All"),
+    Pending("Pending"),
+    Failed("Failed"),
+    Completed("Completed"),
 }
 
 private data class AdminRequestItemUi(
@@ -107,12 +111,21 @@ private data class AdminRequestItemUi(
 
     val isActive: Boolean
         get() = outcome.equals("active", ignoreCase = true) || isPendingApproval
+
+    val isDownloadingOrActive: Boolean
+        get() = isActive && !isPendingApproval && !isFailed && !isCompleted
 }
 
-private val AdminCardBg = Color(0xFF171513).copy(alpha = 0.84f)
+private val AdminCardBg = DarkSurface.copy(alpha = 0.78f)
+private val AdminCardFocusedBg = DarkSurfaceElevated.copy(alpha = 0.92f)
 private val AdminPendingAmber = Color(0xFFE5D1B0)
+private val AdminActiveBlue = Color(0xFF7DD3FC)
 private val AdminErrorRed = Color(0xFFF87171)
+private val AdminErrorSoftText = Color(0xFFFCA5A5)
 private val AdminSuccessGreen = Color(0xFF4ADE80)
+private val AdminApproveEmeraldInk = Color(0xFF15803D)
+
+private enum class AdminActionTone { Primary, Destructive, Subtle }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -159,7 +172,13 @@ internal fun TvAdminRequestsPane(
             try {
                 val resp = adminRequestsApi.performAction(item.id, action)
                 if (resp.ok) {
-                    statusBanner = "${action.replaceFirstChar { it.uppercase() }}d \"${item.title}\""
+                    statusBanner = when (action) {
+                        "approve" -> "Approved \"${item.title}\""
+                        "decline" -> "Declined \"${item.title}\""
+                        "retry" -> "Retrying \"${item.title}\""
+                        "cancel" -> "Cancelled \"${item.title}\""
+                        else -> "Updated \"${item.title}\""
+                    }
                     loadRequests()
                 } else {
                     errorBanner = resp.errorMessage
@@ -180,8 +199,9 @@ internal fun TvAdminRequestsPane(
     }
 
     val pendingCount = remember(requests) { requests.count { it.isPendingApproval } }
-    val activeCount = remember(requests) { requests.count { it.isActive } }
+    val activeCount = remember(requests) { requests.count { it.isDownloadingOrActive } }
     val failedCount = remember(requests) { requests.count { it.isFailed } }
+    val completedCount = remember(requests) { requests.count { it.isCompleted } }
     val filteredRequests = remember(requests, selectedFilter) {
         when (selectedFilter) {
             AdminRequestFilter.All -> requests
@@ -193,9 +213,9 @@ internal fun TvAdminRequestsPane(
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Summary strip + filter pills + Refresh
+        // Calm inline stat counters + clean underline filter bar & subtle Refresh
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -203,65 +223,91 @@ internal fun TvAdminRequestsPane(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                AdminStatPill("PENDING", pendingCount, if (pendingCount > 0) AdminPendingAmber else Color.White.copy(alpha = 0.72f))
-                AdminStatPill("ACTIVE", activeCount, SiloPeach)
-                AdminStatPill("FAILED", failedCount, if (failedCount > 0) AdminErrorRed else Color.White.copy(alpha = 0.72f))
-                AdminStatPill("TOTAL", requests.size, Color.White.copy(alpha = 0.86f))
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                AdminRequestFilter.entries.forEachIndexed { index, filter ->
-                    AdminActionChip(
-                        label = filter.label,
-                        selected = selectedFilter == filter,
-                        onClick = { selectedFilter = filter },
-                        modifier = if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier,
-                    )
-                }
-                AdminActionChip(
-                    label = "REFRESH",
-                    selected = false,
-                    icon = Icons.Filled.Refresh,
-                    onClick = { scope.launch { loadRequests() } },
-                )
+                AdminInlineStat("Pending", pendingCount, AdminPendingAmber)
+                AdminInlineStat("Active", activeCount, AdminActiveBlue)
+                AdminInlineStat("Failed", failedCount, AdminErrorRed)
+                AdminInlineStat("Total", requests.size, dotColor = null)
             }
         }
 
-        if (!errorBanner.isNullOrBlank()) {
+        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    AdminRequestFilter.entries.forEachIndexed { index, filter ->
+                        val count = when (filter) {
+                            AdminRequestFilter.All -> requests.size
+                            AdminRequestFilter.Pending -> pendingCount
+                            AdminRequestFilter.Failed -> failedCount
+                            AdminRequestFilter.Completed -> completedCount
+                        }
+                        AdminUnderlineFilterTab(
+                            label = filter.label,
+                            count = count,
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                            modifier = if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier,
+                        )
+                    }
+                }
+                AdminRefreshPill(
+                    onClick = { scope.launch { loadRequests() } },
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(SiloOpsButtonShape)
-                    .background(AdminErrorRed.copy(alpha = 0.14f))
-                    .border(1.dp, AdminErrorRed.copy(alpha = 0.45f), SiloOpsButtonShape)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .height(1.dp)
+                    .background(OpsBorderSubtle),
+            )
+        }
+
+        if (!errorBanner.isNullOrBlank()) {
+            val bannerShape = RoundedCornerShape(12.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(bannerShape)
+                    .background(AdminErrorRed.copy(alpha = 0.12f))
+                    .border(1.dp, AdminErrorRed.copy(alpha = 0.36f), bannerShape)
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Box(modifier = Modifier.size(6.dp).background(AdminErrorRed, CircleShape))
                 Text(
                     text = errorBanner.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                    color = AdminErrorRed,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                    color = AdminErrorSoftText,
                 )
             }
         }
 
         if (!statusBanner.isNullOrBlank()) {
-            Box(
+            val bannerShape = RoundedCornerShape(12.dp)
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(SiloOpsButtonShape)
-                    .background(AdminSuccessGreen.copy(alpha = 0.12f))
-                    .border(1.dp, AdminSuccessGreen.copy(alpha = 0.42f), SiloOpsButtonShape)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .clip(bannerShape)
+                    .background(DarkSurfaceElevated.copy(alpha = 0.90f))
+                    .border(1.dp, SiloPeach.copy(alpha = 0.34f), bannerShape)
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Box(modifier = Modifier.size(6.dp).background(AdminSuccessGreen, CircleShape))
                 Text(
                     text = statusBanner.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                    color = AdminSuccessGreen,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                    color = SiloOnSurface,
                 )
             }
         }
@@ -275,31 +321,36 @@ internal fun TvAdminRequestsPane(
                     Text(
                         text = "Loading moderation queue…",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.68f),
+                        color = OpsMuted,
                     )
                 }
             }
             filteredRequests.isEmpty() -> {
+                val emptyShape = RoundedCornerShape(14.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(SiloOpsPanelShape)
+                        .clip(emptyShape)
                         .background(AdminCardBg)
-                        .border(1.dp, OpsBorderIdle, SiloOpsPanelShape),
+                        .border(1.dp, OpsBorderSubtle, emptyShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = if (requests.isEmpty()) "No media requests in the queue." else "No ${selectedFilter.label.lowercase()} requests.",
+                        text = if (requests.isEmpty()) {
+                            "No media requests in the queue."
+                        } else {
+                            "No ${selectedFilter.label.lowercase()} requests."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.68f),
+                        color = OpsMuted,
                     )
                 }
             }
             else -> {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     items(filteredRequests, key = { it.id }) { item ->
                         AdminRequestModerationCard(
@@ -319,107 +370,254 @@ internal fun TvAdminRequestsPane(
 }
 
 @Composable
-private fun AdminStatPill(
+private fun AdminInlineStat(
     label: String,
     count: Int,
-    accent: Color,
+    dotColor: Color?,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        modifier = Modifier
-            .clip(SiloOpsCompactButtonShape)
-            .background(AdminCardBg)
-            .border(1.dp, OpsBorderIdle, SiloOpsCompactButtonShape)
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            text = label,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 9.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.7.sp,
-            color = Color.White.copy(alpha = 0.62f),
-        )
+        if (dotColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .background(dotColor, CircleShape),
+            )
+        }
         Text(
             text = count.toString(),
             fontFamily = FontFamily.Monospace,
-            fontSize = 10.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            color = accent,
+            color = if (dotColor != null) SiloOnSurface else OpsMuted,
+        )
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = OpsMuted.copy(alpha = if (dotColor != null) 0.85f else 0.65f),
         )
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun AdminActionChip(
+private fun AdminUnderlineFilterTab(
     label: String,
+    count: Int,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    accent: Color = SiloPeach,
-    enabled: Boolean = true,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val focusedBg = FocusedContainer
-    val focusedFg = FocusedContent
+    val pillShape = RoundedCornerShape(999.dp)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Surface(
+            onClick = onClick,
+            shape = ClickableSurfaceDefaults.shape(shape = pillShape),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = if (selected) SiloOnSurface else OpsMuted.copy(alpha = 0.72f),
+                focusedContainerColor = FocusedContainer,
+                focusedContentColor = FocusedContent,
+                pressedContainerColor = FocusedContainer,
+                pressedContentColor = FocusedContent,
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            border = ClickableSurfaceDefaults.border(
+                border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
+                focusedBorder = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
+            ),
+            modifier = modifier.onFocusChanged { focused = it.hasFocus },
+        ) {
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = if (focused) 11.dp else 4.dp,
+                    vertical = 6.dp,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Medium,
+                    color = when {
+                        focused -> FocusedContent
+                        selected -> SiloOnSurface
+                        else -> OpsMuted.copy(alpha = 0.72f)
+                    },
+                    maxLines = 1,
+                )
+                Text(
+                    text = count.toString(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = when {
+                        focused -> FocusedContent.copy(alpha = 0.72f)
+                        selected -> SiloPeach
+                        else -> OpsMuted.copy(alpha = 0.55f)
+                    },
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(3.dp))
+        Box(
+            modifier = Modifier
+                .width(if (selected && !focused) 28.dp else 0.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (selected && !focused) SiloPeach else Color.Transparent),
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun AdminRefreshPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(999.dp)
     Surface(
-        onClick = { if (enabled) onClick() },
-        enabled = enabled,
-        shape = ClickableSurfaceDefaults.shape(shape = SiloOpsCompactButtonShape),
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) accent.copy(alpha = 0.16f) else OpsSurface,
-            contentColor = Color.White,
-            focusedContainerColor = focusedBg,
-            focusedContentColor = focusedFg,
-            pressedContainerColor = focusedBg,
-            pressedContentColor = focusedFg,
-            disabledContainerColor = OpsSurface.copy(alpha = 0.5f),
-            disabledContentColor = Color.White.copy(alpha = 0.4f),
+            containerColor = DarkSurface.copy(alpha = 0.80f),
+            contentColor = OpsMuted,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                BorderStroke(1.dp, if (selected) accent.copy(alpha = 0.6f) else OpsBorderIdle),
-                shape = SiloOpsCompactButtonShape,
-            ),
-            focusedBorder = Border(BorderStroke(1.5.dp, accent), shape = SiloOpsCompactButtonShape),
-            pressedBorder = Border(BorderStroke(1.5.dp, accent), shape = SiloOpsCompactButtonShape),
+            border = Border(BorderStroke(1.dp, OpsBorderSubtle), shape = shape),
+            focusedBorder = Border(BorderStroke(1.dp, FocusedContainer), shape = shape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
         modifier = modifier
-            .onFocusChanged { focused = it.hasFocus }
-            .siloOpsCornerNotch(visible = focused || selected, color = accent),
+            .padding(bottom = 5.dp)
+            .onFocusChanged { focused = it.hasFocus },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Refresh,
+                contentDescription = null,
+                tint = if (focused) FocusedContent else OpsMuted,
+                modifier = Modifier.size(13.dp),
+            )
+            Text(
+                text = "Refresh",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (focused) FocusedContent else OpsMuted,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun AdminActionPill(
+    label: String,
+    tone: AdminActionTone,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    emeraldIcon: Boolean = false,
+    enabled: Boolean = true,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(999.dp)
+    val idleContainer = when (tone) {
+        AdminActionTone.Primary -> FocusedContainer
+        AdminActionTone.Destructive -> AdminErrorRed.copy(alpha = 0.11f)
+        AdminActionTone.Subtle -> Color.White.copy(alpha = 0.06f)
+    }
+    val idleContent = when (tone) {
+        AdminActionTone.Primary -> FocusedContent
+        AdminActionTone.Destructive -> AdminErrorSoftText
+        AdminActionTone.Subtle -> SiloOnSurface.copy(alpha = 0.88f)
+    }
+    val idleBorder = when (tone) {
+        AdminActionTone.Primary -> FocusedContainer
+        AdminActionTone.Destructive -> AdminErrorRed.copy(alpha = 0.30f)
+        AdminActionTone.Subtle -> OpsBorderSubtle
+    }
+    val focusedContainer = when (tone) {
+        AdminActionTone.Destructive -> AdminErrorRed
+        else -> FocusedContainer
+    }
+    val focusedContent = when (tone) {
+        AdminActionTone.Destructive -> Color(0xFF1A0808)
+        else -> FocusedContent
+    }
+    val focusedBorder = when (tone) {
+        AdminActionTone.Primary -> SiloPeach
+        AdminActionTone.Destructive -> AdminErrorRed
+        AdminActionTone.Subtle -> FocusedContainer
+    }
+
+    Surface(
+        onClick = { if (enabled) onClick() },
+        enabled = enabled,
+        shape = ClickableSurfaceDefaults.shape(shape = shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = idleContainer,
+            contentColor = idleContent,
+            focusedContainerColor = focusedContainer,
+            focusedContentColor = focusedContent,
+            pressedContainerColor = focusedContainer,
+            pressedContentColor = focusedContent,
+            disabledContainerColor = DarkSurface.copy(alpha = 0.5f),
+            disabledContentColor = OpsMuted.copy(alpha = 0.4f),
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, idleBorder), shape = shape),
+            focusedBorder = Border(BorderStroke(1.5.dp, focusedBorder), shape = shape),
+            pressedBorder = Border(BorderStroke(1.5.dp, focusedBorder), shape = shape),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        modifier = modifier.onFocusChanged { focused = it.hasFocus },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = when {
-                        focused -> focusedFg
-                        selected -> accent
-                        else -> Color.White.copy(alpha = 0.82f)
+                        !enabled -> OpsMuted.copy(alpha = 0.4f)
+                        emeraldIcon && tone == AdminActionTone.Primary -> AdminApproveEmeraldInk
+                        focused -> focusedContent
+                        else -> idleContent
                     },
                     modifier = Modifier.size(13.dp),
                 )
             }
             Text(
                 text = label,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.7.sp,
+                fontSize = 11.5.sp,
+                fontWeight = if (tone == AdminActionTone.Primary) FontWeight.Bold else FontWeight.SemiBold,
                 color = when {
-                    !enabled -> Color.White.copy(alpha = 0.4f)
-                    focused -> focusedFg
-                    selected -> accent
-                    else -> Color.White
+                    !enabled -> OpsMuted.copy(alpha = 0.4f)
+                    focused -> focusedContent
+                    else -> idleContent
                 },
                 maxLines = 1,
             )
@@ -437,33 +635,50 @@ private fun AdminRequestModerationCard(
     onRetry: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    var cardHasFocus by remember { mutableStateOf(false) }
     val statusColor = when {
         item.isPendingApproval -> AdminPendingAmber
         item.isFailed -> AdminErrorRed
         item.isCompleted -> AdminSuccessGreen
-        else -> Color.White.copy(alpha = 0.7f)
+        item.isDownloadingOrActive -> AdminActiveBlue
+        else -> OpsMuted
     }
-    val statusText = (item.state.ifBlank { item.status.ifBlank { item.outcome } })
-        .replace('_', ' ')
-        .uppercase()
+    val statusText = when {
+        item.isPendingApproval -> "Pending"
+        item.isFailed -> "Failed"
+        item.isCompleted -> "In Library"
+        else -> (item.state.ifBlank { item.status.ifBlank { item.outcome } })
+            .replace('_', ' ')
+            .split(' ')
+            .filter { it.isNotBlank() }
+            .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+    }
+
+    val cardShape = RoundedCornerShape(14.dp)
+    val posterShape = RoundedCornerShape(8.dp)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(SiloOpsPanelShape)
-            .background(AdminCardBg)
-            .border(1.dp, OpsBorderIdle, SiloOpsPanelShape)
-            .padding(12.dp),
+            .onFocusChanged { cardHasFocus = it.hasFocus }
+            .clip(cardShape)
+            .background(if (cardHasFocus) AdminCardFocusedBg else AdminCardBg)
+            .border(
+                width = 1.dp,
+                color = if (cardHasFocus) SiloPeach.copy(alpha = 0.34f) else OpsBorderSubtle,
+                shape = cardShape,
+            )
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(
             modifier = Modifier
-                .width(54.dp)
-                .height(78.dp)
-                .clip(SiloOpsButtonShape)
-                .background(Color(0xFF1A1F2B))
-                .border(1.dp, OpsBorderIdle, SiloOpsButtonShape),
+                .width(50.dp)
+                .height(74.dp)
+                .clip(posterShape)
+                .background(DarkSurfaceElevated)
+                .border(1.dp, OpsBorderSubtle, posterShape),
             contentAlignment = Alignment.Center,
         ) {
             if (!posterUrl.isNullOrBlank()) {
@@ -478,41 +693,48 @@ private fun AdminRequestModerationCard(
                     text = item.mediaType.take(3).uppercase(),
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
-                    color = Color.White.copy(alpha = 0.45f),
+                    color = OpsMuted.copy(alpha = 0.6f),
                 )
             }
         }
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = if (item.year != null) "${item.title} (${item.year})" else item.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 19.sp),
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = SiloOnSurface, fontWeight = FontWeight.SemiBold)) {
+                            append(item.title)
+                        }
+                        if (item.year != null) {
+                            withStyle(SpanStyle(color = OpsMuted.copy(alpha = 0.65f), fontWeight = FontWeight.Normal)) {
+                                append(" (${item.year})")
+                            }
+                        }
+                    },
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp, lineHeight = 19.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                Box(
-                    modifier = Modifier
-                        .clip(SiloOpsCompactButtonShape)
-                        .background(statusColor.copy(alpha = 0.14f))
-                        .border(1.dp, statusColor.copy(alpha = 0.44f), SiloOpsCompactButtonShape)
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .background(statusColor, CircleShape),
+                    )
                     Text(
                         text = statusText,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = statusColor,
                         maxLines = 1,
                     )
@@ -520,15 +742,19 @@ private fun AdminRequestModerationCard(
             }
 
             val metaParts = buildList {
-                if (item.mediaType.isNotBlank()) add(item.mediaType.uppercase())
+                if (item.mediaType.isNotBlank()) {
+                    add(item.mediaType.replaceFirstChar { it.uppercase() })
+                }
                 if (item.requester.isNotBlank()) add("Requested by ${item.requester}")
-                if (item.integrationKind.isNotBlank()) add(item.integrationKind)
+                if (item.integrationKind.isNotBlank()) {
+                    add(item.integrationKind.replaceFirstChar { it.uppercase() })
+                }
             }
             if (metaParts.isNotEmpty()) {
                 Text(
                     text = metaParts.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
-                    color = Color.White.copy(alpha = 0.68f),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                    color = OpsMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -537,65 +763,61 @@ private fun AdminRequestModerationCard(
             if (item.lastError.isNotBlank()) {
                 Text(
                     text = "Error: ${item.lastError}",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp),
-                    color = AdminErrorRed,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
+                    color = AdminErrorSoftText,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             } else if (item.outcomeReason.isNotBlank()) {
                 Text(
-                    text = "Note: ${item.outcomeReason}",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp),
-                    color = Color.White.copy(alpha = 0.58f),
+                    text = item.outcomeReason,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
+                    color = OpsMuted.copy(alpha = 0.72f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
 
-            Spacer(modifier = Modifier.height(2.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (item.isPendingApproval) {
-                    AdminActionChip(
-                        label = if (busy) "WORKING…" else "APPROVE",
-                        selected = false,
-                        icon = Icons.Filled.Check,
-                        accent = AdminSuccessGreen,
-                        enabled = !busy,
-                        onClick = onApprove,
-                    )
-                }
-                if (item.isActive || item.isPendingApproval) {
-                    AdminActionChip(
-                        label = "DECLINE",
-                        selected = false,
-                        icon = Icons.Filled.Close,
-                        accent = AdminErrorRed,
-                        enabled = !busy,
-                        onClick = onDecline,
-                    )
-                }
-                if (item.isFailed) {
-                    AdminActionChip(
-                        label = if (busy) "WORKING…" else "RETRY",
-                        selected = false,
-                        icon = Icons.Filled.Refresh,
-                        accent = SiloPeach,
-                        enabled = !busy,
-                        onClick = onRetry,
-                    )
-                }
-                if (item.isActive) {
-                    AdminActionChip(
-                        label = "CANCEL",
-                        selected = false,
-                        accent = Color.White.copy(alpha = 0.78f),
-                        enabled = !busy,
-                        onClick = onCancel,
-                    )
-                }
+        // Right-aligned Obsidian Silk moderation actions
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            if (item.isPendingApproval) {
+                AdminActionPill(
+                    label = if (busy) "Working…" else "Approve",
+                    tone = AdminActionTone.Primary,
+                    icon = Icons.Filled.Check,
+                    emeraldIcon = true,
+                    enabled = !busy,
+                    onClick = onApprove,
+                )
+            }
+            if (item.isFailed) {
+                AdminActionPill(
+                    label = if (busy) "Working…" else "Retry",
+                    tone = AdminActionTone.Primary,
+                    icon = Icons.Filled.Refresh,
+                    enabled = !busy,
+                    onClick = onRetry,
+                )
+            }
+            if (item.isPendingApproval || item.isFailed) {
+                AdminActionPill(
+                    label = "Decline",
+                    tone = AdminActionTone.Destructive,
+                    icon = Icons.Filled.Close,
+                    enabled = !busy,
+                    onClick = onDecline,
+                )
+            } else if (item.isActive) {
+                AdminActionPill(
+                    label = "Cancel",
+                    tone = AdminActionTone.Subtle,
+                    enabled = !busy,
+                    onClick = onCancel,
+                )
             }
         }
     }

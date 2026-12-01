@@ -2,7 +2,8 @@ package org.siloserver.silo.tv.ui.screens.requests
 
 import org.siloserver.silo.common.i18n.UiText
 import org.siloserver.silo.common.i18n.text
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import org.siloserver.silo.common.requests.rememberRequestRouter
 import org.siloserver.silo.model.request.RequestDiscoverySection
 import androidx.compose.ui.text.font.FontWeight
@@ -12,18 +13,38 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Surface
-import org.siloserver.silo.tv.ui.components.TvHeroActionPill
-import org.siloserver.silo.tv.ui.components.TvPageBreadcrumb
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import org.siloserver.silo.network.apiv2.FanartPluginLogo
+import org.siloserver.silo.network.apiv2.FanartPluginV2Api
 import org.siloserver.silo.tv.ui.components.TvPageBreadcrumbTopInset
-import org.siloserver.silo.tv.ui.components.TvPillVariant
-import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.components.trimTransparentLogo
+import org.siloserver.silo.tv.ui.theme.DarkBackground
+import org.siloserver.silo.tv.ui.theme.DarkSurface
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
+import org.siloserver.silo.tv.ui.theme.OpsBorderSubtle
+import org.siloserver.silo.tv.ui.theme.OpsGreen
+import org.siloserver.silo.tv.ui.theme.OpsMuted
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.model.request.RequestStep
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -279,17 +300,20 @@ fun TvRequestsPage(
 
     var showStatusTimeline by rememberSaveable { mutableStateOf(false) }
     var statusFilter by rememberSaveable { mutableStateOf("ALL") }
+    val myTvRequests = remember(hubState.myRequests) { hubState.myRequests.filterTvMediaRequests() }
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxSize().background(DarkBackground)) {
         when {
             showStatusTimeline -> {
                 TvRequestTimelineView(
-                    requests = hubState.myRequests.filterTvMediaRequests(),
+                    requests = myTvRequests,
                     statusFilter = statusFilter,
                     onFilterSelected = { statusFilter = it },
                     canCancel = mineState::canCancel,
+                    canRemove = mineState::canRemove,
                     onOpenRecord = { router.openRecord(it) },
                     onCancelRecord = { mine.cancel(it, refresh = { hub.fetch() }) },
+                    onRemoveRecord = { removeTarget = it },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -318,64 +342,137 @@ fun TvRequestsPage(
                 )
             }
         }
-        // Top-right mode switcher (Discover | Request Status)
-        @OptIn(ExperimentalTvMaterial3Api::class)
-        val switcherShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+        // Obsidian Silk top header switcher: REQUESTS   Discover   My Requests N
         Row(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 22.dp, end = Spacing.safeArea)
-                .clip(switcherShape)
-                .background(Color(0xD80E141D))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), switcherShape)
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                .align(Alignment.TopStart)
+                .padding(start = TvSkyline.safeAreaX, top = 20.dp, end = Spacing.safeArea),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf(
-                false to "Discover",
-                true to "Request Status (${hubState.myRequests.size})",
-            ).forEach { (timelineMode, label) ->
-                val selected = showStatusTimeline == timelineMode
-                val pillShape = switcherShape
-                Surface(
-                    onClick = { showStatusTimeline = timelineMode },
-                    shape = ClickableSurfaceDefaults.shape(pillShape),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (selected) SiloPeach else Color.Transparent,
-                        contentColor = if (selected) SiloOnPeach else Color(0xFFB8C4D8),
-                        focusedContainerColor = SiloPeach,
-                        focusedContentColor = SiloOnPeach,
-                    ),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                    border = ClickableSurfaceDefaults.border(
-                        border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
-                        focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = pillShape),
-                    ),
-                ) {
+            Text(
+                text = "REQUESTS",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.6.sp,
+                color = SiloPeach,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TvRequestModeTab(
+                    label = "Discover",
+                    count = null,
+                    selected = !showStatusTimeline,
+                    onClick = { showStatusTimeline = false },
+                )
+                TvRequestModeTab(
+                    label = stringResource(CommonR.string.requests_yourRequests),
+                    count = myTvRequests.size,
+                    selected = showStatusTimeline,
+                    onClick = { showStatusTimeline = true },
+                )
+            }
+        }
+        if (actionMessage != null) {
+            val toastShape = RoundedCornerShape(999.dp)
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = Spacing.safeArea, bottom = 22.dp)
+                    .clip(toastShape)
+                    .background(DarkSurfaceElevated.copy(alpha = 0.96f))
+                    .border(1.dp, SiloPeach.copy(alpha = 0.36f), toastShape)
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(modifier = Modifier.size(6.dp).background(SiloPeach, CircleShape))
+                Text(
+                    text = actionMessage.text(),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                    fontWeight = FontWeight.Medium,
+                    color = SiloOnSurface,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun TvRequestModeTab(
+    label: String,
+    count: Int?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(999.dp)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(
+            onClick = onClick,
+            shape = ClickableSurfaceDefaults.shape(shape = shape),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = if (selected) SiloOnSurface else OpsMuted.copy(alpha = 0.68f),
+                focusedContainerColor = FocusedContainer,
+                focusedContentColor = FocusedContent,
+                pressedContainerColor = FocusedContainer,
+                pressedContentColor = FocusedContent,
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            border = ClickableSurfaceDefaults.border(
+                border = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
+                focusedBorder = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
+            ),
+            modifier = Modifier.onFocusChanged { focused = it.hasFocus },
+        ) {
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = if (focused) 12.dp else 4.dp,
+                    vertical = 5.dp,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 13.5.sp,
+                    fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Medium,
+                    color = when {
+                        focused -> FocusedContent
+                        selected -> SiloOnSurface
+                        else -> OpsMuted.copy(alpha = 0.68f)
+                    },
+                    maxLines = 1,
+                )
+                if (count != null) {
                     Text(
-                        text = label,
-                        fontSize = 11.5.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                        style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        text = count.toString(),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = when {
+                            focused -> FocusedContent.copy(alpha = 0.72f)
+                            selected -> SiloPeach
+                            else -> OpsMuted.copy(alpha = 0.52f)
+                        },
                         maxLines = 1,
                     )
                 }
             }
         }
-        if (actionMessage != null) {
-            Text(
-                text = actionMessage.text(),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
-                color = SiloOnSurface,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = TvSkyline.safeAreaX, bottom = 20.dp)
-                    .background(OpsSurfaceTranslucent, SiloOpsCompactButtonShape)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            )
-        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .width(if (selected && !focused) 30.dp else 0.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (selected && !focused) SiloPeach else Color.Transparent),
+        )
     }
 }
 
@@ -791,6 +888,7 @@ internal data class TvRequestPreview(
                     contentId = row.key(item),
                     type = mediaType,
                     title = title,
+                    year = year ?: 0,
                     posterUrl = posterUrl,
                     backdropUrl = backdropUrl,
                 ),
@@ -800,24 +898,69 @@ internal data class TvRequestPreview(
     }
 }
 
-/** The status sentence and stage track under the preview's synopsis. */
+/** The Obsidian Silk status readout and labeled 4-stage track under the preview's synopsis. */
 @Composable
 private fun TvRequestPreviewStatus(preview: TvRequestPreview) {
     val progress = preview.progress ?: return
-    Row(
-        modifier = Modifier.padding(top = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(11.dp),
+    Column(
+        modifier = Modifier
+            .padding(top = 4.dp)
+            .widthIn(max = 390.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         TvRequestStatusLabel(
             progress = progress,
             text = preview.statusText ?: progress.longText.text(),
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = SiloOnSurface,
-            modifier = Modifier.weight(1f, fill = false),
         )
-        RequestStageTrack(progress = progress, height = 3.dp, modifier = Modifier.width(120.dp))
+        TvObsidianLabeledStageTrack(progress = progress)
+    }
+}
+
+@Composable
+private fun TvObsidianLabeledStageTrack(
+    progress: RequestProgress,
+    modifier: Modifier = Modifier,
+) {
+    val isInLibrary = progress.display == RequestDisplayState.InLibrary
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        RequestStageTrack(
+            progress = progress,
+            height = 3.5.dp,
+            doneColor = if (isInLibrary) OpsGreen else SiloPeach,
+            restColor = Color.White.copy(alpha = 0.13f),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            RequestStep.entries.forEach { step ->
+                val isCurrent = step == progress.currentStep
+                val isCompleted = isInLibrary || step.ordinal < progress.completedSteps
+                val stepColor = when {
+                    isInLibrary -> OpsGreen
+                    isCurrent -> progress.tint.tvColor()
+                    isCompleted -> SiloPeach
+                    else -> OpsMuted.copy(alpha = 0.44f)
+                }
+                Text(
+                    text = step.text.text().uppercase(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 8.5.sp,
+                    fontWeight = if (isCurrent || isInLibrary) FontWeight.Bold else FontWeight.Medium,
+                    letterSpacing = 0.6.sp,
+                    color = stepColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 
@@ -1005,6 +1148,9 @@ private fun TvRequestActionDialog(
     )
 }
 
+private val RequestErrorSoftText = Color(0xFFFCA5A5)
+private val RequestErrorRed = Color(0xFFF87171)
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun TvRequestTimelineView(
@@ -1012,140 +1158,713 @@ private fun TvRequestTimelineView(
     statusFilter: String,
     onFilterSelected: (String) -> Unit,
     canCancel: (MediaRequest) -> Boolean,
+    canRemove: (MediaRequest) -> Boolean,
     onOpenRecord: (MediaRequest) -> Unit,
     onCancelRecord: (MediaRequest) -> Unit,
+    onRemoveRecord: (MediaRequest) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val resources = LocalContext.current.resources
+    val fanartPluginApi = remember {
+        org.koin.core.context.GlobalContext.getOrNull()?.getOrNull<FanartPluginV2Api>()
+    }
+    var resolvedLogos by remember { mutableStateOf<Map<String, FanartPluginLogo?>>(emptyMap()) }
+
+    val counts = remember(requests) {
+        var pending = 0
+        var downloading = 0
+        var ready = 0
+        var failed = 0
+        requests.forEach { req ->
+            when (RequestProgress.of(req).display) {
+                RequestDisplayState.Pending -> pending++
+                RequestDisplayState.OnTheWay -> downloading++
+                RequestDisplayState.InLibrary -> ready++
+                is RequestDisplayState.NeedsAttention -> failed++
+                is RequestDisplayState.Unavailable -> Unit
+            }
+        }
+        mapOf(
+            "ALL" to requests.size,
+            "PENDING" to pending,
+            "DOWNLOADING" to downloading,
+            "READY" to ready,
+            "FAILED" to failed,
+        )
+    }
+
     val filtered = remember(requests, statusFilter) {
         when (statusFilter) {
-            "PENDING" -> requests.filter {
-                val step = RequestProgress.of(it).currentStep
-                step == RequestStep.Requested || step == RequestStep.Approval
-            }
-            "DOWNLOADING" -> requests.filter { RequestProgress.of(it).currentStep == RequestStep.Download }
-            "READY" -> requests.filter { RequestProgress.of(it).currentStep == RequestStep.Library }
+            "PENDING" -> requests.filter { RequestProgress.of(it).display == RequestDisplayState.Pending }
+            "DOWNLOADING" -> requests.filter { RequestProgress.of(it).display == RequestDisplayState.OnTheWay }
+            "READY" -> requests.filter { RequestProgress.of(it).display == RequestDisplayState.InLibrary }
+            "FAILED" -> requests.filter { RequestProgress.of(it).display is RequestDisplayState.NeedsAttention }
             else -> requests
         }
     }
-    Column(
-        modifier = modifier
-            .padding(
-                start = TvSkyline.safeAreaX,
-                end = Spacing.safeArea,
-                top = TvPageBreadcrumbTopInset,
-                bottom = 24.dp,
-            ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        TvPageBreadcrumb(text = "REQUESTS  ·  REQUEST STATUS & TIMELINE")
-        Text(
-            text = stringResource(CommonR.string.requests_yourRequests),
-            style = MaterialTheme.typography.displaySmall.copy(fontSize = 26.sp),
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-        )
-        Row(
-            modifier = Modifier
-                .clip(SiloOpsPanelShape)
-                .background(OpsSurfaceTranslucent)
-                .border(1.dp, OpsBorderIdle, SiloOpsPanelShape)
-                .siloOpsCornerNotch(visible = true, color = SiloPeach.copy(alpha = 0.45f), notchSize = 6.dp)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            listOf(
-                "ALL" to "All (${requests.size})",
-                "PENDING" to "Pending",
-                "DOWNLOADING" to "Downloading",
-                "READY" to "Ready",
-            ).forEach { (key, label) ->
-                val selected = statusFilter == key
-                val pillShape = SiloOpsCompactButtonShape
-                Surface(
-                    onClick = { onFilterSelected(key) },
-                    shape = ClickableSurfaceDefaults.shape(pillShape),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (selected) SiloPeach else Color.Transparent,
-                        contentColor = if (selected) SiloOnPeach else Color(0xFFB8C4D8),
-                        focusedContainerColor = SiloPeach,
-                        focusedContentColor = SiloOnPeach,
-                    ),
-                    border = ClickableSurfaceDefaults.border(
-                        border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
-                        focusedBorder = Border(BorderStroke(1.5.dp, SiloPeach), shape = pillShape),
-                    ),
-                ) {
-                    Text(
-                        text = label,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        maxLines = 1,
+
+    var focusedRecordId by rememberSaveable { mutableStateOf<String?>(null) }
+    val activeRecord = remember(filtered, focusedRecordId) {
+        filtered.firstOrNull { it.id == focusedRecordId } ?: filtered.firstOrNull()
+    }
+    LaunchedEffect(activeRecord?.id) {
+        if (activeRecord != null) focusedRecordId = activeRecord.id
+    }
+
+    // Lazily fetch clearlogos for visible requests so both Left Stage and Right Whisper Index show theatrical logos.
+    LaunchedEffect(filtered, fanartPluginApi) {
+        val api = fanartPluginApi ?: return@LaunchedEffect
+        filtered.take(18).forEach { req ->
+            if (!resolvedLogos.containsKey(req.id)) {
+                val logo = runCatching {
+                    api.getTitleLogo(
+                        mediaType = req.mediaType,
+                        tmdbId = req.tmdbId,
+                        tvdbId = req.tvdbId,
+                        title = req.title,
+                        year = req.year,
                     )
-                }
+                }.getOrNull()
+                resolvedLogos = resolvedLogos + (req.id to logo)
             }
         }
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 28.dp),
+    }
+
+    val backdropUrl = activeRecord?.let {
+        requestBackdropUrl(it.backdropPath) ?: requestPosterUrl(it.posterPath)
+    }
+
+    Box(modifier = modifier.fillMaxSize().background(DarkBackground)) {
+        // Crossfading warm obsidian ambient backdrop
+        Crossfade(
+            targetState = backdropUrl,
+            animationSpec = tween(durationMillis = 420),
+            label = "requestTrackerBackdrop",
+            modifier = Modifier.fillMaxSize(),
+        ) { url ->
+            if (!url.isNullOrBlank()) {
+                AsyncImage(
+                    model = url,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = 0.34f,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0.0f to DarkBackground.copy(alpha = 0.90f),
+                        0.45f to DarkBackground.copy(alpha = 0.78f),
+                        0.58f to DarkBackground.copy(alpha = 0.94f),
+                        1.0f to DarkBackground.copy(alpha = 0.985f),
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to DarkBackground.copy(alpha = 0.72f),
+                        0.45f to Color.Transparent,
+                        0.85f to DarkBackground.copy(alpha = 0.92f),
+                        1.0f to DarkBackground,
+                    ),
+                ),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    start = TvSkyline.safeAreaX,
+                    end = Spacing.safeArea,
+                    top = 72.dp,
+                    bottom = 28.dp,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(40.dp),
         ) {
-            itemsIndexed(filtered, key = { _, req -> req.id }) { _, record ->
-                val progress = RequestProgress.of(record)
-                val rowShape = SiloOpsPanelShape
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(rowShape)
-                        .background(OpsSurfaceTranslucent)
-                        .border(1.dp, OpsBorderIdle, rowShape)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
+            // LEFT STAGE (45%): Framed Poster + Clearlogo + Request Timeline Card
+            Box(
+                modifier = Modifier
+                    .weight(0.45f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (activeRecord == null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(CommonR.string.requests_empty),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = SiloOnSurface,
+                        )
+                        Text(
+                            text = stringResource(CommonR.string.requests_emptyBody),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OpsMuted,
+                        )
+                    }
+                } else {
+                    val progress = RequestProgress.of(activeRecord)
+                    val statusDetail = RequestRowCopy.status(activeRecord, progress).text(resources)
+                    val metaCopy = buildList {
+                        activeRecord.year?.takeIf { it > 0 }?.let { add(it.toString()) }
+                        add(RequestRowCopy.meta(resources, activeRecord, progress))
+                    }.joinToString(" · ")
+                    val dateChip = RequestRowCopy.day(activeRecord.createdAt)
+                    val activeLogo = resolvedLogos[activeRecord.id]
+
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            val posterShape = RoundedCornerShape(14.dp)
+                            Box(
+                                modifier = Modifier
+                                    .width(146.dp)
+                                    .height(219.dp)
+                                    .clip(posterShape)
+                                    .background(DarkSurface)
+                                    .border(1.dp, Color.White.copy(alpha = 0.20f), posterShape),
+                            ) {
+                                AsyncImage(
+                                    model = requestPosterUrl(activeRecord.posterPath),
+                                    contentDescription = activeRecord.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(bottom = 2.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.5.dp)
+                                            .background(progress.tint.tvColor(), CircleShape),
+                                    )
+                                    Text(
+                                        text = progress.shortText.text().uppercase(),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.2.sp,
+                                        color = progress.tint.tvColor(),
+                                        maxLines = 1,
+                                    )
+                                }
+
+                                RequestClearlogoOrTitle(
+                                    title = activeRecord.title,
+                                    logo = activeLogo,
+                                    logoHeight = 48.dp,
+                                    maxLogoWidth = 240.dp,
+                                    fallbackFontSize = 23.sp,
+                                    fallbackMaxLines = 2,
+                                    fallbackColor = SiloOnSurface,
+                                )
+
+                                Text(
+                                    text = metaCopy,
+                                    fontSize = 12.sp,
+                                    color = OpsMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+
+                                if (activeRecord.overview.isNotBlank()) {
+                                    Text(
+                                        text = activeRecord.overview,
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 18.sp,
+                                        color = SiloOnSurface.copy(alpha = 0.78f),
+                                        maxLines = 4,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+
+                        // Obsidian Silk Request Timeline Card
+                        val cardShape = RoundedCornerShape(16.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(cardShape)
+                                .background(DarkSurface.copy(alpha = 0.76f))
+                                .border(1.dp, OpsBorderSubtle, cardShape)
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.5.dp)
+                                            .background(progress.tint.tvColor(), CircleShape),
+                                    )
+                                    Text(
+                                        text = "Request Timeline",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = SiloOnSurface,
+                                    )
+                                }
+                                if (dateChip != null) {
+                                    val pillShape = RoundedCornerShape(999.dp)
+                                    Text(
+                                        text = dateChip.uppercase(),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 9.5.sp,
+                                        letterSpacing = 0.9.sp,
+                                        color = SiloPeach.copy(alpha = 0.85f),
+                                        modifier = Modifier
+                                            .clip(pillShape)
+                                            .background(Color.White.copy(alpha = 0.05f))
+                                            .border(1.dp, OpsBorderSubtle, pillShape)
+                                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+
+                            TvObsidianLabeledStageTrack(progress = progress)
+
+                            val isAttention = progress.display is RequestDisplayState.NeedsAttention
                             Text(
-                                text = record.title,
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
+                                text = statusDetail,
+                                fontSize = 12.sp,
+                                lineHeight = 16.5.sp,
+                                color = if (isAttention) RequestErrorSoftText else OpsMuted,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
-                                text = progress.longText.text().uppercase(),
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 9.sp,
-                                letterSpacing = 0.9.sp,
-                                color = SiloPeach,
-                                maxLines = 1,
-                            )
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val isReady = progress.display == RequestDisplayState.InLibrary
+                                TvRequestStagePill(
+                                    label = if (isReady) "Open in Library" else "View Title",
+                                    primary = true,
+                                    icon = if (isReady) Icons.Filled.PlayArrow else null,
+                                    onClick = { onOpenRecord(activeRecord) },
+                                )
+                                if (canCancel(activeRecord)) {
+                                    TvRequestStagePill(
+                                        label = stringResource(CommonR.string.requests_action_cancel),
+                                        primary = false,
+                                        destructive = true,
+                                        icon = Icons.Filled.Close,
+                                        onClick = { onCancelRecord(activeRecord) },
+                                    )
+                                } else if (canRemove(activeRecord)) {
+                                    TvRequestStagePill(
+                                        label = stringResource(CommonR.string.requests_remove_confirm),
+                                        primary = false,
+                                        destructive = true,
+                                        icon = Icons.Filled.Close,
+                                        onClick = { onRemoveRecord(activeRecord) },
+                                    )
+                                }
+                            }
                         }
-                        TvHeroActionPill(
-                            label = "Open",
-                            variant = TvPillVariant.Filled,
-                            heightOverride = 30.dp,
-                            horizontalPaddingOverride = 14.dp,
-                            onClick = { onOpenRecord(record) },
-                        )
-                        if (canCancel(record)) {
-                            TvHeroActionPill(
-                                label = stringResource(CommonR.string.requests_action_cancel),
-                                variant = TvPillVariant.Hollow,
-                                heightOverride = 30.dp,
-                                horizontalPaddingOverride = 12.dp,
-                                onClick = { onCancelRecord(record) },
+                    }
+                }
+            }
+
+            // RIGHT WHISPER INDEX (55%): Underline Status Tabs + Clearlogo Whisper Rows
+            Column(
+                modifier = Modifier
+                    .weight(0.55f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        listOf(
+                            "ALL" to "All",
+                            "PENDING" to "Pending",
+                            "DOWNLOADING" to "Downloading",
+                            "READY" to "Ready",
+                            "FAILED" to "Failed",
+                        ).forEach { (key, label) ->
+                            TvRequestUnderlineFilterTab(
+                                label = label,
+                                count = counts[key] ?: 0,
+                                selected = statusFilter == key,
+                                onClick = { onFilterSelected(key) },
                             )
                         }
                     }
-                    RequestStageTrack(progress = progress, height = 3.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(OpsBorderSubtle),
+                    )
+                }
+
+                if (filtered.isEmpty()) {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "No requests match this filter.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OpsMuted,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                    ) {
+                        itemsIndexed(filtered, key = { _, req -> req.id }) { _, record ->
+                            val progress = RequestProgress.of(record)
+                            val rowMeta = buildList {
+                                record.year?.takeIf { it > 0 }?.let { add(it.toString()) }
+                                add(RequestRowCopy.meta(resources, record, progress))
+                            }.joinToString(" · ")
+                            TvRequestWhisperRow(
+                                record = record,
+                                progress = progress,
+                                metaLine = rowMeta,
+                                logo = resolvedLogos[record.id],
+                                isSelected = activeRecord?.id == record.id,
+                                onFocused = { focusedRecordId = record.id },
+                                onClick = { onOpenRecord(record) },
+                            )
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RequestClearlogoOrTitle(
+    title: String,
+    logo: FanartPluginLogo?,
+    logoHeight: androidx.compose.ui.unit.Dp,
+    maxLogoWidth: androidx.compose.ui.unit.Dp,
+    fallbackFontSize: androidx.compose.ui.unit.TextUnit,
+    fallbackMaxLines: Int,
+    fallbackColor: Color,
+    logoAlpha: Float = 1f,
+) {
+    val context = LocalContext.current
+    val logoData: Any? = logo?.imageBytes?.takeIf { it.isNotEmpty() }
+        ?: logo?.fallbackUrl?.takeIf { it.isNotBlank() }
+    val logoKey = logo?.cacheKey ?: logoData?.toString()
+    var loadFailed by remember(logoKey) { mutableStateOf(false) }
+
+    if (logoData != null && !loadFailed) {
+        val request = remember(logoKey, context) {
+            ImageRequest.Builder(context)
+                .data(logoData)
+                .trimTransparentLogo()
+                .build()
+        }
+        Box(
+            modifier = Modifier
+                .heightIn(min = logoHeight, max = logoHeight)
+                .widthIn(max = maxLogoWidth),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            AsyncImage(
+                model = request,
+                contentDescription = title,
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.CenterStart,
+                alpha = logoAlpha,
+                onError = { loadFailed = true },
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .widthIn(max = maxLogoWidth),
+            )
+        }
+    } else {
+        Text(
+            text = title,
+            fontSize = fallbackFontSize,
+            lineHeight = fallbackFontSize * 1.2f,
+            fontWeight = FontWeight.Bold,
+            color = fallbackColor,
+            maxLines = fallbackMaxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun TvRequestWhisperRow(
+    record: MediaRequest,
+    progress: RequestProgress,
+    metaLine: String,
+    logo: FanartPluginLogo?,
+    isSelected: Boolean,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+) {
+    var rowFocused by remember { mutableStateOf(false) }
+    val highlighted = rowFocused || isSelected
+    val shape = RoundedCornerShape(10.dp)
+    val accentColor = SiloPeach
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            onClick = onClick,
+            shape = ClickableSurfaceDefaults.shape(shape = shape),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = if (highlighted) accentColor.copy(alpha = 0.08f) else Color.Transparent,
+                contentColor = SiloOnSurface,
+                focusedContainerColor = accentColor.copy(alpha = 0.11f),
+                focusedContentColor = SiloOnSurface,
+                pressedContainerColor = accentColor.copy(alpha = 0.14f),
+                pressedContentColor = SiloOnSurface,
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            border = ClickableSurfaceDefaults.border(
+                border = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
+                focusedBorder = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged {
+                    rowFocused = it.hasFocus
+                    if (it.hasFocus) onFocused()
+                }
+                .drawWithContent {
+                    drawContent()
+                    if (highlighted) {
+                        val barWidth = 3.dp.toPx()
+                        val vInset = 10.dp.toPx()
+                        drawRoundRect(
+                            color = accentColor,
+                            topLeft = Offset(0f, vInset),
+                            size = Size(barWidth, (size.height - vInset * 2f).coerceAtLeast(8f)),
+                            cornerRadius = CornerRadius(barWidth, barWidth),
+                        )
+                    }
+                },
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    RequestClearlogoOrTitle(
+                        title = record.title,
+                        logo = logo,
+                        logoHeight = 24.dp,
+                        maxLogoWidth = 220.dp,
+                        fallbackFontSize = 15.sp,
+                        fallbackMaxLines = 1,
+                        fallbackColor = if (highlighted) SiloOnSurface else SiloOnSurface.copy(alpha = 0.84f),
+                        logoAlpha = if (highlighted) 1f else 0.78f,
+                    )
+                    Text(
+                        text = metaLine,
+                        fontSize = 11.5.sp,
+                        color = if (highlighted) OpsMuted else OpsMuted.copy(alpha = 0.68f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                TvRequestStatusLabel(
+                    progress = progress,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = progress.tint.tvColor(),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.06f)),
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun TvRequestUnderlineFilterTab(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(999.dp)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(
+            onClick = onClick,
+            shape = ClickableSurfaceDefaults.shape(shape = shape),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = if (selected) SiloOnSurface else OpsMuted.copy(alpha = 0.68f),
+                focusedContainerColor = FocusedContainer,
+                focusedContentColor = FocusedContent,
+                pressedContainerColor = FocusedContainer,
+                pressedContentColor = FocusedContent,
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            border = ClickableSurfaceDefaults.border(
+                border = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
+                focusedBorder = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
+            ),
+            modifier = Modifier.onFocusChanged { focused = it.hasFocus },
+        ) {
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = if (focused) 11.dp else 4.dp,
+                    vertical = 6.dp,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Medium,
+                    color = when {
+                        focused -> FocusedContent
+                        selected -> SiloOnSurface
+                        else -> OpsMuted.copy(alpha = 0.68f)
+                    },
+                    maxLines = 1,
+                )
+                Text(
+                    text = count.toString(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = when {
+                        focused -> FocusedContent.copy(alpha = 0.72f)
+                        selected -> SiloPeach
+                        else -> OpsMuted.copy(alpha = 0.50f)
+                    },
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(3.dp))
+        Box(
+            modifier = Modifier
+                .width(if (selected && !focused) 28.dp else 0.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (selected && !focused) SiloPeach else Color.Transparent),
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun TvRequestStagePill(
+    label: String,
+    primary: Boolean,
+    onClick: () -> Unit,
+    destructive: Boolean = false,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(999.dp)
+    val idleBg = when {
+        primary -> FocusedContainer
+        destructive -> RequestErrorRed.copy(alpha = 0.11f)
+        else -> Color.White.copy(alpha = 0.06f)
+    }
+    val idleFg = when {
+        primary -> FocusedContent
+        destructive -> RequestErrorSoftText
+        else -> SiloOnSurface
+    }
+    val idleBorder = when {
+        primary -> FocusedContainer
+        destructive -> RequestErrorRed.copy(alpha = 0.30f)
+        else -> OpsBorderSubtle
+    }
+    val focusedBg = if (destructive) RequestErrorRed else FocusedContainer
+    val focusedFg = if (destructive) Color(0xFF1A0808) else FocusedContent
+
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(shape = shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = idleBg,
+            contentColor = idleFg,
+            focusedContainerColor = focusedBg,
+            focusedContentColor = focusedFg,
+            pressedContainerColor = focusedBg,
+            pressedContentColor = focusedFg,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, idleBorder), shape = shape),
+            focusedBorder = Border(BorderStroke(1.5.dp, if (primary) SiloPeach else focusedBg), shape = shape),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        modifier = Modifier.onFocusChanged { focused = it.hasFocus },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (focused) focusedFg else idleFg,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+            Text(
+                text = label,
+                fontSize = 12.5.sp,
+                fontWeight = if (primary) FontWeight.Bold else FontWeight.SemiBold,
+                color = if (focused) focusedFg else idleFg,
+                maxLines = 1,
+            )
         }
     }
 }

@@ -170,40 +170,27 @@ private fun TvRequestPosterCard(
                     modifier = Modifier.fillMaxSize(),
                     defaultArtwork = DefaultArtworkKind.forItemType(mediaType),
                 )
-                if (!showsStatusInCaption && progress != null) {
-                    val badgeSize = (width * RowDimens.WatchedBadgeSizeFraction)
-                        .coerceIn(RowDimens.WatchedBadgeMinSize, RowDimens.WatchedBadgeMaxSize)
-                    val badgePadding = (width * RowDimens.WatchedBadgePaddingFraction)
-                        .coerceIn(RowDimens.WatchedBadgeMinPadding, RowDimens.WatchedBadgeMaxPadding)
-                    TvRequestPosterBadge(
-                        state = progress.display,
-                        size = badgeSize,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(badgePadding),
-                    )
-                }
             }
         }
-        Spacer(modifier = Modifier.height(11.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.5.sp, lineHeight = 18.5.sp),
-            color = if (isFocused) Color.White else Color.White.copy(alpha = 0.78f),
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 18.sp),
+            color = if (isFocused) org.siloserver.silo.tv.ui.theme.SiloOnSurface else org.siloserver.silo.tv.ui.theme.SiloOnSurface.copy(alpha = 0.76f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
         )
         when {
-            showsStatusInCaption && progress != null -> TvRequestStatusLabel(
+            progress != null -> TvRequestStatusLabel(
                 progress = progress,
-                fontSize = 14.sp,
-                color = Color.White.copy(alpha = 0.70f),
+                fontSize = 13.sp,
+                color = org.siloserver.silo.tv.ui.theme.OpsMuted,
             )
             year != null && year > 0 -> Text(
                 text = LocaleFormat.integer(year, currentNumberLocale()),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, lineHeight = 18.sp),
-                color = Color.White.copy(alpha = 0.70f),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
+                color = org.siloserver.silo.tv.ui.theme.OpsMuted,
             )
         }
     }
