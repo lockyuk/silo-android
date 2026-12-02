@@ -1209,7 +1209,7 @@ fun TvSkylineSectionFeed(
                     .padding(
                         start = TvSkyline.safeAreaX,
                         end = 36.dp,
-                        bottom = bandHeight + 18.dp,
+                        bottom = bandHeight + 14.dp,
                     ),
             ) {
                 val activeContent = marquee.backdropContent ?: marquee.content
@@ -1543,10 +1543,10 @@ internal val TvSkylineBringIntoViewSpec: BringIntoViewSpec = object : BringIntoV
 private const val RelocationLayoutFrameBudget = 12
 
 /** Height of the sleek single-row showcase thumbnail dock on Home's first fold. */
-private val TvShowcaseBandHeight = 108.dp
+private val TvShowcaseBandHeight = 130.dp
 
 /** Vertical space reserved above the showcase dock for the Jump In pill + counter bar. */
-private val TvShowcaseActionBarClearance = 68.dp
+private val TvShowcaseActionBarClearance = 56.dp
 
 /** Auto-advance dwell time per slide on the Home / Library showcase hero. */
 private const val TvShowcaseAutoAdvanceMs = 8_000
@@ -1577,8 +1577,16 @@ private fun TvShowcaseActionDock(
     val detailsInteraction = remember { MutableInteractionSource() }
     val isDetailsFocused by detailsInteraction.collectIsFocusedAsState()
     val btnShape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
-    val pillBg = if (isFocused) SiloPeachBright else SiloPeach
-    val detailsBg = if (isDetailsFocused) SiloPeach else org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+    val pillBg = if (isFocused) {
+        org.siloserver.silo.tv.ui.theme.FocusedContainer
+    } else {
+        org.siloserver.silo.tv.ui.theme.FocusedContainer.copy(alpha = 0.92f)
+    }
+    val detailsBg = if (isDetailsFocused) {
+        org.siloserver.silo.tv.ui.theme.FocusedContainer
+    } else {
+        org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
+    }
 
     Row(
         modifier = Modifier
@@ -1587,7 +1595,7 @@ private fun TvShowcaseActionDock(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        // Left: warm peach "Jump In" / "Play Now" CTA + obsidian "Details" button (zero shadows)
+        // Left: Obsidian Silk Warm Ivory "Jump In" / "Play Now" CTA + smoked-glass "Details" capsule
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1598,8 +1606,8 @@ private fun TvShowcaseActionDock(
                     .clip(btnShape)
                     .background(pillBg, btnShape)
                     .border(
-                        width = 1.dp,
-                        color = if (isFocused) Color.White.copy(alpha = 0.85f) else SiloPeachBright.copy(alpha = 0.65f),
+                        width = if (isFocused) 1.5.dp else 1.dp,
+                        color = if (isFocused) SiloPeachBright else org.siloserver.silo.tv.ui.theme.FocusedContainer,
                         shape = btnShape,
                     )
                     .focusRequester(focusRequester)
@@ -1616,12 +1624,12 @@ private fun TvShowcaseActionDock(
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,
                     contentDescription = null,
-                    tint = SiloOnPeach,
+                    tint = org.siloserver.silo.tv.ui.theme.FocusedContent,
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = if (content.hasProgress) "Jump In" else "Play Now",
-                    color = SiloOnPeach,
+                    color = org.siloserver.silo.tv.ui.theme.FocusedContent,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge.copy(
@@ -1638,10 +1646,9 @@ private fun TvShowcaseActionDock(
                     .background(detailsBg, btnShape)
                     .border(
                         width = 1.dp,
-                        color = if (isDetailsFocused) SiloPeachBright else org.siloserver.silo.tv.ui.theme.OpsBorderIdle,
+                        color = if (isDetailsFocused) org.siloserver.silo.tv.ui.theme.FocusedContainer else org.siloserver.silo.tv.ui.theme.OpsBorderIdle,
                         shape = btnShape,
                     )
-                    .siloOpsCornerNotch(visible = !isDetailsFocused, color = SiloPeach, notchSize = 7.dp)
                     .focusProperties { down = downFocusRequester }
                     .clickable(
                         interactionSource = detailsInteraction,
@@ -1653,7 +1660,7 @@ private fun TvShowcaseActionDock(
             ) {
                 Text(
                     text = "Details",
-                    color = if (isDetailsFocused) SiloOnPeach else Color.White,
+                    color = if (isDetailsFocused) org.siloserver.silo.tv.ui.theme.FocusedContent else org.siloserver.silo.tv.ui.theme.SiloOnSurface,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.labelLarge.copy(

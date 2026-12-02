@@ -174,7 +174,6 @@ import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
 import org.siloserver.silo.tv.ui.theme.SiloOnPeach
 import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
-import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.Spacing
 import org.siloserver.silo.tv.ui.theme.TvSmoothBringIntoViewSpec
 import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
@@ -1280,10 +1279,10 @@ private fun TvDetailContent(
                                         onClick = { onOpenBoxSet(movieBoxSet.id, movieBoxSet.libraryId) },
                                         shape = ClickableSurfaceDefaults.shape(shape = pillShape),
                                         colors = ClickableSurfaceDefaults.colors(
-                                            containerColor = Color(0xE60E141D),
+                                            containerColor = org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.90f),
                                             contentColor = SiloPeach,
-                                            focusedContainerColor = SiloPeach,
-                                            focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
+                                            focusedContainerColor = org.siloserver.silo.tv.ui.theme.FocusedContainer,
+                                            focusedContentColor = org.siloserver.silo.tv.ui.theme.FocusedContent,
                                         ),
                                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                                         border = ClickableSurfaceDefaults.border(

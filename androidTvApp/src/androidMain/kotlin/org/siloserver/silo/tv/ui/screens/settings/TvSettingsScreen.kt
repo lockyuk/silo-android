@@ -7,6 +7,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -440,6 +442,8 @@ internal enum class TvSettingsCategory(
         railDescription = CommonR.string.notifications_inbox_title,
         blurb = CommonR.string.notifications_inbox_title,
         icon = Icons.Outlined.Notifications,
+        railDescriptionOverride = "Alerts and email",
+        blurbOverride = "Manage TV banners, inbox, and email delivery.",
     ),
     Diagnostics(
         title = CommonR.string.settings_diagnostics,
@@ -605,7 +609,7 @@ private fun SettingsSplitLayout(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         org.siloserver.silo.tv.ui.components.TvPageBreadcrumb(
-            text = "PREFERENCES  ·  SETTINGS  ·  ${selectedCategory.name.uppercase()}",
+            text = "PREFERENCES  ·  SETTINGS  ·  ${selectedCategory.resolvedTitle().uppercase()}",
         )
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -735,6 +739,7 @@ private fun SettingsRail(
     modifier: Modifier = Modifier,
 ) {
     var railActionHasFocus by remember { mutableStateOf(false) }
+    val railScrollState = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -754,55 +759,63 @@ private fun SettingsRail(
             avatar = state.profileAvatar,
             onClick = onSwitchProfile,
         )
-        Spacer(modifier = Modifier.height(9.dp))
-        visibleCategories.forEach { category ->
-            if (category == TvSettingsCategory.AdminRequests) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 2.dp, start = 12.dp, end = 12.dp)
-                        .height(1.dp)
-                        .background(Color.White.copy(alpha = 0.08f)),
-                )
-                Text(
-                    text = "ADMINISTRATION · ADMIN ONLY",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.0.sp,
-                    color = SiloPeach,
-                    modifier = Modifier.padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+        Spacer(modifier = Modifier.height(6.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(railScrollState),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            visibleCategories.forEach { category ->
+                if (category == TvSettingsCategory.AdminRequests) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = 2.dp, start = 12.dp, end = 12.dp)
+                            .height(1.dp)
+                            .background(Color.White.copy(alpha = 0.08f)),
+                    )
+                    Text(
+                        text = "ADMINISTRATION · ADMIN ONLY",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.0.sp,
+                        color = SiloPeach,
+                        modifier = Modifier.padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+                    )
+                }
+                SettingsRailCategoryRow(
+                    category = category,
+                    selected = category == selectedCategory && !railActionHasFocus,
+                    onClick = { onEnterCategory(category) },
+                    // tvOS parity: focusing a category live-swaps the detail pane.
+                    onFocused = {
+                        railActionHasFocus = false
+                        onRailCategoryFocused()
+                        onCategorySelected(category)
+                    },
+                    // Entry focus lands on General, not the profile row.
+                    focusRequester = categoryFocusRequesters.getValue(category),
+                    rightFocusRequester = detailFocusRequester,
                 )
             }
-            SettingsRailCategoryRow(
-                category = category,
-                selected = category == selectedCategory && !railActionHasFocus,
-                onClick = { onEnterCategory(category) },
-                // tvOS parity: focusing a category live-swaps the detail pane.
-                onFocused = {
-                    railActionHasFocus = false
-                    onRailCategoryFocused()
-                    onCategorySelected(category)
-                },
-                // Entry focus lands on General, not the profile row.
-                focusRequester = categoryFocusRequesters.getValue(category),
-                rightFocusRequester = detailFocusRequester,
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingsRailActionRow(
+                label = stringResource(CommonR.string.settings_signOut),
+                icon = Icons.AutoMirrored.Filled.Logout,
+                onClick = onRequestSignOut,
+                destructive = true,
+                onFocused = { railActionHasFocus = true },
+            )
+            Text(
+                text = "Silo ${clientVersionLabel(BuildConfig.VERSION_NAME, BuildConfig.BUILD_NUMBER)}", // i18n-ignore
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, lineHeight = 18.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 4.dp),
             )
         }
-        Spacer(modifier = Modifier.weight(1f))
-        SettingsRailActionRow(
-            label = stringResource(CommonR.string.settings_signOut),
-            icon = Icons.AutoMirrored.Filled.Logout,
-            onClick = onRequestSignOut,
-            destructive = true,
-            onFocused = { railActionHasFocus = true },
-        )
-        Text(
-            text = "Silo ${clientVersionLabel(BuildConfig.VERSION_NAME, BuildConfig.BUILD_NUMBER)}", // i18n-ignore
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, lineHeight = 18.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            modifier = Modifier.padding(start = 12.dp, top = 6.dp),
-        )
     }
 }
 
@@ -825,10 +838,11 @@ private fun SettingsRailCategoryRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val foreground = if (isFocused) FocusedContent else Color.White
+    val railPillShape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(shape = RowShape),
+        shape = ClickableSurfaceDefaults.shape(shape = railPillShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) SiloPeach.copy(alpha = 0.16f) else Color.Transparent,
             contentColor = Color.White,
@@ -839,12 +853,12 @@ private fun SettingsRailCategoryRow(
         ),
         border = ClickableSurfaceDefaults.border(
             border = if (selected) {
-                Border(BorderStroke(1.dp, SiloPeach.copy(alpha = 0.36f)), shape = RowShape)
+                Border(BorderStroke(1.dp, SiloPeach.copy(alpha = 0.36f)), shape = railPillShape)
             } else {
                 Border.None
             },
-            focusedBorder = Border(BorderStroke(1.dp, SiloPeachBright), shape = RowShape),
-            pressedBorder = Border(BorderStroke(1.dp, SiloPeachBright), shape = RowShape),
+            focusedBorder = Border(BorderStroke(1.dp, SiloPeachBright), shape = railPillShape),
+            pressedBorder = Border(BorderStroke(1.dp, SiloPeachBright), shape = railPillShape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
         modifier = (focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
@@ -3151,7 +3165,7 @@ internal fun SettingsGroupHeaderStyle() =
 private fun SettingsRowTextStyle() =
     MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 19.sp)
 
-private val RowShape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+private val RowShape = RoundedCornerShape(12.dp)
 private val RowMaxWidth = 560.dp
 
 /**
@@ -3469,8 +3483,8 @@ internal fun SettingsInfoRow(label: String, value: String, singleLine: Boolean =
             .fillMaxWidth()
             .let { if (singleLine) it.height(RowHeight) else it.heightIn(min = RowHeight) }
             .clip(RowShape)
-            .background(DarkSurface.copy(alpha = 0.86f))
-            .border(1.dp, GlassBorderTop, RowShape)
+            .background(DarkSurface.copy(alpha = 0.84f))
+            .border(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderSubtle, RowShape)
             .padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3513,22 +3527,22 @@ internal fun SettingsFooterText(text: String, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun invertedRowColors() = ClickableSurfaceDefaults.colors(
-    containerColor = org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent,
-    contentColor = Color.White,
-    focusedContainerColor = SiloPeach,
-    focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
-    pressedContainerColor = SiloPeach,
-    pressedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
+    containerColor = DarkSurface.copy(alpha = 0.84f),
+    contentColor = org.siloserver.silo.tv.ui.theme.SiloOnSurface,
+    focusedContainerColor = FocusedContainer,
+    focusedContentColor = FocusedContent,
+    pressedContainerColor = FocusedContainer,
+    pressedContentColor = FocusedContent,
 )
 
 /**
- * Smoked-glass obsidian resting row with subtle glass hairline; focused row
- * inverts to warm peach platter.
+ * Obsidian Silk Whisper resting row with subtle warm hairline; focused row
+ * inverts cleanly to luminous warm ivory with deep espresso ink.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun invertedRowBorder() = ClickableSurfaceDefaults.border(
-    border = Border(BorderStroke(1.dp, GlassBorderTop), shape = RowShape),
+    border = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderSubtle), shape = RowShape),
     focusedBorder = Border.None,
     pressedBorder = Border.None,
 )

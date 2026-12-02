@@ -53,8 +53,8 @@ fun TvMarqueeSetupSteps(modifier: Modifier = Modifier) {
         modifier
             .width(365.dp)
             .clip(cardShape)
-            .background(Color(0xDB0E141D))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), cardShape)
+            .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.92f))
+            .border(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderSubtle, cardShape)
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -77,7 +77,7 @@ fun TvMarqueeSetupSteps(modifier: Modifier = Modifier) {
                 fontSize = 9.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.9.sp,
-                color = Color(0xFF4FD08A),
+                color = org.siloserver.silo.tv.ui.theme.SuccessGreen,
             )
         }
         Step(1, stringResource(CommonR.string.setup_step_open)) { AppIconPicture() }
@@ -111,12 +111,12 @@ private fun Step(number: Int, title: String, picture: @Composable () -> Unit) {
                     .background(Color.White),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(number.toString(), color = Color(0xFF0A0E14), fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text(number.toString(), color = org.siloserver.silo.tv.ui.theme.FocusedContent, fontSize = 12.sp, fontWeight = FontWeight.Black)
             }
         }
         Text(
             title,
-            color = Color(0xFFF5F7FB),
+            color = org.siloserver.silo.tv.ui.theme.SiloOnSurface,
             fontSize = 15.sp,
             lineHeight = 19.sp,
             fontWeight = FontWeight.Bold,
@@ -125,15 +125,15 @@ private fun Step(number: Int, title: String, picture: @Composable () -> Unit) {
     }
 }
 
-/** The Silo app icon: deep navy monogram matching Ops Monitor step 1. */
+/** The Silo app icon: Obsidian Silk champagne monogram. */
 @Composable
 private fun AppIconPicture() {
     Box(
         Modifier
             .size(38.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF12243F), Color(0xFF0A1528))))
-            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
+            .background(Brush.linearGradient(listOf(Color(0xFF28231D), Color(0xFF14110E))))
+            .border(1.dp, SiloPeach.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Text(

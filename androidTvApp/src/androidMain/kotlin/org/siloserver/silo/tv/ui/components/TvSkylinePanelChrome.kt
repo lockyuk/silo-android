@@ -2,12 +2,8 @@ package org.siloserver.silo.tv.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -29,10 +25,10 @@ fun Modifier.tvSkylinePanelChrome(corner: Dp = 11.dp): Modifier {
     val shape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
     return this
         .clip(shape)
-        .background(Color(0xFF0E141D).copy(alpha = 0.96f))
+        .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.96f))
         .border(
             width = 1.dp,
-            color = Color.White.copy(alpha = 0.16f),
+            color = org.siloserver.silo.tv.ui.theme.OpsBorderIdle,
             shape = shape,
         )
 }

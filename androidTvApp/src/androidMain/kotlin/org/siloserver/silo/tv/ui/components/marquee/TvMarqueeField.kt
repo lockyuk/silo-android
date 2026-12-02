@@ -116,7 +116,7 @@ fun TvMarqueeField(
         modifier = modifier
             .fillMaxWidth()
             .height(TvMarqueeMetrics.FieldHeight)
-            .background(Color(0xEB0E141D), shape)
+            .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.92f), shape)
             .border(
                 width = if (focused || isError) 1.5.dp else 1.dp,
                 color = when {
@@ -151,14 +151,14 @@ fun TvMarqueeField(
                 Icon(
                     icon,
                     contentDescription = null,
-                    tint = if (focused) SiloPeach else Color(0xFF8D9AB0),
+                    tint = if (focused) SiloPeach else org.siloserver.silo.tv.ui.theme.SiloSecondaryText,
                     modifier = Modifier.size(16.dp),
                 )
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
                         Text(
                             placeholder,
-                            color = Color(0xFF7E8DA3),
+                            color = org.siloserver.silo.tv.ui.theme.SiloSecondaryText.copy(alpha = 0.72f),
                             fontFamily = FontFamily.Monospace,
                             fontSize = TvMarqueeMetrics.FieldFont,
                             maxLines = 1,

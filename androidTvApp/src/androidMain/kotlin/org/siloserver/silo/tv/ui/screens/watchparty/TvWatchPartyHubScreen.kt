@@ -212,7 +212,7 @@ fun TvWatchPartyHubScreen(
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(glassShape)
-                        .background(Color(0xE60E141D))
+                        .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.90f))
                         .border(1.dp, Color.White.copy(alpha = 0.11f), glassShape)
                         .padding(22.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
@@ -275,7 +275,7 @@ fun TvWatchPartyHubScreen(
                                         modifier = Modifier
                                             .size(34.dp)
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(Color(0xFF151B26))
+                                            .background(org.siloserver.silo.tv.ui.theme.DarkSurfaceVariant)
                                             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(8.dp)),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -311,7 +311,7 @@ fun TvWatchPartyHubScreen(
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(glassShape)
-                        .background(Color(0xE60E141D))
+                        .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.90f))
                         .border(1.dp, Color.White.copy(alpha = 0.11f), glassShape)
                         .padding(22.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),

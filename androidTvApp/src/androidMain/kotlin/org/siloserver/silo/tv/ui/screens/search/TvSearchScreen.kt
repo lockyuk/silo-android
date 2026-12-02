@@ -3,9 +3,12 @@ package org.siloserver.silo.tv.ui.screens.search
 import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.i18n.UiText
 import org.siloserver.silo.common.i18n.text
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -81,9 +85,12 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
 import androidx.tv.material3.Button
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import org.siloserver.silo.model.catalog.BrowseItem
 import org.siloserver.silo.model.feature.RequestsFeatureStore
@@ -92,7 +99,6 @@ import org.siloserver.silo.model.request.RequestMediaType
 import org.siloserver.silo.model.request.withoutLibraryTitles
 import org.siloserver.silo.tv.ui.components.TvHideStockImeOnDispose
 import org.siloserver.silo.tv.ui.components.TvCatalogGrid
-import org.siloserver.silo.tv.ui.components.TvFilterChip
 import org.siloserver.silo.tv.ui.components.TvHeroToggleIconButton
 import org.siloserver.silo.tv.ui.components.TvSectionHeader
 import org.siloserver.silo.tv.ui.components.tvOutlinedTextFieldColors
@@ -909,6 +915,95 @@ fun TvSearchScreen(
                 }
             },
         )
+
+        val liveBarItem = remember(state.items, focusedReturnItemId) {
+            state.items.firstOrNull { tvSearchCatalogItemId(it.contentId) == focusedReturnItemId }
+                ?: state.items.firstOrNull()
+        }
+        if (liveBarItem != null) {
+            SearchBottomLiveInfoBar(item = liveBarItem)
+        }
+    }
+}
+
+private val SearchLiveBarAccentShape = RoundedCornerShape(2.dp)
+
+@Composable
+private fun SearchBottomLiveInfoBar(item: BrowseItem) {
+    val metaText = remember(item) {
+        buildList {
+            item.type.takeIf { it.isNotBlank() }?.let { add(it.replace('_', ' ').uppercase(java.util.Locale.US)) }
+            if (item.year > 0) add(item.year.toString())
+            item.runtime?.takeIf { it > 0 }?.let { mins ->
+                val h = mins / 60
+                val m = mins % 60
+                add(if (h > 0 && m > 0) "${h}h ${m}m" else if (h > 0) "${h}h" else "${m}m")
+            }
+            item.contentRating?.takeIf { it.isNotBlank() }?.let { add(it) }
+        }.joinToString(" · ")
+    }
+    val ratingText = remember(item.ratingImdb, item.ratingRtCritic) {
+        buildList {
+            item.ratingImdb?.takeIf { it > 0.0 }?.let {
+                add("★ ${String.format(java.util.Locale.US, "%.1f", it)} IMDb")
+            }
+            item.ratingRtCritic?.takeIf { it > 0 }?.let { add("$it% RT") }
+        }.joinToString("  ·  ")
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.96f))
+            .padding(horizontal = TvSkyline.safeAreaX),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(14.dp)
+                .background(SiloPeach, SearchLiveBarAccentShape),
+        )
+        Text(
+            text = item.title,
+            color = org.siloserver.silo.tv.ui.theme.SiloOnSurface,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        if (metaText.isNotEmpty()) {
+            Text(
+                text = metaText,
+                fontFamily = FontFamily.Monospace,
+                color = SiloPeach,
+                fontSize = 10.sp,
+                maxLines = 1,
+            )
+        }
+        val overview = item.overview?.takeIf { it.isNotBlank() }
+        if (overview != null) {
+            Text(
+                text = overview,
+                color = org.siloserver.silo.tv.ui.theme.SiloSecondaryText,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            Box(modifier = Modifier.weight(1f))
+        }
+        if (ratingText.isNotEmpty()) {
+            Text(
+                text = ratingText,
+                fontFamily = FontFamily.Monospace,
+                color = SiloPeach,
+                fontSize = 10.sp,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -1158,7 +1253,7 @@ private fun SearchStage(
                 shape = fieldShape,
                 modifier = Modifier
                     .weight(1f)
-                    .height(46.dp)
+                    .heightIn(min = 56.dp)
                     // Pin DOWN to the chip rail so the user can always step from
                     // the search field onto the All/Movies/Series filters,
                     // regardless of whether result cards are also rendered below.
@@ -1306,16 +1401,11 @@ private fun SearchStage(
                             Modifier
                         },
                     )
-                TvFilterChip(
-                    text = stringResource(type.label),
+                SearchScopeUnderlineTab(
+                    label = stringResource(type.label),
                     selected = mediaType == type,
                     onClick = { onMediaTypeChanged(type) },
                     modifier = chipModifier,
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp),
-                    textStyle = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
-                    ),
                 )
             }
         }
@@ -1332,7 +1422,7 @@ private fun SearchStage(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.5.sp,
                 letterSpacing = 1.2.sp,
-                color = Color(0xFF9AA7BB),
+                color = SiloPeach.copy(alpha = 0.78f),
                 maxLines = 1,
             )
             if (!focusedItemReadout.isNullOrBlank()) {
@@ -1345,6 +1435,55 @@ private fun SearchStage(
                     maxLines = 1,
                 )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun SearchScopeUnderlineTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tabShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(tabShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = if (selected) org.siloserver.silo.tv.ui.theme.SiloOnSurface else org.siloserver.silo.tv.ui.theme.SiloSecondaryText,
+            focusedContainerColor = org.siloserver.silo.tv.ui.theme.FocusedContainer,
+            focusedContentColor = org.siloserver.silo.tv.ui.theme.FocusedContent,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(0.dp, Color.Transparent), shape = tabShape),
+            focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.FocusedContainer), shape = tabShape),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = label,
+                fontSize = 13.5.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+            )
+            Box(
+                modifier = Modifier
+                    .height(2.dp)
+                    .width(if (selected && !isFocused) 26.dp else 0.dp)
+                    .background(SiloPeach),
+            )
         }
     }
 }

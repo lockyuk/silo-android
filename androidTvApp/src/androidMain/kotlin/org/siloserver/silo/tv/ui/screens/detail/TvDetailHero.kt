@@ -453,7 +453,7 @@ private fun HeroCodecBadge(text: String) {
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(Color(0xB80E141D))
+            .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.78f))
             .border(
                 width = 1.dp,
                 color = if (isLiveAccent) SiloPeach.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.18f),

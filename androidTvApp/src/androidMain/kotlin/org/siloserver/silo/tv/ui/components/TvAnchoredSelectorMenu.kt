@@ -632,7 +632,7 @@ private fun Modifier.selectorMenuEdgeFade(fadeTop: Boolean, fadeBottom: Boolean)
     if (!fadeTop && !fadeBottom) return this
     // Avoid CompositingStrategy.Offscreen + BlendMode.DstIn FBO stalls on
     // tile-based TV GPUs; paint lightweight edge scrims matching OpsSurface.
-    val edgeColor = Color(0xFF0E141D)
+    val edgeColor = org.siloserver.silo.tv.ui.theme.DarkSurface
     return this.drawWithContent {
         drawContent()
         val fade = SelectorMenuScrollEdgeHeight.toPx()

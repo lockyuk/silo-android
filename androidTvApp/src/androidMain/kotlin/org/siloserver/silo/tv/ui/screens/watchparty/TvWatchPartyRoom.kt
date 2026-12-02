@@ -276,7 +276,7 @@ internal fun TvWatchPartyRoomView(
                         modifier = Modifier
                             .padding(top = 12.dp)
                             .clip(lobbyGlassShape)
-                            .background(Color(0xCC0E141D))
+                            .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.84f))
                             .border(1.dp, Color.White.copy(alpha = 0.11f), lobbyGlassShape)
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -305,7 +305,7 @@ internal fun TvWatchPartyRoomView(
                             modifier = Modifier
                                 .width(400.dp)
                                 .clip(lobbyGlassShape)
-                                .background(Color(0xCC0E141D))
+                                .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.84f))
                                 .border(1.dp, Color.White.copy(alpha = 0.11f), lobbyGlassShape)
                                 .padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -354,7 +354,7 @@ internal fun TvWatchPartyRoomView(
                     .fillMaxWidth()
                     .padding(top = 10.dp, bottom = if (voting) 20.dp else 26.dp)
                     .clip(lobbyGlassShape)
-                    .background(Color(0xCC0E141D))
+                    .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.84f))
                     .border(1.dp, Color.White.copy(alpha = 0.11f), lobbyGlassShape)
                     .padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.Bottom,

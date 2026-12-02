@@ -100,7 +100,21 @@ class TvOpsPortalPluginClient(
             }
             val upsDeferred = async {
                 when {
-                    upsPluginEnabled -> fetchPluginUps(apiBase)
+                    upsPluginEnabled -> {
+                        val pluginUps = fetchPluginUps(apiBase)
+                        if (!pluginUps.online &&
+                            !directFallbackHost.isNullOrBlank() &&
+                            directFallbackConfig.upsPort > 0
+                        ) {
+                            val directUps = TvOpsPortalClient.fetchUpsOnly(
+                                directFallbackHost,
+                                directFallbackConfig,
+                            )
+                            if (directUps.online) directUps else pluginUps
+                        } else {
+                            pluginUps
+                        }
+                    }
                     !directFallbackHost.isNullOrBlank() && directFallbackConfig.upsPort > 0 ->
                         TvOpsPortalClient.fetchUpsOnly(directFallbackHost, directFallbackConfig)
                     else -> UpsStatus(

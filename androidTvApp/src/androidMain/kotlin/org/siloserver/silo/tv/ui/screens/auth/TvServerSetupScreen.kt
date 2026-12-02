@@ -319,7 +319,7 @@ private fun PhoneFirst(
                 modifier = Modifier
                     .padding(bottom = 14.dp)
                     .clip(lanBadgeShape)
-                    .background(lerp(Color(0xFF0E141D), SiloPeach, 0.16f))
+                    .background(lerp(org.siloserver.silo.tv.ui.theme.DarkSurface, SiloPeach, 0.14f))
                     .border(1.dp, SiloPeach.copy(alpha = 0.48f), lanBadgeShape)
                     .padding(horizontal = 12.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -345,7 +345,7 @@ private fun PhoneFirst(
             TvMarqueeBody(
                 "Nothing to type on the remote. Open Silo on a phone or tablet on the same Wi-Fi network — this TV ($tvName) is already advertising nearby.",
                 size = 14.5.sp,
-                color = Color(0xFFC9D3E3),
+                color = org.siloserver.silo.tv.ui.theme.SiloSecondaryText,
                 modifier = Modifier.padding(top = 10.dp),
             )
             Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
@@ -370,7 +370,7 @@ private fun PhoneFirst(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.sp,
                 letterSpacing = 1.0.sp,
-                color = Color(0xFF7E8DA3),
+                color = org.siloserver.silo.tv.ui.theme.SiloSecondaryText.copy(alpha = 0.78f),
             )
             if (found.isNotEmpty()) {
                 FoundServerRows(found, state, onPickFound, Modifier.padding(top = 8.dp))
@@ -378,7 +378,7 @@ private fun PhoneFirst(
                 Text(
                     text = "Scanning local network · ${stringResource(CommonR.string.setup_phone_aside)}",
                     fontSize = 13.sp,
-                    color = Color(0xFF7E8DA3),
+                    color = org.siloserver.silo.tv.ui.theme.SiloSecondaryText.copy(alpha = 0.78f),
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
@@ -425,7 +425,7 @@ private fun AddressEntry(
             TvMarqueeBody(
                 stringResource(CommonR.string.setup_body),
                 size = 14.sp,
-                color = Color(0xFFC9D3E3),
+                color = org.siloserver.silo.tv.ui.theme.SiloSecondaryText,
                 modifier = Modifier.padding(top = 6.dp),
             )
             Box(Modifier.fillMaxWidth().padding(top = 12.dp).tvImeAwareFieldContext()) {
@@ -472,14 +472,14 @@ private fun AddressEntry(
                 stringResource(
                     if (state.usesCleartext) CommonR.string.setup_cleartext_warning else CommonR.string.tvSignIn_server_httpsNote,
                 ),
-                color = if (state.usesCleartext) MarqueeColors.Warning else Color(0xFF7E8DA3),
+                color = if (state.usesCleartext) MarqueeColors.Warning else org.siloserver.silo.tv.ui.theme.SiloSecondaryText.copy(alpha = 0.78f),
                 fontSize = 13.sp,
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             )
             if (found.isNotEmpty()) {
                 Text(
                     stringResource(CommonR.string.setup_foundNearby),
-                    color = Color(0xFF7E8DA3),
+                    color = org.siloserver.silo.tv.ui.theme.SiloSecondaryText.copy(alpha = 0.78f),
                     fontSize = 13.sp,
                     modifier = Modifier.padding(top = 14.dp),
                 )

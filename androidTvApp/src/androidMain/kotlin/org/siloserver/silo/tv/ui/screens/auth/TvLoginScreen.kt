@@ -521,7 +521,7 @@ fun TvLoginScreen(
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 9.5.sp,
                                         letterSpacing = 1.0.sp,
-                                        color = Color(0xFF9AA7BB),
+                                        color = org.siloserver.silo.tv.ui.theme.SiloSecondaryText,
                                     )
                                     TvMarqueeCodeTiles(code = code.userCode)
                                     var remainingSec by remember(code.userCode) { mutableIntStateOf(600) }
@@ -547,11 +547,11 @@ fun TvLoginScreen(
                                     modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                                 ) {
                                     if (device.status == TvSignInStatus.Waiting || device.status == TvSignInStatus.Opened || device.status == TvSignInStatus.GettingCode) {
-                                        CircularProgressIndicator(color = Color(0xFF9AA7BB), strokeWidth = 2.dp, modifier = Modifier.size(12.dp))
+                                        CircularProgressIndicator(color = SiloPeach, strokeWidth = 2.dp, modifier = Modifier.size(12.dp))
                                     }
                                     Text(
                                         text = device.statusText(hostLabel),
-                                        color = if (device.status.isProblem()) MarqueeColors.Error else Color(0xFF9AA7BB),
+                                        color = if (device.status.isProblem()) MarqueeColors.Error else org.siloserver.silo.tv.ui.theme.SiloSecondaryText,
                                         fontSize = 13.sp,
                                     )
                                 }
@@ -592,7 +592,7 @@ fun TvLoginScreen(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 9.5.sp,
                                     letterSpacing = 1.1.sp,
-                                    color = Color(0xFF9AA7BB),
+                                    color = SiloPeach.copy(alpha = 0.78f),
                                 )
                                 val srvShape = RoundedCornerShape(16.dp)
                                 Column(
@@ -613,13 +613,13 @@ fun TvLoginScreen(
                                             text = displayName.ifBlank { "Silo" },
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = Color.White,
+                                            color = org.siloserver.silo.tv.ui.theme.SiloOnSurface,
                                         )
                                         Text(
                                             text = "● LAN READY",
                                             fontFamily = FontFamily.Monospace,
                                             fontSize = 9.sp,
-                                            color = Color(0xFF4FD08A),
+                                            color = org.siloserver.silo.tv.ui.theme.SuccessGreen,
                                         )
                                     }
                                     Row(
@@ -631,7 +631,7 @@ fun TvLoginScreen(
                                             text = hostLabel,
                                             fontFamily = FontFamily.Monospace,
                                             fontSize = 10.sp,
-                                            color = Color(0xFFB8C4D8),
+                                            color = org.siloserver.silo.tv.ui.theme.SiloSecondaryText,
                                         )
                                         Text(
                                             text = if (isSecure) "SECURE HTTPS" else "HTTP",
@@ -646,16 +646,16 @@ fun TvLoginScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(1.dp)
-                                        .background(Color.White.copy(alpha = 0.10f)),
+                                        .background(org.siloserver.silo.tv.ui.theme.OpsBorderSubtle),
                                 )
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Icon(Icons.Outlined.PhoneAndroid, contentDescription = null, tint = Color(0xFF9AA7BB), modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Outlined.PhoneAndroid, contentDescription = null, tint = org.siloserver.silo.tv.ui.theme.SiloSecondaryText, modifier = Modifier.size(14.dp))
                                     Text(
                                         text = stringResource(CommonR.string.tvSignIn_nearbyHint),
-                                        color = Color(0xFF9AA7BB),
+                                        color = org.siloserver.silo.tv.ui.theme.SiloSecondaryText,
                                         fontSize = 13.sp,
                                         modifier = Modifier.weight(1f),
                                     )
@@ -668,7 +668,7 @@ fun TvLoginScreen(
                                         text = "TV: $tvName",
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 9.5.sp,
-                                        color = Color(0xFF7E8DA3),
+                                        color = org.siloserver.silo.tv.ui.theme.SiloSecondaryText.copy(alpha = 0.72f),
                                     )
                                 }
                             }

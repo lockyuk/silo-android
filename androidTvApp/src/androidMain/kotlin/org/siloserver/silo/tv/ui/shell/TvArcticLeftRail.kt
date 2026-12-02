@@ -93,10 +93,10 @@ import org.siloserver.silo.tv.ui.theme.TvPerformanceProfile
 import org.siloserver.silo.tv.ui.theme.navRailLabel
 import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
 
-private val RailCollapsedBg = Color(0xFF0E1117).copy(alpha = 0.96f)
-private val RailExpandedBg = Color(0xFF0E1117).copy(alpha = 0.98f)
-private val RailItemFocusedBg = Color(0xFF191E29)
-private val RailItemActiveBg = Color(0xFF141822)
+private val RailCollapsedBg = org.siloserver.silo.tv.ui.theme.DarkBackground.copy(alpha = 0.96f)
+private val RailExpandedBg = org.siloserver.silo.tv.ui.theme.DarkBackground.copy(alpha = 0.98f)
+private val RailItemFocusedBg = org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+private val RailItemActiveBg = org.siloserver.silo.tv.ui.theme.DarkSurfaceVariant
 
 private sealed class ArcticRailFocus {
     data object Search : ArcticRailFocus()
@@ -777,7 +777,7 @@ private fun ArcticProfileRailRow(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF1D2330))
+                    .background(org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated)
                     .border(
                         1.dp,
                         if (isFocused || isActive) SiloPeach else Color.White.copy(alpha = 0.25f),

@@ -869,16 +869,21 @@ private fun SummaryField(label: String, value: String, dot: Color? = null) {
     Column(modifier = Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.55.sp),
-            color = Color.White.copy(alpha = 0.48f),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp,
+            ),
+            color = SiloPeach.copy(alpha = 0.78f),
             maxLines = 1,
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (dot != null) Box(modifier = Modifier.size(6.dp).background(dot, CircleShape))
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                color = Color.White.copy(alpha = 0.9f),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
+                color = SiloOnSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -127,7 +127,7 @@ fun TvSectionBrowseScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF080B10))
+            .background(org.siloserver.silo.tv.ui.theme.DarkBackground)
             .drawBehind {
                 drawRect(
                     brush = Brush.radialGradient(
@@ -214,7 +214,7 @@ fun TvSectionBrowseScreen(
                                             fontFamily = FontFamily.Monospace,
                                             fontSize = 10.sp,
                                             letterSpacing = 1.2.sp,
-                                            color = Color(0xFF9AA7BB),
+                                            color = SiloPeach.copy(alpha = 0.78f),
                                             modifier = Modifier.padding(bottom = 4.dp),
                                             maxLines = 1,
                                         )

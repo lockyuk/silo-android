@@ -113,8 +113,8 @@ internal fun TvOpsLiveStatusPill(
     Box(
         modifier = modifier
             .clip(SiloOpsCompactButtonShape)
-            .background(Color(0xD60E141D))
-            .border(1.dp, Color(0xFF4FD08A).copy(alpha = 0.42f), SiloOpsCompactButtonShape)
+            .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.88f))
+            .border(1.dp, org.siloserver.silo.tv.ui.theme.SuccessGreen.copy(alpha = 0.42f), SiloOpsCompactButtonShape)
             .padding(horizontal = 11.dp, vertical = 4.dp),
     ) {
         Text(
@@ -123,7 +123,7 @@ internal fun TvOpsLiveStatusPill(
             fontSize = 9.5.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.9.sp,
-            color = Color(0xFF4FD08A),
+            color = org.siloserver.silo.tv.ui.theme.SuccessGreen,
             maxLines = 1,
             style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
         )
@@ -233,13 +233,13 @@ fun TvMarqueeScreen(
     Box(
         modifier
             .fillMaxSize()
-            .background(Color(0xFF080B10))
+            .background(org.siloserver.silo.tv.ui.theme.DarkBackground)
             .drawBehind {
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            SiloPeach.copy(alpha = 0.20f),
-                            Color(0xFF080B10),
+                            SiloPeach.copy(alpha = 0.14f),
+                            org.siloserver.silo.tv.ui.theme.DarkBackground,
                         ),
                         center = Offset(size.width * 0.22f, size.height * 0.24f),
                         radius = size.maxDimension * 0.68f,
@@ -310,7 +310,7 @@ fun TvMarqueeCard(
         modifier
             .width(width)
             .clip(shape)
-            .background(Color(0xF00E141D))
+            .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.94f))
             .border(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderIdle, shape)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -502,7 +502,7 @@ fun TvMarqueeCodeTiles(code: String, modifier: Modifier = Modifier, maxWidth: Dp
                         modifier = Modifier
                             .size(width = tileW, height = 40.dp)
                             .clip(tileShape)
-                            .background(Color(0xF00E141D))
+                            .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.94f))
                             .border(1.5.dp, SiloPeach, tileShape),
                         contentAlignment = Alignment.Center,
                     ) {

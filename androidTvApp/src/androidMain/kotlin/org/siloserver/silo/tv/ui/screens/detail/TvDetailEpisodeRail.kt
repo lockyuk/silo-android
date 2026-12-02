@@ -698,7 +698,7 @@ private val SeriesThumbSpacing = 12.dp
 private val SeriesThumbShape = RoundedCornerShape(10.dp)
 private val LegacyThumbShape = RoundedCornerShape(5.dp)
 private val SeriesBadgeShape = SiloOpsCompactButtonShape
-private val SeriesBadgeBg = Color(0xB8080B10)
+private val SeriesBadgeBg = Color(0xB80B0A09)
 private val SeriesThumbBadgeStyle = TextStyle(
     fontFamily = InterFamily,
     fontSize = 10.5.sp,
@@ -753,5 +753,5 @@ internal fun episodeCarouselDirection(key: Key, layoutDirection: LayoutDirection
 private val SeriesThumbScrimBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
     0.00f to Color.Transparent,
     0.45f to Color.Transparent,
-    1.00f to Color(0xE6080B10),
+    1.00f to Color(0xE60B0A09),
 )

@@ -1,5 +1,6 @@
 package org.siloserver.silo.tv.ui.screens.personal
 
+import org.siloserver.silo.model.catalog.BrowseItem
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -395,17 +396,28 @@ private fun PersonalGrid(
 
     val isHistory = controls == null
     var historyFilter by rememberSaveable(surfaceKey) { mutableStateOf("ALL") }
-    val filteredItems = remember(state.items, isHistory, historyFilter) {
+    fun isHistoryItemCompleted(item: BrowseItem): Boolean =
+        state.historyWatches[item.contentId]?.completed == true || item.userState?.played == true
+
+    fun isHistoryItemInProgress(item: BrowseItem): Boolean {
+        if (isHistoryItemCompleted(item)) return false
+        val watch = state.historyWatches[item.contentId]
+        return (watch != null && watch.durationSeconds > 0.0) || (item.positionSeconds ?: 0.0) > 0.0
+    }
+
+    val filteredItems = remember(state.items, state.historyWatches, isHistory, historyFilter) {
         if (!isHistory) state.items
         else when (historyFilter) {
-            "COMPLETED" -> state.items.filter { it.userState?.played == true }
-            "IN_PROGRESS" -> state.items.filter { it.userState?.played != true && (it.positionSeconds ?: 0.0) > 0.0 }
+            "COMPLETED" -> state.items.filter(::isHistoryItemCompleted)
+            "IN_PROGRESS" -> state.items.filter(::isHistoryItemInProgress)
             else -> state.items
         }
     }
-    val completedCount = remember(state.items) { state.items.count { it.userState?.played == true } }
-    val inProgressCount = remember(state.items) {
-        state.items.count { it.userState?.played != true && (it.positionSeconds ?: 0.0) > 0.0 }
+    val completedCount = remember(state.items, state.historyWatches) {
+        state.items.count(::isHistoryItemCompleted)
+    }
+    val inProgressCount = remember(state.items, state.historyWatches) {
+        state.items.count(::isHistoryItemInProgress)
     }
 
     Box(

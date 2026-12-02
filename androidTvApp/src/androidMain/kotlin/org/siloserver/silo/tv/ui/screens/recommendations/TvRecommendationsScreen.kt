@@ -2,7 +2,7 @@ package org.siloserver.silo.tv.ui.screens.recommendations
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,8 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.font.FontWeight
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -306,17 +305,12 @@ fun TvRecommendationsScreen(
             )
         }
 
-        // Top-right segmented switcher: Picked for You | Watchlist | Favorites
-        val switcherShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+        // Top-right Obsidian Silk underline switcher: Picked for You · Watchlist · Favorites
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = TvTopMenuLayout.contentTopInset, end = Spacing.safeArea)
-                .clip(switcherShape)
-                .background(Color(0xD80E141D))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), switcherShape)
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                .padding(top = TvTopMenuLayout.contentTopInset, end = Spacing.safeArea),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             listOf(
@@ -324,34 +318,59 @@ fun TvRecommendationsScreen(
                 Triple(SavedListSelection.Watchlist, "Watchlist", savedListSelection == SavedListSelection.Watchlist),
                 Triple(SavedListSelection.Favorites, "Favorites", savedListSelection == SavedListSelection.Favorites),
             ).forEach { (target, label, selected) ->
-                val pillShape = switcherShape
+                val tabShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
+                val tabInteraction = remember(label) { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val isTabFocused by tabInteraction.collectIsFocusedAsState()
                 Surface(
                     onClick = {
                         savedListIsFallback = false
                         savedListSelection = target
                         if (target == null) feedEntryFocusRequest++
                     },
-                    shape = ClickableSurfaceDefaults.shape(pillShape),
+                    interactionSource = tabInteraction,
+                    shape = ClickableSurfaceDefaults.shape(tabShape),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (selected) org.siloserver.silo.tv.ui.theme.SiloPeach else Color.Transparent,
-                        contentColor = if (selected) org.siloserver.silo.tv.ui.theme.SiloOnPeach else Color(0xFFB8C4D8),
-                        focusedContainerColor = org.siloserver.silo.tv.ui.theme.SiloPeach,
-                        focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnPeach,
+                        containerColor = Color.Transparent,
+                        contentColor = if (selected) org.siloserver.silo.tv.ui.theme.SiloOnSurface else org.siloserver.silo.tv.ui.theme.SiloSecondaryText,
+                        focusedContainerColor = org.siloserver.silo.tv.ui.theme.FocusedContainer,
+                        focusedContentColor = org.siloserver.silo.tv.ui.theme.FocusedContent,
                     ),
                     border = ClickableSurfaceDefaults.border(
-                        border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
-                        focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = pillShape),
+                        border = Border(BorderStroke(0.dp, Color.Transparent), shape = tabShape),
+                        focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.FocusedContainer), shape = tabShape),
                     ),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                 ) {
-                    Text(
-                        text = label,
-                        fontSize = 11.5.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                        style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        maxLines = 1,
-                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            style = androidx.compose.ui.text.TextStyle(
+                                platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle,
+                                shadow = if (isTabFocused) {
+                                    null
+                                } else {
+                                    androidx.compose.ui.graphics.Shadow(
+                                        color = Color.Black.copy(alpha = 0.78f),
+                                        offset = androidx.compose.ui.geometry.Offset(0f, 1.5f),
+                                        blurRadius = 8f,
+                                    )
+                                },
+                            ),
+                            maxLines = 1,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .height(2.dp)
+                                .width(if (selected && !isTabFocused) 26.dp else 0.dp)
+                                .background(org.siloserver.silo.tv.ui.theme.SiloPeach),
+                        )
+                    }
                 }
             }
         }

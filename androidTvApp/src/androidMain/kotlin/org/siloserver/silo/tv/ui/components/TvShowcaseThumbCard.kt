@@ -1,13 +1,14 @@
 package org.siloserver.silo.tv.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,12 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -40,14 +38,17 @@ import org.siloserver.silo.common.ui.components.SpoilerImage
 import org.siloserver.silo.common.ui.components.WatchProgressBar
 import org.siloserver.silo.model.catalog.MediaItemUserState
 import org.siloserver.silo.tv.ui.theme.CardOutline
-import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.SiloPeachGlow
 import org.siloserver.silo.tv.ui.theme.cardFocusedScale
 
 /**
- * Sleek borderless 16:9 showcase thumbnail for Home's first-fold dock.
- * Pure cinema artwork with a warm-peach progress bar along the bottom edge and
- * a crisp warm-peach focus outline — zero stacked codec badges or captions.
+ * Obsidian Silk sticker-free 16:9 showcase thumbnail for Home's first-fold dock.
+ * Pure artwork with a hairline champagne progress bar flush at the bottom edge
+ * when in-progress, and a crisp 1-line title placed cleanly below the frame so
+ * copy never collides with bright bottom-edge stills.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -73,101 +74,83 @@ fun TvShowcaseThumbCard(
     var menuExpanded by remember(contentKey) { mutableStateOf(false) }
 
     val shape = TvShowcaseThumbShape
-    val scale = cardFocusedScale(1.06f)
+    val scale = cardFocusedScale(1.05f)
     val decodeSizePx = with(LocalDensity.current) { width.roundToPx() }
 
-    Box(modifier = modifier.width(width).aspectRatio(16f / 9f)) {
-        Card(
-            onClick = onClick,
-            onLongClick = onLongClick ?: if (actions.isEmpty) null else { { menuExpanded = true } },
-            interactionSource = interactionSource,
-            shape = CardDefaults.shape(shape = shape),
-            scale = CardDefaults.scale(focusedScale = scale),
-            border = CardDefaults.border(
-                border = Border(
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                    shape = shape,
+    Column(
+        modifier = modifier.width(width),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            Card(
+                onClick = onClick,
+                onLongClick = onLongClick ?: if (actions.isEmpty) null else { { menuExpanded = true } },
+                interactionSource = interactionSource,
+                shape = CardDefaults.shape(shape = shape),
+                scale = CardDefaults.scale(focusedScale = scale),
+                border = CardDefaults.border(
+                    border = Border(
+                        border = BorderStroke(1.dp, OpsBorderIdle),
+                        shape = shape,
+                    ),
+                    focusedBorder = Border(
+                        border = BorderStroke(CardOutline.width, FocusedContainer),
+                        shape = shape,
+                    ),
                 ),
-                focusedBorder = Border(
-                    border = BorderStroke(CardOutline.width, SiloPeach),
-                    shape = shape,
+                glow = CardDefaults.glow(
+                    focusedGlow = Glow(
+                        elevationColor = SiloPeachGlow,
+                        elevation = 14.dp,
+                    ),
                 ),
-            ),
-            glow = CardDefaults.glow(
-                focusedGlow = Glow(
-                    elevationColor = SiloPeachGlow,
-                    elevation = 16.dp,
-                ),
-            ),
-            modifier = cardModifier
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-                .fillMaxSize(),
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                SpoilerImage(
-                    hidden = hideArtwork,
-                    url = imageUrl,
-                    thumbhash = imageThumbhash,
-                    contentDescription = title,
-                    contentScale = ContentScale.Crop,
-                    decodeSizePx = decodeSizePx,
-                    modifier = Modifier.fillMaxSize(),
-                    defaultArtwork = DefaultArtworkKind.forItemType(mediaType),
-                )
-
-                // Bottom scrim + overlaid title matching `.lcard` in the mockup
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(if (isFocused) TvShowcaseThumbScrimFocused else TvShowcaseThumbScrimRest),
-                )
-
-                Text(
-                    text = title,
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(
-                            start = 8.dp,
-                            end = 8.dp,
-                            bottom = if (progress != null && progress > 0f) 11.dp else 6.dp,
-                        ),
-                )
-
-                if (progress != null && progress > 0f) {
-                    WatchProgressBar(
-                        fraction = progress,
-                        height = 3.dp,
+                modifier = cardModifier
+                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                    .fillMaxSize(),
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    SpoilerImage(
+                        hidden = hideArtwork,
+                        url = imageUrl,
+                        thumbhash = imageThumbhash,
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        decodeSizePx = decodeSizePx,
+                        modifier = Modifier.fillMaxSize(),
+                        defaultArtwork = DefaultArtworkKind.forItemType(mediaType),
                     )
+
+                    if (progress != null && progress > 0f) {
+                        WatchProgressBar(
+                            fraction = progress,
+                            height = 2.5.dp,
+                        )
+                    }
                 }
             }
+
+            TvMediaCardContextMenu(
+                expanded = menuExpanded,
+                onDismiss = { menuExpanded = false },
+                actions = actions,
+                isPlayed = userState?.played == true,
+                isFavorite = userState?.isFavorite == true,
+                isInWatchlist = userState?.inWatchlist == true,
+            )
         }
 
-        TvMediaCardContextMenu(
-            expanded = menuExpanded,
-            onDismiss = { menuExpanded = false },
-            actions = actions,
-            isPlayed = userState?.played == true,
-            isFavorite = userState?.isFavorite == true,
-            isInWatchlist = userState?.inWatchlist == true,
+        Text(
+            text = title,
+            color = if (isFocused) SiloOnSurface else SiloOnSurface.copy(alpha = 0.74f),
+            fontSize = 10.5.sp,
+            lineHeight = 13.sp,
+            fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp),
         )
     }
 }
 
 val TvShowcaseThumbWidth: Dp = 156.dp
 private val TvShowcaseThumbShape = RoundedCornerShape(10.dp)
-private val TvShowcaseThumbScrimFocused = Brush.verticalGradient(
-    0.00f to Color.Transparent,
-    0.45f to Color.Transparent,
-    1.00f to Color.Black.copy(alpha = 0.76f),
-)
-private val TvShowcaseThumbScrimRest = Brush.verticalGradient(
-    0.00f to Color.Transparent,
-    0.45f to Color.Transparent,
-    1.00f to Color.Black.copy(alpha = 0.84f),
-)

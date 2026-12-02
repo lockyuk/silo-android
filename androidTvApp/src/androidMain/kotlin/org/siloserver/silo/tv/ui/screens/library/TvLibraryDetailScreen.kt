@@ -671,12 +671,30 @@ private fun LibraryGrid(
 
 
     val browseTopInset = if (showBrowseControls) LibraryBrowseContentTopInset else TvTopMenuLayout.contentTopInset
+    val gridColumns = tvPresetGridColumns(LibraryBrowseGridColumns)
+    var controlsFocused by remember { mutableStateOf(false) }
+    var focusedBrowseCardIndex by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+    val keepHeaderAnchored = showBrowseControls &&
+        (controlsFocused || focusedBrowseCardIndex in 0 until gridColumns)
+    // Keep the browse header + toolbar + live telemetry bar cleanly anchored at
+    // offset 0 while focus sits on either the controls row or the first row of
+    // posters; otherwise LazyVerticalGrid's focus bring-into-view pins row 0 to
+    // browseTopInset and pushes the title bar halfway off the top edge.
+    LaunchedEffect(keepHeaderAnchored) {
+        while (keepHeaderAnchored &&
+            (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0)
+        ) {
+            kotlinx.coroutines.delay(80)
+            if (!keepHeaderAnchored) break
+            runCatching { gridState.animateScrollToItem(0) }
+        }
+    }
     CompositionLocalProvider(
         LocalBringIntoViewSpec provides rememberTvGridBringIntoViewSpec(browseTopInset),
     ) {
         LazyVerticalGrid(
             state = gridState,
-            columns = GridCells.Fixed(tvPresetGridColumns(LibraryBrowseGridColumns)),
+            columns = GridCells.Fixed(gridColumns),
             modifier = Modifier
                 .fillMaxSize()
                 // Entry lands on the return-target card while its requester is
@@ -705,24 +723,6 @@ private fun LibraryGrid(
                         state.browseFilter.sort,
                         org.siloserver.silo.catalog.sort.CatalogSortRelevance.forLibrary(state.libraryType, state.mediaScope),
                     )
-                    var controlsFocused by remember { mutableStateOf(false) }
-                    // Scrolling back up lands the pills via minimal
-                    // bring-into-view (pinned at the viewport top edge);
-                    // re-anchor to offset 0 so the row sits under the same
-                    // tvOS headroom as on entry. The effect loops while the
-                    // row holds focus because the focus-driven bring-into-view
-                    // scroll runs AFTER the focus event and would cancel a
-                    // single immediate animateScrollToItem on the shared
-                    // scrollable state.
-                    LaunchedEffect(controlsFocused) {
-                        while (controlsFocused &&
-                            (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0)
-                        ) {
-                            kotlinx.coroutines.delay(80)
-                            if (!controlsFocused) break
-                            runCatching { gridState.animateScrollToItem(0) }
-                        }
-                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -891,7 +891,14 @@ private fun LibraryGrid(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .onFocusChanged { onItemFocused(index, it.hasFocus) },
+                            .onFocusChanged { focusState ->
+                                if (focusState.hasFocus) {
+                                    focusedBrowseCardIndex = index
+                                } else if (focusedBrowseCardIndex == index) {
+                                    focusedBrowseCardIndex = -1
+                                }
+                                onItemFocused(index, focusState.hasFocus)
+                            },
                         overlay = itemOverlay,
                         actions = actions,
                         showLabels = state.showPosterLabels,

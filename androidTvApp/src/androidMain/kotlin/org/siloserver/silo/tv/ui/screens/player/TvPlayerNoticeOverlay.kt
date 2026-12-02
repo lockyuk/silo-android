@@ -149,8 +149,16 @@ fun TvPlayerNoticeOverlay(
 @Composable
 private fun TvNoticePill(notice: PlayerNotice) {
     val backgroundColor = when (notice.tone) {
-        NoticeTone.Info -> Color(0xFF1E40AF).copy(alpha = 0.92f)
-        NoticeTone.Warning -> Color(0xFFB45309).copy(alpha = 0.92f)
+        NoticeTone.Info -> org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.94f)
+        NoticeTone.Warning -> Color(0xFF3A2410).copy(alpha = 0.94f)
+    }
+    val borderColor = when (notice.tone) {
+        NoticeTone.Info -> org.siloserver.silo.tv.ui.theme.SiloPeach.copy(alpha = 0.42f)
+        NoticeTone.Warning -> Color(0xFFF59E0B).copy(alpha = 0.55f)
+    }
+    val iconTint = when (notice.tone) {
+        NoticeTone.Info -> org.siloserver.silo.tv.ui.theme.SiloPeach
+        NoticeTone.Warning -> Color(0xFFFBBF24)
     }
     val icon: ImageVector = when (notice.tone) {
         NoticeTone.Info -> Icons.Outlined.Info
@@ -160,7 +168,7 @@ private fun TvNoticePill(notice: PlayerNotice) {
     Surface(
         color = backgroundColor,
         shape = SiloOpsPanelShape,
-        border = BorderStroke(1.dp, OpsBorderIdle),
+        border = BorderStroke(1.dp, borderColor),
         modifier = Modifier.widthIn(max = 480.dp),
     ) {
         Row(
@@ -170,7 +178,7 @@ private fun TvNoticePill(notice: PlayerNotice) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
+                tint = iconTint,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))

@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -563,15 +564,16 @@ private fun TvProfileTilePreview(
 ) {
     val avatarText = remember(avatar, name) { profileAvatarDisplayText(avatar, name) }
     val avatarImage = rememberProfileAvatarImage(avatar)
-    val shape = RoundedCornerShape(18.dp)
+    val shape = CircleShape
     val tint = remember(name, avatar) { profilePreviewTint("$name-${avatar.avatar}") }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .size(140.dp)
+                .size(144.dp)
+                .clip(shape)
                 .background(tint, shape)
-                .border(1.dp, Color.White.copy(alpha = 0.14f), shape),
+                .border(2.dp, org.siloserver.silo.tv.ui.theme.SiloPeach.copy(alpha = 0.75f), shape),
             contentAlignment = Alignment.Center,
         ) {
             if (avatarImage != null) {
@@ -579,7 +581,7 @@ private fun TvProfileTilePreview(
                     url = avatarImage.url,
                     thumbhash = null,
                     contentDescription = name,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().clip(shape),
                     contentScale = ContentScale.Crop,
                     transparent = true,
                     cacheKey = avatarImage.cacheKey,
@@ -598,9 +600,9 @@ private fun TvProfileTilePreview(
             } else {
                 Text(
                     text = avatarText,
-                    fontSize = if (isEmojiAvatar(avatar)) 70.sp else 60.sp,
+                    fontSize = if (isEmojiAvatar(avatar)) 64.sp else 54.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.94f),
+                    color = org.siloserver.silo.tv.ui.theme.SiloOnSurface,
                 )
             }
 
@@ -690,7 +692,7 @@ internal fun TvChoiceChip(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     Surface(
@@ -698,36 +700,41 @@ internal fun TvChoiceChip(
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (isSelected) Color.White else Color.White.copy(alpha = if (isFocused) 0.12f else 0.06f),
-            contentColor = if (isSelected) Color.Black else Color.White.copy(alpha = if (isFocused) 1f else 0.75f),
-            focusedContainerColor = if (isSelected) Color.White else Color.White.copy(alpha = 0.12f),
-            focusedContentColor = if (isSelected) Color.Black else Color.White,
-            pressedContainerColor = Color.White,
-            pressedContentColor = Color.Black,
+            containerColor = Color.Transparent,
+            contentColor = if (isSelected) org.siloserver.silo.tv.ui.theme.SiloOnSurface else org.siloserver.silo.tv.ui.theme.SiloSecondaryText,
+            focusedContainerColor = org.siloserver.silo.tv.ui.theme.FocusedContainer,
+            focusedContentColor = org.siloserver.silo.tv.ui.theme.FocusedContent,
+            pressedContainerColor = org.siloserver.silo.tv.ui.theme.FocusedContainer,
+            pressedContentColor = org.siloserver.silo.tv.ui.theme.FocusedContent,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
         modifier = modifier,
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(
-                    width = if (isSelected) 1.5.dp else 1.dp,
-                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.18f),
-                ),
-                shape = shape,
-            ),
+            border = Border.None,
             focusedBorder = Border(
-                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.75f)),
+                border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.FocusedContainer),
                 shape = shape,
             ),
         ),
     ) {
-        Text(
-            text = label,
-            fontSize = 14.sp,
-            lineHeight = 18.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = label,
+                fontSize = 13.5.sp,
+                lineHeight = 17.sp,
+                fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Medium,
+            )
+            Box(
+                modifier = Modifier
+                    .height(2.dp)
+                    .width(if (isSelected && !isFocused) 24.dp else 0.dp)
+                    .background(org.siloserver.silo.tv.ui.theme.SiloPeach),
+            )
+        }
     }
 }
 
@@ -739,55 +746,77 @@ private fun TvPresetAvatarCell(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = CircleShape
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    Surface(
-        onClick = onSelect,
-        interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(shape = shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.04f),
-            contentColor = Color.White,
-            focusedContainerColor = Color.White.copy(alpha = 0.04f),
-            focusedContentColor = Color.White,
-            pressedContainerColor = Color.White.copy(alpha = 0.08f),
-            pressedContentColor = Color.White,
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(
-                    width = if (isSelected) 2.dp else 1.dp,
-                    color = if (isSelected) Color.White else Color.White.copy(alpha = if (isFocused) 0.50f else 0.12f),
-                ),
-                shape = shape,
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(if (isSelected) 2.dp else 1.dp, Color.White.copy(alpha = 0.50f)),
-                shape = shape,
-            ),
-        ),
-        glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(
-                elevationColor = Color.White.copy(alpha = 0.18f),
-                elevation = 16.dp,
-            ),
-        ),
-        modifier = modifier.height(ProfileAvatarCellHeight),
+    var imageLoaded by remember(preset.previewUrl) { mutableStateOf(false) }
+    val cellTint = remember(preset.seed) { profilePreviewTint(preset.seed) }
+    val seedMonogram = remember(preset.seed) {
+        preset.seed.filter(Char::isLetterOrDigit).take(2).uppercase().ifEmpty { "SI" }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ProfileAvatarCellHeight),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
+        Surface(
+            onClick = onSelect,
+            interactionSource = interactionSource,
+            shape = ClickableSurfaceDefaults.shape(shape = shape),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = cellTint.copy(alpha = 0.86f),
+                contentColor = org.siloserver.silo.tv.ui.theme.SiloOnSurface,
+                focusedContainerColor = cellTint,
+                focusedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnSurface,
+                pressedContainerColor = cellTint,
+                pressedContentColor = org.siloserver.silo.tv.ui.theme.SiloOnSurface,
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+            border = ClickableSurfaceDefaults.border(
+                border = Border(
+                    border = BorderStroke(
+                        width = if (isSelected) 2.dp else 1.dp,
+                        color = if (isSelected) org.siloserver.silo.tv.ui.theme.SiloPeach else org.siloserver.silo.tv.ui.theme.OpsBorderIdle,
+                    ),
+                    shape = shape,
+                ),
+                focusedBorder = Border(
+                    border = BorderStroke(2.dp, org.siloserver.silo.tv.ui.theme.FocusedContainer),
+                    shape = shape,
+                ),
+            ),
+            glow = ClickableSurfaceDefaults.glow(
+                focusedGlow = Glow(
+                    elevationColor = org.siloserver.silo.tv.ui.theme.SiloPeachGlow,
+                    elevation = 14.dp,
+                ),
+            ),
+            modifier = modifier.size(ProfileAvatarCellHeight),
         ) {
-            AsyncImage(
-                model = preset.previewUrl,
-                contentDescription = stringResourceWithNames(CommonR.string.profiles_avatar_preset, preset.seed),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(ProfileAvatarImageSize)
-                    .padding(2.dp),
-            )
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!imageLoaded) {
+                    Text(
+                        text = seedMonogram,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = org.siloserver.silo.tv.ui.theme.SiloOnSurface.copy(alpha = 0.88f),
+                        maxLines = 1,
+                    )
+                }
+                AsyncImage(
+                    model = preset.previewUrl,
+                    contentDescription = stringResourceWithNames(CommonR.string.profiles_avatar_preset, preset.seed),
+                    contentScale = ContentScale.Crop,
+                    onSuccess = { imageLoaded = true },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(shape),
+                )
+            }
         }
     }
 }

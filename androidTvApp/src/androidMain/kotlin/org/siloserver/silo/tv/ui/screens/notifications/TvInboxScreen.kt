@@ -80,19 +80,27 @@ import org.siloserver.silo.tv.ui.components.TvPillVariant
 import org.siloserver.silo.tv.ui.focus.TvContentInitialFocusMaxAttempts
 import org.siloserver.silo.tv.ui.focus.TvFrameRelocationMaxAttempts
 import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
-import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.DarkBackground
+import org.siloserver.silo.tv.ui.theme.DarkSurface
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
+import org.siloserver.silo.tv.ui.theme.OpsBorderSubtle
+import org.siloserver.silo.tv.ui.theme.OpsSurface
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.SiloSecondaryText
 import org.siloserver.silo.tv.ui.theme.Spacing
 import org.siloserver.silo.tv.ui.theme.TvSkyline
 import java.time.Instant
 import java.util.Locale
 
-private val InboxBg = Color(0xFF080B10)
-private val InboxGlassPanel = Color(0xE00E141D)
-private val InboxGlassBorder = Color.White.copy(alpha = 0.12f)
-private val InboxMutedMono = Color(0xFF9AA7BB)
-private val InboxDimMono = Color(0xFF8D99AB)
-private val InboxActiveInk = Color(0xFF0A0E14)
+private val InboxBg = DarkBackground
+private val InboxGlassPanel = OpsSurface
+private val InboxGlassBorder = OpsBorderSubtle
+private val InboxMutedMono = SiloSecondaryText
+private val InboxDimMono = SiloSecondaryText.copy(alpha = 0.72f)
+private val InboxActiveInk: Color get() = FocusedContent
+private val InboxFocusBarShape = RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
 
 private enum class InboxFilterTab(val label: String) {
     All("All"),
@@ -254,11 +262,8 @@ fun TvInboxScreen(
                     modifier = Modifier.focusGroup(),
                 ) {
                     Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         InboxFilterTab.entries.forEach { tab ->
                             val isSelected = activeFilter == tab
@@ -378,40 +383,46 @@ private fun InboxFilterPill(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val shape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
-    val bg = when {
-        isFocused -> SiloPeach
-        selected -> SiloPeach
-        else -> Color.Transparent
-    }
     val fg = when {
-        isFocused -> InboxActiveInk
-        selected -> InboxActiveInk
-        else -> Color(0xFFC9D3E3)
+        isFocused -> FocusedContent
+        selected -> SiloOnSurface
+        else -> SiloSecondaryText
     }
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = bg,
+            containerColor = Color.Transparent,
             contentColor = fg,
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = InboxActiveInk,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(border = BorderStroke(0.dp, Color.Transparent), shape = shape),
-            focusedBorder = Border(border = BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = shape),
+            focusedBorder = Border(border = BorderStroke(1.dp, FocusedContainer), shape = shape),
         ),
     ) {
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = fg,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = if (selected || isFocused) FontWeight.Bold else FontWeight.Medium,
+                color = fg,
+                maxLines = 1,
+            )
+            Box(
+                modifier = Modifier
+                    .height(2.dp)
+                    .width(if (selected && !isFocused) 22.dp else 0.dp)
+                    .background(SiloPeach),
+            )
+        }
     }
 }
 
@@ -432,12 +443,12 @@ private fun TvInboxFeedRow(
     val isFocused by interactionSource.collectIsFocusedAsState()
     LaunchedEffect(isFocused) { if (isFocused) onFocused() }
 
-    val fg = if (isFocused) InboxActiveInk else Color.White
-    val subFg = if (isFocused) InboxActiveInk.copy(alpha = 0.72f) else InboxDimMono
+    val fg = if (isFocused) FocusedContent else SiloOnSurface
+    val subFg = if (isFocused) FocusedContent.copy(alpha = 0.72f) else InboxDimMono
     val dotColor = when {
-        isFocused -> InboxActiveInk
+        isFocused -> FocusedContent
         card.isUnread -> SiloPeach
-        else -> Color.White.copy(alpha = 0.20f)
+        else -> SiloOnSurface.copy(alpha = 0.22f)
     }
 
     Surface(
@@ -445,12 +456,12 @@ private fun TvInboxFeedRow(
         interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(RectangleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (isSelected) SiloPeach.copy(alpha = 0.18f) else Color.Transparent,
-            contentColor = Color.White,
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = InboxActiveInk,
-            pressedContainerColor = SiloPeach,
-            pressedContentColor = InboxActiveInk,
+            containerColor = if (isSelected) SiloPeach.copy(alpha = 0.12f) else Color.Transparent,
+            contentColor = SiloOnSurface,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
@@ -465,10 +476,19 @@ private fun TvInboxFeedRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .padding(start = if (isSelected && !isFocused) 0.dp else 18.dp, end = 18.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (isSelected && !isFocused) {
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(34.dp)
+                            .background(SiloPeach, InboxFocusBarShape),
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                }
                 Box(
                     modifier = Modifier
                         .size(7.dp)
@@ -560,8 +580,8 @@ private fun TvInboxPreviewPane(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.0f to Color(0xCC0E141D),
-                            1.0f to Color(0xF5080B10),
+                            0.0f to DarkSurface.copy(alpha = 0.80f),
+                            1.0f to DarkBackground.copy(alpha = 0.96f),
                         ),
                     ),
             )

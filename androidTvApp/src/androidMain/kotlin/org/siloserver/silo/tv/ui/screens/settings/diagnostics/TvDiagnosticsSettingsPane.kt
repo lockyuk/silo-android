@@ -62,7 +62,6 @@ import org.siloserver.silo.tv.ui.screens.settings.SettingsToggleRow
 import org.siloserver.silo.tv.ui.screens.settings.SettingsValueRow
 import org.siloserver.silo.tv.ui.screens.settings.TvSettingsConfirmDialog
 import org.siloserver.silo.tv.ui.screens.settings.TvSettingsPickerSheet
-import org.siloserver.silo.tv.ui.theme.Spacing
 
 /**
  * Diagnostics as a Settings category, rendered inline in the detail pane —
@@ -164,7 +163,7 @@ internal fun TvDiagnosticsSettingsPane(
             .fillMaxSize()
             .onSizeChanged { viewportPx = it.height },
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(bottom = Spacing.xxxl),
+        contentPadding = PaddingValues(bottom = 72.dp),
     ) {
         item {
             SettingsGroup(title = stringResource(CommonR.string.diagnostics_section_featureState)) {

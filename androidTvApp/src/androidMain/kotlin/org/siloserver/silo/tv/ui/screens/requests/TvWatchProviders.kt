@@ -373,9 +373,9 @@ private fun WatchProviderSubtleChip(
     var isFocused by remember { mutableStateOf(false) }
 
     val shape = SiloOpsButtonShape
-    val bg = if (isFocused) Color(0xFF1A1F2B) else Color(0xFF13161E).copy(alpha = 0.88f)
-    val borderColor = if (isFocused) SiloPeachBright else Color.White.copy(alpha = 0.11f)
-    val labelColor = if (isFocused) Color.White else Color.White.copy(alpha = 0.78f)
+    val bg = if (isFocused) org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated else org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.88f)
+    val borderColor = if (isFocused) SiloPeachBright else org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+    val labelColor = if (isFocused) org.siloserver.silo.tv.ui.theme.SiloOnSurface else org.siloserver.silo.tv.ui.theme.SiloOnSurface.copy(alpha = 0.82f)
     val availabilityColor = when {
         isFocused -> SiloPeachBright
         offer.isIncluded -> OpsGreen.copy(alpha = 0.85f)

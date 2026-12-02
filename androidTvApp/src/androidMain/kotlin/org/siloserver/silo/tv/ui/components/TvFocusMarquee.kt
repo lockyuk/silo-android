@@ -7,8 +7,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -58,6 +55,7 @@ import org.siloserver.silo.model.catalog.hasMachineTranslatedOverview
 import org.siloserver.silo.network.apiv2.FanartPluginLogo
 import org.siloserver.silo.network.apiv2.FanartPluginV2Api
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
+import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.SiloSecondaryText
 import java.util.Locale
 
@@ -371,30 +369,34 @@ private fun TvMarqueeBlock(
             verticalArrangement = Arrangement.spacedBy(if (editorialShowcase) 6.dp else 5.dp),
         ) {
             if (monoMetaLine.isNotEmpty() && (editorialShowcase || content.badges.isNotEmpty())) {
-                val specBadges = remember(content.specLine) {
+                val specParts = remember(content.specLine) {
                     content.specLine
                         ?.split("·")
-                        ?.map { it.trim() }
+                        ?.map { it.trim().uppercase(Locale.US) }
                         ?.filter { it.isNotEmpty() }
                         ?.take(3)
                         ?: emptyList()
+                }
+                val combinedSpecLine = remember(monoMetaLine, specParts) {
+                    if (specParts.isEmpty()) monoMetaLine
+                    else "$monoMetaLine  ·  ${specParts.joinToString("  ·  ")}"
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = monoMetaLine,
+                        text = combinedSpecLine,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.5.sp,
                         lineHeight = 14.sp,
-                        letterSpacing = 1.8.sp,
+                        letterSpacing = 1.5.sp,
                         fontWeight = FontWeight.Medium,
-                        color = SiloOnSurface.copy(alpha = 0.78f),
+                        color = SiloPeach.copy(alpha = 0.90f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    specBadges.forEach { badge -> MarqueeBadge(badge) }
                     if (machineTranslated) {
                         MachineTranslatedLabel(
                             color = SiloSecondaryText,
@@ -414,7 +416,18 @@ private fun TvMarqueeBlock(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    content.badges.forEach { badge -> MarqueeBadge(badge) }
+                    if (content.badges.isNotEmpty()) {
+                        Text(
+                            text = content.badges.joinToString("  ·  ") { it.uppercase(Locale.US) },
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.5.sp,
+                            lineHeight = 14.sp,
+                            letterSpacing = 1.4.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SiloPeach.copy(alpha = 0.90f),
+                            maxLines = 1,
+                        )
+                    }
                     if (nonRatingMetaParts.isNotEmpty()) {
                         TvFactsRow(
                             tokens = nonRatingMetaParts,
@@ -503,15 +516,21 @@ private fun TvMarqueeBlock(
 
                 content.specLine
                     ?.split(" · ")
-                    ?.filter { it.isNotBlank() }
+                    ?.map { it.trim().uppercase(Locale.US) }
+                    ?.filter { it.isNotEmpty() }
                     ?.takeIf { it.isNotEmpty() }
-                    ?.let { badges ->
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            badges.forEach { badge -> MarqueeBadge(badge.uppercase()) }
-                        }
+                    ?.let { specs ->
+                        Text(
+                            text = specs.joinToString("  ·  "),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            lineHeight = 13.sp,
+                            letterSpacing = 1.3.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SiloPeach.copy(alpha = 0.86f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
             }
 
@@ -534,32 +553,6 @@ private fun Modifier.drawAlpha(alpha: () -> Float): Modifier = graphicsLayer {
     clip = value != 1f
 }
 
-private val MarqueeBadgeShape = RoundedCornerShape(4.dp)
-
-@Composable
-private fun MarqueeBadge(label: String) {
-    Box(
-        modifier = Modifier
-            .background(Color.White.copy(alpha = 0.09f), MarqueeBadgeShape)
-            .border(
-                width = 0.75.dp,
-                color = Color.White.copy(alpha = 0.22f),
-                shape = MarqueeBadgeShape,
-            )
-            .padding(horizontal = 7.dp, vertical = 2.5.dp),
-    ) {
-        Text(
-            text = label,
-            color = SiloOnSurface.copy(alpha = 0.92f),
-            fontSize = MarqueeBadgeSize,
-            lineHeight = MarqueeBadgeSize * 1.25f,
-            letterSpacing = 0.65.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
-    }
-}
-
 private val MarqueeContentWidth = 460.dp
 private val MarqueeSynopsisMaxWidth = 420.dp
 private val MarqueeLogoMaxWidth = 420.dp
@@ -570,5 +563,4 @@ private val MarqueeMetaSize = 14.sp
 private val MarqueeMetaGap = 4.dp
 private val MarqueeDetailSize = 13.5.sp
 private val MarqueeSynopsisSize = 14.5.sp
-private val MarqueeBadgeSize = 10.sp
 private const val MarqueeLogoGraceMs = 700L

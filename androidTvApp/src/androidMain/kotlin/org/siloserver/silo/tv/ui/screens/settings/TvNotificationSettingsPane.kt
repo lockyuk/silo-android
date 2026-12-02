@@ -5,6 +5,8 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,13 +54,21 @@ import org.siloserver.silo.model.notifications.NotificationPreferences
 import org.siloserver.silo.model.notifications.NotificationPreferencesUpdate
 import org.siloserver.silo.network.ApiResult
 import org.siloserver.silo.network.api.NotificationsApi
+import org.siloserver.silo.tv.ui.theme.DarkBackground
+import org.siloserver.silo.tv.ui.theme.DarkSurface
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
 import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
+import org.siloserver.silo.tv.ui.theme.OpsBorderSubtle
 import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
 import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
+import org.siloserver.silo.tv.ui.theme.SiloSecondaryText
 
 private enum class NotificationSettingsTab(val label: String) {
     Events("Events"),
@@ -151,10 +161,10 @@ private fun saveEmailPrefs(context: Context, prefs: EmailPluginLocalPrefs) {
         .apply()
 }
 
-private val NotifCardBg = Color(0xBA080B10)
-private val NotifCardBorder = Color.White.copy(alpha = 0.09f)
-private val NotifOnlineGreen = Color(0xFF4FD08A)
-private val NotifMutedText = Color(0xFF8D9AB0)
+private val NotifCardBg = DarkSurface.copy(alpha = 0.84f)
+private val NotifCardBorder = OpsBorderSubtle
+private val NotifOnlineGreen = Color(0xFF4ADE80)
+private val NotifMutedText = SiloSecondaryText
 
 /**
  * Full User Notifications & Email Alert Plugin settings pane matching Silo's
@@ -272,12 +282,8 @@ internal fun TvNotificationSettingsPane(
                     )
                 }
                 Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(Color(0xC7080B10))
-                        .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(99.dp))
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     NotificationSettingsTab.entries.forEachIndexed { idx, tab ->
                         val on = selectedTab == tab
@@ -612,18 +618,18 @@ private fun EmailAlertLivePreviewCard(
     val isDark = prefs.template == "cinema_dark"
     val isPlain = prefs.template == "plain"
     val cardBg = when {
-        isDark -> Color(0xFF0B1018)
-        isPlain -> Color(0xFF12161E)
+        isDark -> DarkBackground
+        isPlain -> DarkSurface
         else -> Color(0xFFF5F6F8)
     }
-    val fg = if (isDark || isPlain) Color(0xFFF5F3F0) else Color(0xFF111827)
-    val subFg = if (isDark || isPlain) Color(0xFF9AA7BB) else Color(0xFF4B5563)
+    val fg = if (isDark || isPlain) SiloOnSurface else Color(0xFF1A1815)
+    val subFg = if (isDark || isPlain) SiloSecondaryText else Color(0xFF575049)
 
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xD606090E))
-            .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(14.dp))
+            .background(DarkSurface.copy(alpha = 0.90f))
+            .border(1.dp, OpsBorderSubtle, RoundedCornerShape(14.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -687,7 +693,7 @@ private fun EmailAlertLivePreviewCard(
                         .height(68.dp)
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF2B4A5E), Color(0xFF0D1520)),
+                                listOf(Color(0xFF33291E), Color(0xFF14110E)),
                             ),
                         )
                         .padding(horizontal = 11.dp, vertical = 8.dp),
@@ -785,28 +791,42 @@ private fun NotifSegPill(
     modifier: Modifier = Modifier,
 ) {
     val shape = SiloOpsCompactButtonShape
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) SiloPeach else Color.Transparent,
-            contentColor = if (selected) SiloOnPeach else Color(0xFFB8C4D8),
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = SiloOnPeach,
+            containerColor = Color.Transparent,
+            contentColor = if (selected) SiloOnSurface else SiloSecondaryText,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border.None,
-            focusedBorder = Border(BorderStroke(1.5.dp, SiloPeach), shape = shape),
+            focusedBorder = Border(BorderStroke(1.dp, FocusedContainer), shape = shape),
         ),
         modifier = modifier,
     ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = label,
+                fontSize = 11.5.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+            )
+            Box(
+                modifier = Modifier
+                    .height(2.dp)
+                    .width(if (selected && !isFocused) 24.dp else 0.dp)
+                    .background(SiloPeach),
+            )
+        }
     }
 }
 
@@ -827,8 +847,8 @@ private fun NotifMasterCard(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (enabled) accent.copy(alpha = 0.12f) else NotifCardBg,
             contentColor = Color.White,
-            focusedContainerColor = Color(0xFF1A2232),
-            focusedContentColor = Color.White,
+            focusedContainerColor = DarkSurfaceElevated,
+            focusedContentColor = SiloOnSurface,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, if (enabled) accent.copy(alpha = 0.36f) else NotifCardBorder), shape = shape),
@@ -1015,8 +1035,8 @@ private fun NotifOptionCycleRow(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = NotifCardBg,
             contentColor = Color.White,
-            focusedContainerColor = Color(0xFF1A2232),
-            focusedContentColor = Color.White,
+            focusedContainerColor = DarkSurfaceElevated,
+            focusedContentColor = SiloOnSurface,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, NotifCardBorder), shape = shape),
@@ -1062,8 +1082,8 @@ private fun NotifToggleCardRow(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = NotifCardBg,
             contentColor = Color.White,
-            focusedContainerColor = Color(0xFF1A2232),
-            focusedContentColor = Color.White,
+            focusedContainerColor = DarkSurfaceElevated,
+            focusedContentColor = SiloOnSurface,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, if (checked) SiloPeach.copy(alpha = 0.30f) else NotifCardBorder), shape = shape),

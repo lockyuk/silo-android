@@ -100,9 +100,9 @@ fun TvHeroActionPill(
     val (baseRestBg, restFg, baseRestBorder) = when (variant) {
         TvPillVariant.Filled -> if (isObsidianSilk) {
             Triple(
-                Color(0xFFEBE4D8),
+                Color(0xFFF6F1E7),
                 Color(0xFF14110E),
-                Color(0xFFF6F1E7).copy(alpha = 0.65f),
+                Color(0xFFF6F1E7).copy(alpha = 0.72f),
             )
         } else {
             Triple(

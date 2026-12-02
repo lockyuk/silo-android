@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,7 +88,12 @@ import org.siloserver.silo.tv.data.preferences.TvOpsPortalPreferences
 import org.siloserver.silo.tv.data.preferences.resolveActiveOpsHost
 import org.siloserver.silo.tv.ui.focus.TvContentInitialFocusMaxAttempts
 import org.siloserver.silo.tv.ui.theme.DarkBackground
-import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.DarkSurface
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated
+import org.siloserver.silo.tv.ui.theme.DarkSurfaceVariant
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
+import org.siloserver.silo.tv.ui.theme.OpsBorderSubtle
 import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.SiloSecondaryText
@@ -100,15 +107,15 @@ private enum class OpsTab(val label: String) {
     UPS("UPS Power"),
 }
 
-private val OpsCardBg = Color(0xFF0E141D).copy(alpha = 0.90f)
-private val OpsCardBorder = Color.White.copy(alpha = 0.11f)
-private val OpsInnerBg = Color(0xFF080B10).copy(alpha = 0.78f)
-private val OpsMuted = Color(0xFF9AA6B8)
-private val OpsGreen = Color(0xFF4FD08A)
-private val OpsAmber = Color(0xFFFFB14A)
-private val OpsBlue = Color(0xFF49B6FF)
+private val OpsCardBg = DarkSurface.copy(alpha = 0.92f)
+private val OpsCardBorder = OpsBorderSubtle
+private val OpsInnerBg = DarkBackground.copy(alpha = 0.82f)
+private val OpsMuted = SiloSecondaryText
+private val OpsGreen = Color(0xFF4ADE80)
+private val OpsAmber = Color(0xFFE5D1B0)
+private val OpsBlue = Color(0xFF60A5FA)
 private val OpsGold = Color(0xFFF6C343)
-private val OpsRed = Color(0xFFFF6E6E)
+private val OpsRed = Color(0xFFF87171)
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -1628,15 +1635,15 @@ private fun OpsKpiCard(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = OpsCardBg,
             contentColor = SiloOnSurface,
-            focusedContainerColor = Color(0xFF18202D),
+            focusedContainerColor = DarkSurfaceElevated,
             focusedContentColor = SiloOnSurface,
-            pressedContainerColor = Color(0xFF18202D),
+            pressedContainerColor = DarkSurfaceElevated,
             pressedContentColor = SiloOnSurface,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, OpsCardBorder), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
-            pressedBorder = Border(BorderStroke(2.dp, SiloPeach), shape = shape),
+            focusedBorder = Border(BorderStroke(1.75.dp, FocusedContainer), shape = shape),
+            pressedBorder = Border(BorderStroke(1.75.dp, SiloPeach), shape = shape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
         modifier = modifier.height(106.dp),
@@ -1827,51 +1834,66 @@ private fun OpsTabPill(
     modifier: Modifier = Modifier,
 ) {
     val shape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) SiloPeach else OpsCardBg,
-            contentColor = if (selected) SiloOnPeach else SiloOnSurface,
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = SiloOnPeach,
-            pressedContainerColor = SiloPeach,
-            pressedContentColor = SiloOnPeach,
+            containerColor = Color.Transparent,
+            contentColor = if (selected) SiloOnSurface else SiloSecondaryText,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = if (selected) Border.None else Border(BorderStroke(1.dp, OpsCardBorder), shape = shape),
-            focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = shape),
+            border = Border.None,
+            focusedBorder = Border(BorderStroke(1.dp, FocusedContainer), shape = shape),
             pressedBorder = Border(BorderStroke(1.dp, SiloPeach), shape = shape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
         modifier = modifier.height(34.dp),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(horizontal = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                .padding(horizontal = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Text(
-                text = label,
-                fontSize = 12.5.sp,
-                lineHeight = 14.sp,
-                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
-            if (!badge.isNullOrBlank()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            ) {
                 Text(
-                    text = badge,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.5.sp,
-                    lineHeight = 11.sp,
+                    text = label,
+                    fontSize = 12.5.sp,
+                    lineHeight = 14.sp,
                     style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                 )
+                if (!badge.isNullOrBlank()) {
+                    Text(
+                        text = badge,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.5.sp,
+                        lineHeight = 11.sp,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                }
             }
+            Spacer(modifier = Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .height(2.dp)
+                    .width(if (selected && !isFocused) 24.dp else 0.dp)
+                    .background(SiloPeach),
+            )
         }
     }
 }
@@ -1890,16 +1912,16 @@ private fun OpsPillButton(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (primary) SiloPeach else Color(0xFF141B27),
-            contentColor = if (primary) SiloOnPeach else SiloOnSurface,
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = SiloOnPeach,
-            pressedContainerColor = SiloPeach,
-            pressedContentColor = SiloOnPeach,
+            containerColor = if (primary) FocusedContainer else DarkSurfaceVariant,
+            contentColor = if (primary) FocusedContent else SiloOnSurface,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         border = ClickableSurfaceDefaults.border(
             border = if (primary) Border.None else Border(BorderStroke(1.dp, OpsCardBorder), shape = shape),
-            focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = shape),
+            focusedBorder = Border(BorderStroke(1.dp, FocusedContainer), shape = shape),
             pressedBorder = Border(BorderStroke(1.dp, SiloPeach), shape = shape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),

@@ -420,7 +420,7 @@ fun TvAudiobookPlayerScreen(
                                 modifier = Modifier
                                     .width(230.dp)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xE60E141D))
+                                    .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.92f))
                                     .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
                                     .padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -463,7 +463,7 @@ fun TvAudiobookPlayerScreen(
                                         .size(discSize)
                                         .align(Alignment.CenterEnd)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF0B0E14))
+                                        .background(org.siloserver.silo.tv.ui.theme.DarkBackground)
                                         .border(1.5.dp, Color.White.copy(alpha = 0.14f), CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -484,7 +484,7 @@ fun TvAudiobookPlayerScreen(
                                             modifier = Modifier
                                                 .size(10.dp)
                                                 .clip(CircleShape)
-                                                .background(Color(0xFF0E141D)),
+                                                .background(org.siloserver.silo.tv.ui.theme.DarkSurface),
                                         )
                                     }
                                 }
@@ -874,7 +874,7 @@ private fun TvAudiobookChapterRuler(
             .fillMaxWidth()
             .height(28.dp)
             .clip(RoundedCornerShape(99.dp))
-            .background(Color(0xD90E141D))
+            .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.88f))
             .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(99.dp))
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,9 +40,11 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import org.siloserver.silo.common.ui.components.ThumbhashImage
 import org.siloserver.silo.model.catalog.Person
+import org.siloserver.silo.tv.ui.theme.FocusedContainer
+import org.siloserver.silo.tv.ui.theme.FocusedContent
 import org.siloserver.silo.tv.ui.theme.OpsBorderIdle
 import org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent
-import org.siloserver.silo.tv.ui.theme.SiloOnPeach
+import org.siloserver.silo.tv.ui.theme.SiloOnSurface
 import org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.tv.ui.theme.siloOpsCornerNotch
@@ -80,7 +81,7 @@ internal fun TvSearchPeopleRow(
             fontFamily = FontFamily.Monospace,
             fontSize = 9.5.sp,
             letterSpacing = 1.2.sp,
-            color = Color(0xFF9AA7BB),
+            color = SiloPeach.copy(alpha = 0.78f),
             maxLines = 1,
         )
         TvRailScrollBehavior {
@@ -138,16 +139,16 @@ private fun SearchPersonPill(
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = OpsSurfaceTranslucent,
-            contentColor = Color.White,
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = SiloOnPeach,
-            pressedContainerColor = SiloPeach,
-            pressedContentColor = SiloOnPeach,
+            contentColor = SiloOnSurface,
+            focusedContainerColor = FocusedContainer,
+            focusedContentColor = FocusedContent,
+            pressedContainerColor = FocusedContainer,
+            pressedContentColor = FocusedContent,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, OpsBorderIdle), shape = shape),
-            focusedBorder = Border(BorderStroke(1.dp, SiloPeach), shape = shape),
+            focusedBorder = Border(BorderStroke(1.dp, FocusedContainer), shape = shape),
         ),
         modifier = modifier
             .height(36.dp)
@@ -162,7 +163,7 @@ private fun SearchPersonPill(
                 modifier = Modifier
                     .size(26.dp)
                     .clip(CircleShape)
-                    .background(if (isFocused) SiloOnPeach.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.10f)),
+                    .background(if (isFocused) FocusedContent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.10f)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (!person.photoUrl.isNullOrBlank()) {
@@ -179,7 +180,7 @@ private fun SearchPersonPill(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isFocused) SiloOnPeach else SiloPeach,
+                        color = if (isFocused) FocusedContent else SiloPeach,
                     )
                 }
             }
@@ -187,7 +188,7 @@ private fun SearchPersonPill(
                 text = person.name,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isFocused) SiloOnPeach else Color.White,
+                color = if (isFocused) FocusedContent else SiloOnSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

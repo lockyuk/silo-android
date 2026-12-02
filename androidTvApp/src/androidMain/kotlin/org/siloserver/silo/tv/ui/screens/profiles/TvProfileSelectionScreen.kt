@@ -333,8 +333,8 @@ fun TvProfileSelectionScreen(
                                 .padding(bottom = 10.dp)
                                 .align(Alignment.CenterHorizontally)
                                 .clip(RoundedCornerShape(99.dp))
-                                .background(Color(0xD90E141D))
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(99.dp))
+                                .background(org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.88f))
+                                .border(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderSubtle, RoundedCornerShape(99.dp))
                                 .padding(horizontal = 16.dp, vertical = 6.dp),
                         ) {
                             Row(
@@ -594,8 +594,8 @@ private fun TvProfileTile(
     val kidsProfile = stringResource(CommonR.string.profiles_kidsProfile)
     val editing = stringResource(CommonR.string.profiles_tile_edit)
     val tileShape = org.siloserver.silo.tv.ui.theme.SiloOpsPanelShape
-    val tileBg = if (focused) SiloPeach.copy(alpha = 0.16f) else Color(0xE80E141D)
-    val tileBorder = if (focused) SiloPeach else Color.White.copy(alpha = 0.14f)
+    val tileBg = if (focused) org.siloserver.silo.tv.ui.theme.DarkSurfaceElevated else org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.90f)
+    val tileBorder = if (focused) org.siloserver.silo.tv.ui.theme.FocusedContainer else org.siloserver.silo.tv.ui.theme.OpsBorderSubtle
     Column(
         modifier = modifier
             .width(ProfileColumnWidth)
@@ -637,7 +637,7 @@ private fun TvProfileTile(
                         .align(Alignment.BottomEnd)
                         .size(22.dp)
                         .clip(CircleShape)
-                        .background(Color(0xF00E141D))
+                        .background(org.siloserver.silo.tv.ui.theme.DarkSurface)
                         .border(1.dp, SiloPeach.copy(alpha = 0.7f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -701,8 +701,15 @@ private fun TvAddTile(
         modifier = modifier
             .width(ProfileColumnWidth)
             .clip(tileShape)
-            .background(if (focused) SiloPeach else Color(0xCC0E141D), tileShape)
-            .border(if (focused) 2.dp else 1.dp, if (focused) SiloPeach else Color.White.copy(alpha = 0.16f), tileShape)
+            .background(
+                if (focused) org.siloserver.silo.tv.ui.theme.FocusedContainer else org.siloserver.silo.tv.ui.theme.DarkSurface.copy(alpha = 0.84f),
+                tileShape,
+            )
+            .border(
+                if (focused) 2.dp else 1.dp,
+                if (focused) org.siloserver.silo.tv.ui.theme.FocusedContainer else org.siloserver.silo.tv.ui.theme.OpsBorderSubtle,
+                tileShape,
+            )
             .onFocusChanged { focused = it.isFocused }
             .clickable(
                 role = Role.Button,

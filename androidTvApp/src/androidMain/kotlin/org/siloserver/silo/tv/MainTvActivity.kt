@@ -224,7 +224,7 @@ class MainTvActivity : ComponentActivity() {
                     }
                     if (splashVisible) {
                         val splashFocus = remember { FocusRequester() }
-                        val splashBackground = Color(0xFF080B10)
+                        val splashBackground = org.siloserver.silo.tv.ui.theme.DarkBackground
                         LaunchedEffect(Unit) { runCatching { splashFocus.requestFocus() } }
                         Box(
                             modifier = Modifier
