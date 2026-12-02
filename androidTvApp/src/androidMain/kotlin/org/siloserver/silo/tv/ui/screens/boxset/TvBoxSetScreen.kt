@@ -63,7 +63,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -139,8 +143,13 @@ import org.siloserver.silo.tv.ui.theme.SiloOnPeach
 import org.siloserver.silo.tv.ui.theme.SiloPeach
 import org.siloserver.silo.viewmodel.BoxSetViewModel
 
-private val MarathonGlassPanel = Color(0xE00E141D)
-private val MarathonNodeIdle = Color(0xFF1A2232)
+private val BoxSilkIvory = Color(0xFFF6F1E7)
+private val BoxSilkEspresso = Color(0xFF14110E)
+private val BoxSilkChampagne = Color(0xFFE5D1B0)
+private val BoxSilkEmerald = Color(0xFF4ADE80)
+private val BoxSilkMuted = Color(0xFFF5F2EC).copy(alpha = 0.50f)
+private val BoxSilkHairline = Color(0xFFF6F1E7).copy(alpha = 0.11f)
+private val MarathonGlassPanel = Color(0xD1141210)
 
 /**
  * Box Set Collection — Timeline Marathon layout:
@@ -488,67 +497,57 @@ private fun BoxSetContent(
                     bottom = 18.dp,
                 ),
         ) {
-            // 1. Canonical Top Breadcrumb + Watched Count Pill (pixel-locked to Movie & Series Detail)
-            val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            // 1. Clean Obsidian Silk Whisper Breadcrumb (no redundant back pill or cool-slate badge)
             Row(
                 modifier = Modifier.height(22.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                org.siloserver.silo.tv.ui.components.TvHeroActionPill(
-                    label = "← Movies",
-                    variant = org.siloserver.silo.tv.ui.components.TvPillVariant.Hollow,
-                    heightOverride = 22.dp,
-                    horizontalPaddingOverride = 10.dp,
-                    onClick = { backDispatcher?.onBackPressed() },
-                )
                 TvPageBreadcrumb(text = "COLLECTION  ·  ${stats.totalCount} TITLES  ·  $spanLabel")
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(100.dp))
-                        .background(Color(0xBD0E141D))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(100.dp))
-                        .padding(horizontal = 9.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = "${stats.watchedCount} OF ${stats.totalCount} WATCHED",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 8.5.sp,
-                        lineHeight = 11.sp,
-                        letterSpacing = 1.0.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = SiloPeach,
-                        maxLines = 1,
-                    )
-                }
+                Text(
+                    text = "·",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    color = BoxSilkChampagne.copy(alpha = 0.50f),
+                )
+                Text(
+                    text = "${stats.watchedCount} OF ${stats.totalCount} WATCHED",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
+                    letterSpacing = 1.2.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = BoxSilkChampagne,
+                    maxLines = 1,
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 2. Dual Clearlogo Lockup: [Box Set Clearlogo] × [Highlighted Film Clearlogo]
-            // Uses TvDetailHorizontalInset spacing so the logo after × matches the colour logo's left padding.
+            // 2. Dual Clearlogo Lockup: [Box Set Clearlogo] ←22dp→ × ←22dp→ [Highlighted Film Clearlogo]
+            // Both slots shrink-wrap tightly to the trimmed clearlogo bounds so the gap on either side of × is identical.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(104.dp),
+                    .height(84.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(TvDetailHorizontalInset),
+                horizontalArrangement = Arrangement.spacedBy(22.dp),
             ) {
                 BoxSetLogoSlot(
                     logoUrl = titleLogoUrl(boxSet.logoUrl),
                     fanartLogo = fanartBoxSetLogo,
                     fallbackTitle = boxSet.title,
-                    maxWidth = 340.dp,
-                    height = 104.dp,
-                    titleFontSize = 30.sp,
+                    maxWidth = 300.dp,
+                    height = 84.dp,
+                    titleFontSize = 28.sp,
                 )
                 if (displayedMovie != null) {
                     Text(
                         text = "×",
-                        fontSize = 28.sp,
-                        lineHeight = 28.sp,
+                        fontSize = 24.sp,
+                        lineHeight = 24.sp,
                         fontWeight = FontWeight.Light,
-                        color = SiloPeach.copy(alpha = 0.92f),
+                        color = BoxSilkChampagne.copy(alpha = 0.78f),
                         maxLines = 1,
                     )
                     Crossfade(
@@ -560,8 +559,8 @@ private fun BoxSetContent(
                             logoUrl = titleLogoUrl(movieLogos[film.contentId]),
                             fanartLogo = moviePluginLogos[film.contentId],
                             fallbackTitle = film.title,
-                            maxWidth = 360.dp,
-                            height = 96.dp,
+                            maxWidth = 320.dp,
+                            height = 84.dp,
                             titleFontSize = 24.sp,
                         )
                     }
@@ -570,9 +569,9 @@ private fun BoxSetContent(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // 3. Pixel-Locked Focused Film Metadata Line
+            // 3. Plain Warm-Ivory & Brushed Champagne Editorial Metadata Line
             Box(
-                modifier = Modifier.height(20.dp),
+                modifier = Modifier.height(18.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 val metaParts = buildList {
@@ -589,20 +588,20 @@ private fun BoxSetContent(
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
                     lineHeight = 14.sp,
-                    letterSpacing = 1.4.sp,
+                    letterSpacing = 1.2.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFB8C4D8),
+                    color = Color(0xFFF5F2EC).copy(alpha = 0.86f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(5.dp))
 
-            // 4. Inline Obsidian-Peach Reviews Capsule
+            // 4. Borderless Obsidian Silk Inline Whisper Reviews
             if (boxRatings.isNotEmpty()) {
                 TvInlineReviewsCapsule(ratings = boxRatings)
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
             }
 
             // 5. Focused Film Title + Synopsis
@@ -616,7 +615,7 @@ private fun BoxSetContent(
                         fontSize = 14.5.sp,
                         lineHeight = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = BoxSilkIvory,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -626,19 +625,19 @@ private fun BoxSetContent(
                 if (synopsis != null) {
                     Text(
                         text = synopsis,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        color = Color(0xFFDBE3F0),
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
+                        color = Color(0xFFF5F2EC).copy(alpha = 0.78f),
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
 
-            // Open cinematic breathing room so Action Bar + Slim Ruler + Stills Dock anchor cleanly at bottom
+            // Open cinematic breathing room so Action Bar + Hairline Header + Sticker-Free Dock anchor cleanly at bottom
             Spacer(modifier = Modifier.weight(1f))
 
-            // 6. Low-Anchored Action Bar (same Y rhythm as Movie & Series Detail)
+            // 6. Low-Anchored Obsidian Silk Action Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -676,21 +675,21 @@ private fun BoxSetContent(
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
+                val switchShape = RoundedCornerShape(999.dp)
                 Row(
                     modifier = Modifier
-                        .clip(org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape)
+                        .clip(switchShape)
                         .background(MarathonGlassPanel)
-                        .border(1.dp, GlassBorderTop, org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape)
+                        .border(1.dp, BoxSilkIvory.copy(alpha = 0.14f), switchShape)
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     listOf(
-                        false to "Release",
+                        false to "Release Order",
                         true to "Unwatched First",
                     ).forEach { (mode, lbl) ->
                         val active = unwatchedFirst == mode
-                        val pillShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
                         Surface(
                             onClick = {
                                 if (unwatchedFirst != mode) {
@@ -698,23 +697,23 @@ private fun BoxSetContent(
                                     focusedMovieIndex = 0
                                 }
                             },
-                            shape = ClickableSurfaceDefaults.shape(pillShape),
+                            shape = ClickableSurfaceDefaults.shape(switchShape),
                             colors = ClickableSurfaceDefaults.colors(
-                                containerColor = if (active) SiloPeach else Color.Transparent,
-                                contentColor = if (active) SiloOnPeach else Color(0xFFB8C4D8),
-                                focusedContainerColor = SiloPeach,
-                                focusedContentColor = SiloOnPeach,
+                                containerColor = if (active) BoxSilkIvory else Color.Transparent,
+                                contentColor = if (active) BoxSilkEspresso else Color(0xFFF5F2EC).copy(alpha = 0.68f),
+                                focusedContainerColor = BoxSilkIvory,
+                                focusedContentColor = BoxSilkEspresso,
                             ),
                             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                             border = ClickableSurfaceDefaults.border(
-                                border = Border(BorderStroke(0.dp, Color.Transparent), shape = pillShape),
-                                focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = pillShape),
+                                border = Border(BorderStroke(0.dp, Color.Transparent), shape = switchShape),
+                                focusedBorder = Border(BorderStroke(1.5.dp, BoxSilkChampagne), shape = switchShape),
                             ),
                             modifier = Modifier.focusProperties { down = firstMovieFocus },
                         ) {
                             Text(
                                 text = lbl,
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
                                 style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
@@ -725,18 +724,17 @@ private fun BoxSetContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // 7. Slim Chronological Film Ruler Capsule (28dp)
-            BoxSetSlimFilmRuler(
-                movies = orderedMovies,
-                activeIndex = activeOrderedIndex,
+            // 7. Clean Hairline-Ruled Franchise Films Header (replaces cool-slate BoxSetSlimFilmRuler)
+            BoxSetFranchiseHeaderStrip(
                 partNumber = originalPartNumber,
+                totalCount = movies.size,
+                watchedCount = stats.watchedCount,
                 totalMinutes = stats.totalMinutes,
-                remainingMinutes = stats.remainingMinutes,
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             val partNumberByContentId = remember(movies) {
                 movies.mapIndexed { idx, movie -> movie.contentId to (idx + 1) }.toMap()
@@ -1004,18 +1002,22 @@ private fun BoxSetLogoSlot(
 
     Box(
         modifier = Modifier
+            .wrapContentWidth()
             .widthIn(max = maxWidth)
             .height(height),
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = Alignment.Center,
     ) {
         if (logoRequest != null && !logoFailed) {
             AsyncImage(
                 model = logoRequest,
                 contentDescription = fallbackTitle,
                 contentScale = ContentScale.Fit,
-                alignment = Alignment.CenterStart,
+                alignment = Alignment.Center,
                 onError = { logoFailed = true },
-                modifier = Modifier.fillMaxHeight(),
+                modifier = Modifier
+                    .height(height)
+                    .wrapContentWidth()
+                    .widthIn(max = maxWidth),
             )
         } else {
             Text(
@@ -1023,7 +1025,7 @@ private fun BoxSetLogoSlot(
                 fontSize = titleFontSize,
                 lineHeight = titleFontSize * 1.1f,
                 fontWeight = FontWeight.Black,
-                color = Color.White,
+                color = BoxSilkIvory,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1032,102 +1034,59 @@ private fun BoxSetLogoSlot(
 }
 
 @Composable
-private fun BoxSetSlimFilmRuler(
-    movies: List<BrowseItem>,
-    activeIndex: Int,
+private fun BoxSetFranchiseHeaderStrip(
     partNumber: Int,
+    totalCount: Int,
+    watchedCount: Int,
     totalMinutes: Int,
-    remainingMinutes: Int,
 ) {
-    if (movies.isEmpty()) return
-    val active = movies.getOrNull(activeIndex) ?: movies.first()
-    val shape = RoundedCornerShape(99.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(28.dp)
-            .clip(shape)
-            .background(Color(0xB80E141D))
-            .border(1.dp, Color.White.copy(alpha = 0.11f), shape)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    val rightMeta = remember(partNumber, totalCount, watchedCount, totalMinutes) {
+        buildList {
+            add("PART $partNumber OF $totalCount")
+            add("$watchedCount OF $totalCount WATCHED")
+            if (totalMinutes > 0) add("${formatHoursMinutes(totalMinutes).uppercase(Locale.US)} TOTAL")
+        }.joinToString("  ·  ")
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            text = "PART $partNumber OF ${movies.size}",
-            fontFamily = FontFamily.Monospace,
-            fontSize = 8.5.sp,
-            lineHeight = 11.sp,
-            letterSpacing = 1.0.sp,
-            fontWeight = FontWeight.Bold,
-            color = SiloPeach,
-            maxLines = 1,
-        )
-        Box(modifier = Modifier.width(1.dp).height(12.dp).background(Color.White.copy(alpha = 0.12f)))
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Color.White.copy(alpha = 0.14f)),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                movies.forEachIndexed { idx, film ->
-                    val isCurrent = idx == activeIndex
-                    val isWatched = film.userState?.played == true
-                    if (isCurrent) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(SiloPeach)
-                                .border(1.dp, Color.White, RoundedCornerShape(99.dp))
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = if (film.year > 0) "P$partNumber · ${film.year}" else "P$partNumber",
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 8.sp,
-                                lineHeight = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = SiloOnPeach,
-                                maxLines = 1,
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(if (isWatched) 6.dp else 4.5.dp)
-                                .clip(CircleShape)
-                                .background(if (isWatched) SiloPeach else Color(0xFF2B3444))
-                                .border(1.dp, Color.White.copy(alpha = if (isWatched) 0.4f else 0.22f), CircleShape),
-                        )
-                    }
-                }
-            }
-        }
-        if (totalMinutes > 0) {
-            Box(modifier = Modifier.width(1.dp).height(12.dp).background(Color.White.copy(alpha = 0.12f)))
             Text(
-                text = "${formatHoursMinutes(totalMinutes).uppercase(Locale.US)} TOTAL",
+                text = "FRANCHISE FILMS",
                 fontFamily = FontFamily.Monospace,
-                fontSize = 8.sp,
-                lineHeight = 10.sp,
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
+                letterSpacing = 1.3.sp,
+                fontWeight = FontWeight.Bold,
+                color = BoxSilkChampagne,
+                maxLines = 1,
+            )
+            Text(
+                text = rightMeta,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
                 letterSpacing = 0.8.sp,
-                color = Color(0xFF7D8BA3),
+                fontWeight = FontWeight.Medium,
+                color = BoxSilkMuted,
                 maxLines = 1,
             )
         }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(BoxSilkHairline),
+        )
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun BoxSetCinemaStillCard(
     movie: BrowseItem,
@@ -1145,28 +1104,23 @@ private fun BoxSetCinemaStillCard(
 
     val cardShape = BoxSetCardShape
     val partTag = remember(partNumber) { String.format(Locale.US, "%02d", partNumber) }
-    val decodeSizePx = with(LocalDensity.current) { 143.dp.roundToPx() }
+    val decodeSizePx = with(LocalDensity.current) { 156.dp.roundToPx() }
+    val statusPrefix = remember(watched, progressFraction) {
+        when {
+            watched -> "Watched"
+            progressFraction != null -> "${(progressFraction * 100f).roundToInt()}%"
+            else -> null
+        }
+    }
+    val metaLine = remember(movie, statusPrefix) {
+        val rest = formatFocusedFilmMeta(movie)
+        if (statusPrefix != null && rest.isNotEmpty()) "$statusPrefix · $rest"
+        else statusPrefix ?: rest
+    }
 
-    Card(
-        onClick = onClick,
-        onLongClick = onLongClick,
-        interactionSource = interactionSource,
-        shape = CardDefaults.shape(shape = cardShape),
-        scale = CardDefaults.scale(focusedScale = 1.05f),
-        border = CardDefaults.border(
-            border = Border(
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                shape = cardShape,
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(2.dp, SiloPeach),
-                shape = cardShape,
-            ),
-        ),
-        colors = CardDefaults.colors(containerColor = Color(0xFF0D121B)),
+    Column(
         modifier = Modifier
-            .width(143.dp)
-            .height(80.dp)
+            .width(156.dp)
             .onFocusChanged { onFocused(it.isFocused) }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .then(
@@ -1175,9 +1129,28 @@ private fun BoxSetCinemaStillCard(
                 } else {
                     Modifier
                 },
+            )
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick,
             ),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        // Sticker-Free 16:9 Cinema Frame
+        Box(
+            modifier = Modifier
+                .width(156.dp)
+                .height(88.dp)
+                .clip(cardShape)
+                .background(Color(0xFF1A1714))
+                .border(
+                    width = if (isFocused) 2.dp else 1.dp,
+                    color = if (isFocused) BoxSilkIvory else BoxSilkIvory.copy(alpha = 0.14f),
+                    shape = cardShape,
+                ),
+        ) {
             ThumbhashImage(
                 url = movie.backdropUrl?.takeIf { it.isNotBlank() } ?: movie.posterUrl,
                 thumbhash = movie.backdropThumbhash?.takeIf { it.isNotBlank() } ?: movie.posterThumbhash,
@@ -1187,75 +1160,69 @@ private fun BoxSetCinemaStillCard(
                 defaultArtwork = DefaultArtworkKind.forItemType(movie.type),
                 modifier = Modifier.fillMaxSize(),
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(BoxSetCardScrimBrush),
-            )
-            // Frosted top-left numbered film tag
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(6.dp)
-                    .clip(BoxSetTagShape)
-                    .background(Color(0xCC080B10))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = "$partTag · ${movie.title}",
-                    fontSize = 9.sp,
-                    lineHeight = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isFocused) SiloPeach else Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (watched) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .size(16.dp)
-                        .background(SiloPeach, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = SiloOnPeach,
-                        modifier = Modifier.size(11.dp),
-                    )
-                }
-            }
-            Text(
-                text = formatFocusedFilmMeta(movie),
-                fontFamily = FontFamily.Monospace,
-                fontSize = 8.sp,
-                lineHeight = 10.sp,
-                color = Color(0xFFB8C4D8),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 7.dp, end = 7.dp, bottom = if (progressFraction != null && !watched) 7.dp else 5.dp),
-            )
             if (progressFraction != null && !watched) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(3.dp)
-                        .background(Color.White.copy(alpha = 0.22f)),
+                        .background(Color(0xA60B0A09)),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
                             .fillMaxWidth(progressFraction)
-                            .background(SiloPeach),
+                            .background(BoxSilkChampagne),
                     )
                 }
             }
+        }
+
+        // Clean 2-Line Caption Below Frame
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                text = partTag,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = BoxSilkChampagne,
+                maxLines = 1,
+            )
+            Text(
+                text = movie.title,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isFocused) BoxSilkIvory else Color(0xFFF5F2EC).copy(alpha = 0.88f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            if (watched || progressFraction != null) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(if (watched) BoxSilkEmerald else BoxSilkChampagne),
+                )
+            }
+            Text(
+                text = metaLine,
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = BoxSilkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -1267,22 +1234,22 @@ private fun BoxSetSecondaryPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = org.siloserver.silo.tv.ui.theme.SiloOpsButtonShape
+    val shape = RoundedCornerShape(999.dp)
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = org.siloserver.silo.tv.ui.theme.OpsSurfaceTranslucent,
-            contentColor = Color.White,
-            focusedContainerColor = SiloPeach,
-            focusedContentColor = SiloOnPeach,
-            pressedContainerColor = SiloPeach,
-            pressedContentColor = SiloOnPeach,
+            containerColor = Color(0xC2141210),
+            contentColor = BoxSilkIvory,
+            focusedContainerColor = BoxSilkIvory,
+            focusedContentColor = BoxSilkEspresso,
+            pressedContainerColor = BoxSilkIvory,
+            pressedContentColor = BoxSilkEspresso,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.OpsBorderIdle), shape = shape),
-            focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = shape),
+            border = Border(BorderStroke(1.dp, BoxSilkIvory.copy(alpha = 0.16f)), shape = shape),
+            focusedBorder = Border(BorderStroke(1.5.dp, BoxSilkIvory), shape = shape),
         ),
         modifier = modifier,
     ) {
@@ -1339,9 +1306,3 @@ private fun formatFocusedFilmMeta(movie: BrowseItem): String {
 }
 
 private val BoxSetCardShape = RoundedCornerShape(10.dp)
-private val BoxSetTagShape = RoundedCornerShape(6.dp)
-private val BoxSetCardScrimBrush = Brush.verticalGradient(
-    0.0f to Color(0x44080B10),
-    0.5f to Color.Transparent,
-    1.0f to Color(0xE8080B10),
-)

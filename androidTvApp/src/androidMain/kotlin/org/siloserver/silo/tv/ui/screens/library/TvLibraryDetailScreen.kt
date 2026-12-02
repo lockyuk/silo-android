@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -1264,6 +1266,55 @@ private fun CollectionsTab(
         initialFocusRequested = true
     }
 
+    val focusedBarData = remember(lastFocusedCollectionId, state.collectionSections, state.boxSets) {
+        val id = lastFocusedCollectionId ?: entryCollectionId
+        val matchedBoxSet = id?.removePrefix("boxset:")?.takeIf { id.startsWith("boxset:") }?.let { bid ->
+            state.boxSets.firstOrNull { it.id == bid }
+        }
+        if (matchedBoxSet != null) {
+            val span = listOfNotNull(matchedBoxSet.firstYear, matchedBoxSet.lastYear)
+                .distinct()
+                .joinToString("–")
+            val meta = buildList {
+                add("BOX SET")
+                if (matchedBoxSet.movieCount > 0) {
+                    add(if (matchedBoxSet.movieCount == 1) "1 FILM" else "${matchedBoxSet.movieCount} FILMS")
+                }
+                if (span.isNotEmpty()) add(span)
+            }.joinToString(" · ")
+            val right = if (matchedBoxSet.movieCount > 0) {
+                "${matchedBoxSet.playedCount} OF ${matchedBoxSet.movieCount} WATCHED"
+            } else {
+                ""
+            }
+            CollectionsFocusBarUi(
+                title = matchedBoxSet.title,
+                meta = meta,
+                overview = matchedBoxSet.overview.orEmpty(),
+                trailing = right,
+            )
+        } else {
+            val matchedCol = state.collectionSections.firstNotNullOfOrNull { sec ->
+                sec.collections.firstOrNull { it.id == id }
+            }
+            matchedCol?.let { col ->
+                val meta = buildList {
+                    add(if (col.kind == "user_collections") "CURATED COLLECTION" else "COLLECTION")
+                    col.itemCount?.takeIf { it > 0 }?.let { cnt ->
+                        add(if (cnt == 1) "1 TITLE" else "$cnt TITLES")
+                    }
+                }.joinToString(" · ")
+                CollectionsFocusBarUi(
+                    title = col.name,
+                    meta = meta,
+                    overview = "",
+                    trailing = "",
+                )
+            }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     CompositionLocalProvider(
         LocalBringIntoViewSpec provides rememberTvGridBringIntoViewSpec(TvTopMenuLayout.contentTopInset),
     ) {
@@ -1291,7 +1342,7 @@ private fun CollectionsTab(
                 start = TvSkyline.safeAreaX,
                 top = TvTopMenuLayout.contentTopInset,
                 end = Spacing.safeArea,
-                bottom = Spacing.xxxl,
+                bottom = if (focusedBarData != null) 56.dp else Spacing.xxxl,
             ),
         ) {
             when {
@@ -1361,6 +1412,11 @@ private fun CollectionsTab(
                             contentType = { _, _ -> "boxset" },
                         ) { _, boxSet ->
                             val boxSetKey = "boxset:${boxSet.id}"
+                            val filmCountText = boxSetFilmCount(boxSet.movieCount).text()
+                            val spanCaption = boxSet.cardCaption().text()
+                            val cleanCaption = listOf(filmCountText, spanCaption)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · ")
                             TvMediaCard(
                                 title = boxSet.title,
                                 posterUrl = boxSet.posterUrl,
@@ -1377,14 +1433,106 @@ private fun CollectionsTab(
                                 cardModifier = Modifier.onFocusChanged {
                                     if (it.isFocused) lastFocusedCollectionId = boxSetKey
                                 },
-                                cornerLabel = boxSetFilmCount(boxSet.movieCount).text(),
-                                caption = boxSet.cardCaption().text(),
+                                // Sticker-free cinema poster: film count lives neatly in caption & bottom Live Info Bar
+                                cornerLabel = null,
+                                caption = cleanCaption,
                                 sleeves = org.siloserver.silo.tv.ui.theme.BoxSetSleeves,
                                 showLabels = state.showPosterLabels,
                             )
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (focusedBarData != null && hasAnyCollections) {
+        CollectionsLiveInfoBar(
+            data = focusedBarData,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+    }
+}
+
+private data class CollectionsFocusBarUi(
+    val title: String,
+    val meta: String,
+    val overview: String,
+    val trailing: String,
+)
+
+@Composable
+private fun CollectionsLiveInfoBar(
+    data: CollectionsFocusBarUi,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color(0xF012100E)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color(0xFFF6F1E7).copy(alpha = 0.10f)),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .padding(horizontal = TvSkyline.safeAreaX),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(15.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color(0xFFE5D1B0)),
+            )
+            Text(
+                text = data.title,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFF6F1E7),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (data.meta.isNotEmpty()) {
+                Text(
+                    text = data.meta,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    fontSize = 9.5.sp,
+                    letterSpacing = 0.8.sp,
+                    color = Color(0xFFF5F2EC).copy(alpha = 0.68f),
+                    maxLines = 1,
+                )
+            }
+            if (data.overview.isNotBlank()) {
+                Text(
+                    text = data.overview,
+                    fontSize = 11.sp,
+                    color = Color(0xFFF5F2EC).copy(alpha = 0.48f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+            if (data.trailing.isNotEmpty()) {
+                Text(
+                    text = data.trailing,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = Color(0xFFE5D1B0),
+                    maxLines = 1,
+                )
             }
         }
     }

@@ -88,13 +88,13 @@ internal fun TvCollectionCard(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(SubtleSurface),
+                        .background(Color(0xFF1A1714)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Filled.VideoLibrary,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.8f),
+                        tint = Color(0xFFE5D1B0).copy(alpha = 0.72f),
                     )
                 }
             }
@@ -103,15 +103,15 @@ internal fun TvCollectionCard(
         // Title caption, start-aligned like every other poster caption in the
         // app. The grid shows no item count: it doubled the caption height and
         // made the rows read differently from Browse.
-        Spacer(modifier = Modifier.height(11.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Text(
             text = collection.name,
             style = MaterialTheme.typography.titleSmall.copy(
-                fontSize = 15.5.sp,
-                lineHeight = 18.5.sp,
+                fontSize = 14.5.sp,
+                lineHeight = 18.sp,
             ),
-            color = if (isFocused) Color.White else Color.White.copy(alpha = 0.78f),
+            color = if (isFocused) Color(0xFFF6F1E7) else Color(0xFFF5F2EC).copy(alpha = 0.84f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
@@ -121,10 +121,10 @@ internal fun TvCollectionCard(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
                 ),
-                color = Color.White.copy(alpha = 0.70f),
+                color = if (isFocused) Color(0xFFE5D1B0).copy(alpha = 0.82f) else Color(0xFFF5F2EC).copy(alpha = 0.48f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),

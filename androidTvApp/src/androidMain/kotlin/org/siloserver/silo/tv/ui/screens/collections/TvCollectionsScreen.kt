@@ -1,6 +1,9 @@
 package org.siloserver.silo.tv.ui.screens.collections
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -252,37 +262,61 @@ private fun CollectionCard(
     onClick: () -> Unit,
     focusRequester: FocusRequester? = null,
 ) {
-    val shape = RoundedCornerShape(8.dp)
-    val cardFocus = siloCardDefaults(shape = shape)
+    val shape = RoundedCornerShape(12.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
     Card(
         onClick = onClick,
+        interactionSource = interactionSource,
         shape = CardDefaults.shape(shape = shape),
-        scale = cardFocus.scale,
-        border = cardFocus.border,
-        glow = cardFocus.glow,
+        scale = CardDefaults.scale(focusedScale = 1.03f),
+        colors = CardDefaults.colors(
+            containerColor = Color(0xCC161311),
+            focusedContainerColor = Color(0xF0211D19),
+        ),
+        border = CardDefaults.border(
+            border = Border(BorderStroke(1.dp, Color(0xFFF6F1E7).copy(alpha = 0.10f)), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, Color(0xFFF6F1E7)), shape = shape),
+        ),
         modifier = Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .fillMaxWidth()
             .height(90.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(12.dp),
-            contentAlignment = Alignment.BottomStart,
-        ) {
-            Column {
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (isFocused) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(vertical = 14.dp)
+                        .width(3.dp)
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
+                        .background(Color(0xFFE5D1B0)),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
                 Text(
                     text = collection.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 15.sp,
+                    lineHeight = 18.sp,
+                    color = Color(0xFFF6F1E7),
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = collection.collectionType.replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
+                    text = collection.collectionType.replaceFirstChar { it.uppercase() }.uppercase(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.5.sp,
+                    letterSpacing = 1.0.sp,
+                    color = if (isFocused) Color(0xFFE5D1B0) else Color(0xFFF5F2EC).copy(alpha = 0.48f),
+                    maxLines = 1,
                 )
             }
         }

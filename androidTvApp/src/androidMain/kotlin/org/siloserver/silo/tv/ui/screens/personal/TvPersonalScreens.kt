@@ -4,8 +4,11 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -401,11 +404,17 @@ private fun PersonalGrid(
         }
     }
     val completedCount = remember(state.items) { state.items.count { it.userState?.played == true } }
+    val inProgressCount = remember(state.items) {
+        state.items.count { it.userState?.played != true && (it.positionSeconds ?: 0.0) > 0.0 }
+    }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
+    ) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
     ) {
         Column(
             modifier = Modifier.padding(
@@ -414,11 +423,11 @@ private fun PersonalGrid(
                 top = TvPageBreadcrumbTopInset,
                 bottom = Spacing.xs,
             ),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             TvPageBreadcrumb(
                 text = if (isHistory) {
-                    "PROFILE  ·  CHRONOLOGICAL WATCH DIARY"
+                    "PROFILE  ·  WATCH HISTORY"
                 } else {
                     "FOR YOU  ·  ${title.uppercase()}"
                 },
@@ -436,34 +445,77 @@ private fun PersonalGrid(
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = SiloPeach,
+                            tint = Color(0xFFE5D1B0),
                             modifier = Modifier.size(20.dp),
                         )
                     }
                     Text(
                         text = title,
                         style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = Color(0xFFF6F1E7),
                     )
                 }
                 if (isHistory && state.items.isNotEmpty()) {
                     val totalLabel = state.total ?: state.items.size
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0xC20E141D))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = "TOTAL $totalLabel  |  DONE $completedCount/${state.items.size}",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 9.5.sp,
-                            letterSpacing = 1.0.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = SiloPeach,
-                            maxLines = 1,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = totalLabel.toString(),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFF6F1E7),
+                            )
+                            Text(
+                                text = "Logged",
+                                fontSize = 11.sp,
+                                color = Color(0xFFF5F2EC).copy(alpha = 0.62f),
+                            )
+                        }
+                        Text(text = "·", fontSize = 11.sp, color = Color(0xFFF6F1E7).copy(alpha = 0.24f))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Box(modifier = Modifier.size(5.5.dp).clip(CircleShape).background(Color(0xFF4ADE80)))
+                            Text(
+                                text = completedCount.toString(),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFF6F1E7),
+                            )
+                            Text(
+                                text = "Finished",
+                                fontSize = 11.sp,
+                                color = Color(0xFFF5F2EC).copy(alpha = 0.62f),
+                            )
+                        }
+                        Text(text = "·", fontSize = 11.sp, color = Color(0xFFF6F1E7).copy(alpha = 0.24f))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Box(modifier = Modifier.size(5.5.dp).clip(CircleShape).background(Color(0xFFE5D1B0)))
+                            Text(
+                                text = inProgressCount.toString(),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFF6F1E7),
+                            )
+                            Text(
+                                text = "In Progress",
+                                fontSize = 11.sp,
+                                color = Color(0xFFF5F2EC).copy(alpha = 0.62f),
+                            )
+                        }
                     }
                 }
             }
@@ -481,76 +533,55 @@ private fun PersonalGrid(
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Fixed(tvPresetGridColumns(4)),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                     contentPadding = PaddingValues(
                         start = startPadding,
                         end = Spacing.safeArea,
-                        top = Spacing.sm,
-                        bottom = Spacing.xxxl,
+                        top = Spacing.xs,
+                        bottom = 56.dp,
                     ),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "history-filter-bar") {
-                        val barShape = org.siloserver.silo.tv.ui.theme.SiloOpsCompactButtonShape
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(32.dp)
-                                .clip(barShape)
-                                .background(Color(0xD60E141D))
-                                .border(1.dp, Color.White.copy(alpha = 0.11f), barShape)
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "FILTER",
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 9.sp,
-                                letterSpacing = 1.0.sp,
-                                color = Color(0xFF8D9AB0),
-                            )
-                            listOf(
-                                "ALL" to "All",
-                                "COMPLETED" to "Completed",
-                                "IN_PROGRESS" to "In Progress",
-                            ).forEach { (key, label) ->
-                                val selected = historyFilter == key
-                                val chipShape = barShape
-                                Surface(
-                                    onClick = { historyFilter = key },
-                                    shape = ClickableSurfaceDefaults.shape(chipShape),
-                                    colors = ClickableSurfaceDefaults.colors(
-                                        containerColor = if (selected) SiloPeach else Color.Transparent,
-                                        contentColor = if (selected) SiloOnPeach else Color(0xFFB8C4D8),
-                                        focusedContainerColor = SiloPeach,
-                                        focusedContentColor = SiloOnPeach,
-                                    ),
-                                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                                    border = ClickableSurfaceDefaults.border(
-                                        border = Border(BorderStroke(0.dp, Color.Transparent), shape = chipShape),
-                                        focusedBorder = Border(BorderStroke(1.dp, org.siloserver.silo.tv.ui.theme.SiloPeachBright), shape = chipShape),
-                                    ),
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                                 ) {
-                                    Text(
-                                        text = label,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        style = androidx.compose.ui.text.TextStyle(platformStyle = org.siloserver.silo.tv.ui.theme.SiloOpsAlignedPlatformStyle),
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                        maxLines = 1,
-                                    )
+                                    listOf(
+                                        Triple("ALL", "All", state.items.size),
+                                        Triple("COMPLETED", "Completed", completedCount),
+                                        Triple("IN_PROGRESS", "In Progress", inProgressCount),
+                                    ).forEach { (key, label, cnt) ->
+                                        HistoryUnderlineTab(
+                                            label = label,
+                                            count = cnt,
+                                            selected = historyFilter == key,
+                                            onClick = { historyFilter = key },
+                                        )
+                                    }
                                 }
+                                Text(
+                                    text = "${filteredItems.size} ${if (filteredItems.size == 1) "ENTRY" else "ENTRIES"}  ·  MOST RECENT FIRST",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 9.5.sp,
+                                    letterSpacing = 0.8.sp,
+                                    color = Color(0xFFF5F2EC).copy(alpha = 0.46f),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(bottom = 8.dp),
+                                )
                             }
-                            Spacer(modifier = Modifier.weight(1f))
-                            Text(
-                                text = "${filteredItems.size} ENTRIES",
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 9.sp,
-                                letterSpacing = 0.9.sp,
-                                color = Color(0xFF9AA7BB),
-                                maxLines = 1,
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(Color(0xFFF6F1E7).copy(alpha = 0.11f)),
                             )
                         }
                     }
@@ -591,7 +622,7 @@ private fun PersonalGrid(
                         onItemClick(contentId)
                     },
                     onLoadMore = onLoadMore,
-                    contentPadding = tvPageContentPadding(top = Spacing.lg),
+                    contentPadding = tvPageContentPadding(top = Spacing.lg, bottom = 56.dp),
                     horizontalSpacing = 12.dp,
                     verticalSpacing = 14.dp,
                     fixedColumnCount = tvPresetGridColumns(6),
@@ -608,20 +639,15 @@ private fun PersonalGrid(
                         }
                     },
                     header = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (controlsState != null) {
-                                PersonalControlHeader(
-                                    controlsState = controlsState,
-                                    total = state.total,
-                                    isLoading = state.isLoading,
-                                    onSort = { openPanel = TvPersonalPanel.Sort },
-                                    onFilter = { openPanel = TvPersonalPanel.Filter },
-                                    onClearFilters = { controls.clearFilters() },
-                                )
-                            }
-                            focusedItem?.let { item ->
-                                PersonalFocusedTelemetryStrip(item = item)
-                            }
+                        if (controlsState != null) {
+                            PersonalControlHeader(
+                                controlsState = controlsState,
+                                total = state.total,
+                                isLoading = state.isLoading,
+                                onSort = { openPanel = TvPersonalPanel.Sort },
+                                onFilter = { openPanel = TvPersonalPanel.Filter },
+                                onClearFilters = { controls.clearFilters() },
+                            )
                         }
                     },
                     emptyState = {
@@ -644,11 +670,181 @@ private fun PersonalGrid(
         }
     }
 
+    focusedItem?.takeIf { state.items.isNotEmpty() }?.let { item ->
+        PersonalLiveInfoBar(
+            item = item,
+            isHistory = isHistory,
+            horizontalPadding = startPadding,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+    }
+
     PersonalControlPanels(
         controls = controls,
         openPanel = openPanel,
         onClose = { openPanel = null },
     )
+}
+
+@Composable
+private fun HistoryUnderlineTab(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val active = selected || focused
+    Column(
+        modifier = Modifier.clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick,
+        ),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (active) Color(0xFFF6F1E7) else Color(0xFFF5F2EC).copy(alpha = 0.48f),
+                maxLines = 1,
+            )
+            Text(
+                text = count.toString(),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (active) Color(0xFFE5D1B0) else Color(0xFFF5F2EC).copy(alpha = 0.36f),
+                maxLines = 1,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .width(if (active) 32.dp else 0.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (focused) Color(0xFFF6F1E7) else Color(0xFFE5D1B0)),
+        )
+    }
+}
+
+@Composable
+private fun PersonalLiveInfoBar(
+    item: org.siloserver.silo.model.catalog.BrowseItem,
+    isHistory: Boolean,
+    horizontalPadding: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+) {
+    val played = item.userState?.played == true
+    val pos = item.positionSeconds ?: 0.0
+    val durSec = item.durationSeconds?.takeIf { it > 0.0 } ?: ((item.runtime ?: 0) * 60.0)
+    val pct = if (!played && pos > 0.0 && durSec > 0.0) {
+        ((pos / durSec) * 100.0).toInt().coerceIn(1, 99)
+    } else {
+        null
+    }
+    val meta = remember(item) {
+        buildList {
+            add(item.type.uppercase())
+            if (item.year > 0) add(item.year.toString())
+            item.runtime?.takeIf { it > 0 }?.let { mins ->
+                add(if (mins >= 60) "${mins / 60}H ${mins % 60}M" else "${mins}M")
+            }
+        }.joinToString(" · ")
+    }
+    val trailing = remember(item, isHistory, played, pct) {
+        if (isHistory) {
+            when {
+                played -> "FINISHED"
+                pct != null -> "IN PROGRESS · $pct%"
+                else -> ""
+            }
+        } else {
+            buildList {
+                item.ratingImdb?.takeIf { it > 0.0 }?.let { add("★ ${String.format(java.util.Locale.US, "%.1f", it)} IMDB") }
+                item.ratingRtCritic?.takeIf { it > 0 }?.let { add("$it% RT") }
+            }.joinToString(" · ")
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color(0xF012100E)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color(0xFFF6F1E7).copy(alpha = 0.10f)),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .padding(horizontal = horizontalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(15.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color(0xFFE5D1B0)),
+            )
+            Text(
+                text = item.title,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFF6F1E7),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (meta.isNotEmpty()) {
+                Text(
+                    text = meta,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.5.sp,
+                    letterSpacing = 0.8.sp,
+                    color = Color(0xFFF5F2EC).copy(alpha = 0.68f),
+                    maxLines = 1,
+                )
+            }
+            val overview = item.overview?.trim().orEmpty()
+            if (overview.isNotEmpty()) {
+                Text(
+                    text = overview,
+                    fontSize = 11.sp,
+                    color = Color(0xFFF5F2EC).copy(alpha = 0.48f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+            if (trailing.isNotEmpty()) {
+                Text(
+                    text = trailing,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = if (isHistory && played) Color(0xFF4ADE80) else Color(0xFFE5D1B0),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -668,15 +864,15 @@ private fun PersonalFocusedTelemetryStrip(
             .fillMaxWidth()
             .height(28.dp)
             .clip(shape)
-            .background(Color(0xC20E141D))
-            .border(1.dp, Color.White.copy(alpha = 0.11f), shape)
+            .background(Color(0xD1141210))
+            .border(1.dp, Color(0xFFF6F1E7).copy(alpha = 0.12f), shape)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             text = item.title,
-            color = Color.White,
+            color = Color(0xFFF6F1E7),
             fontWeight = FontWeight.Bold,
             fontSize = 11.5.sp,
             maxLines = 1,
@@ -689,28 +885,28 @@ private fun PersonalFocusedTelemetryStrip(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.sp,
                 letterSpacing = 0.8.sp,
-                color = Color(0xFF9AA7BB),
+                color = Color(0xFFF5F2EC).copy(alpha = 0.54f),
                 maxLines = 1,
             )
         }
         Spacer(modifier = Modifier.weight(1f))
         item.ratingImdb?.takeIf { it > 0.0 }?.let { imdb ->
             Text(
-                text = "IMDB ${String.format(java.util.Locale.US, "%.1f", imdb)}",
+                text = "★ ${String.format(java.util.Locale.US, "%.1f", imdb)} IMDB",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
-                color = org.siloserver.silo.tv.ui.theme.SiloPeach,
+                color = Color(0xFFE5D1B0),
                 maxLines = 1,
             )
         }
         item.ratingRtCritic?.takeIf { it > 0 }?.let { rt ->
             Text(
-                text = "RT $rt%",
+                text = "$rt% RT",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFB8C4D8),
+                color = Color(0xFFF5F2EC).copy(alpha = 0.72f),
                 maxLines = 1,
             )
         }
@@ -932,7 +1128,6 @@ private fun hasMoreHistoryItem(
     isLoadingMore: Boolean,
 ): Boolean = hasMore && !isLoadingMore && size > 0 && index >= size - 6
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun HistoryLandscapeCard(
     item: org.siloserver.silo.model.catalog.BrowseItem,
@@ -946,40 +1141,61 @@ private fun HistoryLandscapeCard(
 
     val played = item.userState?.played == true
     val pos = item.positionSeconds ?: 0.0
-    val durSec = (item.runtime ?: 0) * 60.0
+    val durSec = item.durationSeconds?.takeIf { it > 0.0 } ?: ((item.runtime ?: 0) * 60.0)
     val progress = when {
         played -> 1f
         pos > 0.0 && durSec > 0.0 -> (pos / durSec).toFloat().coerceIn(0.05f, 0.99f)
         else -> 0f
     }
-    val pctLabel = when {
-        played -> "FINISHED"
+    val statusWord = when {
+        played -> "Finished"
         progress > 0f -> "${(progress * 100).toInt()}%"
         else -> null
     }
-    val metaLine = buildList {
-        item.runtime?.takeIf { it > 0 }?.let { add("${it}M") }
-        item.ratingImdb?.takeIf { it > 0.0 }?.let { add("★ ${String.format(java.util.Locale.US, "%.1f", it)}") }
-        pctLabel?.let { add(it) }
-    }.joinToString(" · ")
-    val cardShape = RoundedCornerShape(12.dp)
+    val typeCode = remember(item) {
+        val s = item.seasonNumber
+        val e = item.episodeNumber
+        when {
+            s != null && e != null && e > 0 -> "S${s}:E${e}"
+            else -> item.type.uppercase()
+        }
+    }
+    val metaLine = remember(item, statusWord) {
+        buildList {
+            statusWord?.let { add(it) }
+            item.runtime?.takeIf { it > 0 }?.let { mins ->
+                add(if (mins >= 60) "${mins / 60}h ${mins % 60}m" else "${mins}m")
+            }
+            item.ratingImdb?.takeIf { it > 0.0 }?.let { add("★ ${String.format(java.util.Locale.US, "%.1f", it)}") }
+        }.joinToString(" · ")
+    }
+    val cardShape = RoundedCornerShape(10.dp)
     val artUrl = item.backdropUrl ?: item.seriesBackdropUrl ?: item.posterUrl
 
-    Card(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = CardDefaults.shape(cardShape),
-        scale = CardDefaults.scale(focusedScale = 1.03f),
-        border = CardDefaults.border(
-            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), shape = cardShape),
-            focusedBorder = Border(BorderStroke(2.dp, SiloPeach), shape = cardShape),
-        ),
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(120.dp)
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        // Sticker-Free 16:9 Cinema Frame (zero overlays stamped on top of video art!)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(cardShape)
+                .background(Color(0xFF1A1714))
+                .border(
+                    width = if (isFocused) 2.dp else 1.dp,
+                    color = if (isFocused) Color(0xFFF6F1E7) else Color(0xFFF6F1E7).copy(alpha = 0.13f),
+                    shape = cardShape,
+                ),
+        ) {
             ThumbhashImage(
                 url = artUrl,
                 thumbhash = item.backdropThumbhash ?: item.posterThumbhash,
@@ -988,83 +1204,59 @@ private fun HistoryLandscapeCard(
                 defaultArtwork = DefaultArtworkKind.forItemType(item.type),
                 modifier = Modifier.fillMaxSize(),
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.25f),
-                            0.45f to Color.Transparent,
-                            1.0f to Color.Black.copy(alpha = 0.88f),
-                        ),
-                    ),
-            )
-            // Top-left type / year pill
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(7.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xC2080B10))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = if (item.year > 0) "${item.type.uppercase()} · ${item.year}" else item.type.uppercase(),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 8.sp,
-                    color = Color.White.copy(alpha = 0.90f),
-                    maxLines = 1,
-                )
-            }
-            // Top-right watched / in-progress badge
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(7.dp)
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(if (played) SiloPeach else Color(0xCC0E141D))
-                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (played) "✓" else "▶",
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (played) SiloOnPeach else SiloPeach,
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 9.dp, end = 9.dp, bottom = if (progress > 0f) 7.dp else 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = item.title,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (metaLine.isNotEmpty()) {
-                    Text(
-                        text = metaLine,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 8.5.sp,
-                        letterSpacing = 0.6.sp,
-                        color = if (played) SiloPeach else Color(0xFFB8C4D8),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (progress > 0f) {
+            if (!played && progress > 0f) {
                 WatchProgressBar(
                     fraction = progress,
                     height = 3.dp,
+                )
+            }
+        }
+
+        // Clean 2-Line Caption Below Frame
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                text = typeCode,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFE5D1B0),
+                maxLines = 1,
+            )
+            Text(
+                text = item.title,
+                fontSize = 11.5.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isFocused) Color(0xFFF6F1E7) else Color(0xFFF5F2EC).copy(alpha = 0.88f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (metaLine.isNotEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                if (played || progress > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(if (played) Color(0xFF4ADE80) else Color(0xFFE5D1B0)),
+                    )
+                }
+                Text(
+                    text = metaLine,
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFFF5F2EC).copy(alpha = 0.48f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
