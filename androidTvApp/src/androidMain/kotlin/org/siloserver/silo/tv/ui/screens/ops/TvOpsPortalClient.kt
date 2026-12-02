@@ -223,9 +223,6 @@ object TvOpsPortalClient {
         repeat(16) { add(0.0) }
     }
 
-    suspend fun fetchUpsOnly(host: String, config: TvOpsPortalConfig): UpsStatus =
-        withContext(Dispatchers.IO) { fetchUps(host, config) }
-
     internal fun formatTimestampNow(): String = timeFormatter.format(Instant.now())
 
     internal fun utcCalendarWindow14Days(): Pair<String, String> {

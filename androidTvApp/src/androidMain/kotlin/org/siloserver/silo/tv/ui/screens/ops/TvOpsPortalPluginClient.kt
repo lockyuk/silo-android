@@ -14,7 +14,6 @@ import kotlinx.serialization.json.putJsonArray
 import org.siloserver.silo.network.SiloJson
 import org.siloserver.silo.network.apiv2.AutomationPluginHttpResult
 import org.siloserver.silo.network.apiv2.AutomationPluginV2Api
-import org.siloserver.silo.tv.data.preferences.TvOpsPortalConfig
 
 /**
  * TV client wrapper around [AutomationPluginV2Api] that maps `community.automation`
@@ -40,10 +39,7 @@ class TvOpsPortalPluginClient(
         )
     }
 
-    suspend fun fetchSummary(
-        directFallbackHost: String?,
-        directFallbackConfig: TvOpsPortalConfig,
-    ): OpsSnapshot? {
+    suspend fun fetchSummary(): OpsSnapshot? {
         val state = checkInstalled()
         if (!state.installed || state.apiBase.isNullOrBlank()) return null
         val apiBase = state.apiBase
@@ -99,30 +95,15 @@ class TvOpsPortalPluginClient(
                 }
             }
             val upsDeferred = async {
-                when {
-                    upsPluginEnabled -> {
-                        val pluginUps = fetchPluginUps(apiBase)
-                        if (!pluginUps.online &&
-                            !directFallbackHost.isNullOrBlank() &&
-                            directFallbackConfig.upsPort > 0
-                        ) {
-                            val directUps = TvOpsPortalClient.fetchUpsOnly(
-                                directFallbackHost,
-                                directFallbackConfig,
-                            )
-                            if (directUps.online) directUps else pluginUps
-                        } else {
-                            pluginUps
-                        }
-                    }
-                    !directFallbackHost.isNullOrBlank() && directFallbackConfig.upsPort > 0 ->
-                        TvOpsPortalClient.fetchUpsOnly(directFallbackHost, directFallbackConfig)
-                    else -> UpsStatus(
+                if (!upsPluginEnabled) {
+                    UpsStatus(
                         enabled = false,
                         endpoint = "Silo plugin · UPS",
                         statusLabel = "NOT CONFIGURED",
-                        error = "Configure UPS (NUT) in Automation dashboards or Settings → Server",
+                        error = "Configure UPS (NUT) in Silo Web Admin → Settings → Plugins → Automation dashboards",
                     )
+                } else {
+                    fetchPluginUps(apiBase)
                 }
             }
 

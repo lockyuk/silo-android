@@ -163,7 +163,7 @@ fun TvOpsPortalScreen(
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 if (snapshot == null) isLoading = true
-                val pluginSnap = pluginClient.fetchSummary(host, config)
+                val pluginSnap = pluginClient.fetchSummary()
                 if (pluginSnap != null) {
                     usingPlugin = true
                     snapshot = pluginSnap
@@ -327,7 +327,7 @@ fun TvOpsPortalScreen(
                         onClick = { refreshTick++ },
                     )
                     OpsPillButton(
-                        label = "Ports & Keys",
+                        label = if (usingPlugin) "Server Settings" else "Ports & Keys",
                         icon = Icons.Filled.Settings,
                         onClick = onOpenSettings,
                     )
@@ -439,6 +439,7 @@ fun TvOpsPortalScreen(
                                         )
                                     },
                                     onOpenSettings = onOpenSettings,
+                                    usingPlugin = usingPlugin,
                                 )
                                 OpsTab.SABNZBD -> OpsSabTab(
                                     sab = snap.sabnzbd,
@@ -486,6 +487,7 @@ fun TvOpsPortalScreen(
                                 )
                                 OpsTab.UPS -> OpsUpsTab(
                                     ups = snap.ups,
+                                    usingPlugin = usingPlugin,
                                     onOpenSettings = onOpenSettings,
                                 )
                             }
@@ -504,11 +506,13 @@ private fun OpsOverviewTab(
     onToggleSabPause: (Boolean) -> Unit,
     onSabSpeedLimit: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    usingPlugin: Boolean = false,
 ) {
     val sab = snapshot.sabnzbd
     val son = snapshot.sonarr
     val rad = snapshot.radarr
     val ups = snapshot.ups
+    val disabledSubtitle = if (usingPlugin) "Configure in Silo plugin" else "Port set to 0"
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -529,7 +533,7 @@ private fun OpsOverviewTab(
                 },
                 endpoint = sab.endpoint,
                 subtitle = when {
-                    !sab.enabled -> "Port set to 0"
+                    !sab.enabled -> disabledSubtitle
                     !sab.online -> sab.error ?: "Unreachable"
                     else -> "${sab.queueCount} queued · ${sab.diskFreeCompleteGb.roundToInt()} GB free"
                 },
@@ -548,7 +552,7 @@ private fun OpsOverviewTab(
                 },
                 endpoint = son.endpoint,
                 subtitle = when {
-                    !son.enabled -> "Port set to 0"
+                    !son.enabled -> disabledSubtitle
                     !son.online -> son.error ?: "Unreachable"
                     else -> "${son.continuingCount} airing · ${son.queueCount} queue"
                 },
@@ -567,7 +571,7 @@ private fun OpsOverviewTab(
                 },
                 endpoint = rad.endpoint,
                 subtitle = when {
-                    !rad.enabled -> "Port set to 0"
+                    !rad.enabled -> disabledSubtitle
                     !rad.online -> rad.error ?: "Unreachable"
                     else -> "${rad.hasFileCount} on disk · ${rad.missingCount} missing"
                 },
@@ -586,7 +590,7 @@ private fun OpsOverviewTab(
                 },
                 endpoint = ups.endpoint,
                 subtitle = when {
-                    !ups.enabled -> "Port set to 0"
+                    !ups.enabled -> disabledSubtitle
                     !ups.online -> ups.error ?: "Unreachable"
                     else -> "${ups.statusLabel} · ${ups.runtimeFormatted}"
                 },
@@ -1392,13 +1396,22 @@ private fun OpsRadarrTab(
 @Composable
 private fun OpsUpsTab(
     ups: UpsStatus,
+    usingPlugin: Boolean = false,
     onOpenSettings: () -> Unit,
 ) {
     if (!ups.enabled || !ups.online) {
         OpsEmptyStateCard(
-            title = if (!ups.enabled) "UPS Monitor Disabled" else "UPS Unreachable",
-            subtitle = "${ups.error ?: "Unable to query NUT"} (${ups.endpoint})",
-            buttonLabel = "Configure UPS Port in Settings",
+            title = when {
+                !ups.enabled && usingPlugin -> "UPS (NUT) Not Configured"
+                !ups.enabled -> "UPS Monitor Disabled"
+                else -> "UPS Unreachable"
+            },
+            subtitle = if (usingPlugin) {
+                ups.error ?: "Configure UPS (NUT) in Silo Web Admin → Settings → Plugins → Automation dashboards"
+            } else {
+                "${ups.error ?: "Unable to query NUT"} (${ups.endpoint})"
+            },
+            buttonLabel = if (usingPlugin) "Server Settings" else "Configure UPS Port in Settings",
             onAction = onOpenSettings,
         )
         return

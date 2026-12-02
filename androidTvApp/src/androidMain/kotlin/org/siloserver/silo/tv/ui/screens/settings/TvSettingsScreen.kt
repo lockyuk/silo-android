@@ -2643,65 +2643,76 @@ private fun TvServerSettingsPane(
                         value = resolvedHostDisplay,
                         singleLine = false,
                     )
-                    SettingsValueRow(
-                        label = "SABnzbd port",
-                        value = opsPortLabel(opsConfig.sabnzbdPort),
-                        onClick = {
-                            editError = null
-                            editingField = OpsSettingField.SabPort
-                        },
-                    )
-                    SettingsValueRow(
-                        label = "SABnzbd API key",
-                        value = maskOpsApiKey(opsConfig.sabnzbdApiKey),
-                        onClick = {
-                            editError = null
-                            editingField = OpsSettingField.SabKey
-                        },
-                    )
-                    SettingsValueRow(
-                        label = "Sonarr port",
-                        value = opsPortLabel(opsConfig.sonarrPort),
-                        onClick = {
-                            editError = null
-                            editingField = OpsSettingField.SonarrPort
-                        },
-                    )
-                    SettingsValueRow(
-                        label = "Sonarr API key",
-                        value = maskOpsApiKey(opsConfig.sonarrApiKey),
-                        onClick = {
-                            editError = null
-                            editingField = OpsSettingField.SonarrKey
-                        },
-                    )
-                    SettingsValueRow(
-                        label = "Radarr port",
-                        value = opsPortLabel(opsConfig.radarrPort),
-                        onClick = {
-                            editError = null
-                            editingField = OpsSettingField.RadarrPort
-                        },
-                    )
-                    SettingsValueRow(
-                        label = "Radarr API key",
-                        value = maskOpsApiKey(opsConfig.radarrApiKey),
-                        onClick = {
-                            editError = null
-                            editingField = OpsSettingField.RadarrKey
-                        },
-                    )
-                    SettingsValueRow(
-                        label = "UPS (NUT) port",
-                        value = opsPortLabel(opsConfig.upsPort),
-                        onClick = {
-                            editError = null
-                            editingField = OpsSettingField.UpsPort
-                        },
-                    )
-                    SettingsFooterText(
-                        text = "Uses Silo's Automation dashboards plugin automatically when installed (no API keys needed on TV). Local IP & ports below are used only as a fallback.",
-                    )
+                    if (pluginState.installed) {
+                        SettingsInfoRow(
+                            label = "Managed services",
+                            value = "SABnzbd, Sonarr, Radarr, UPS (NUT)",
+                            singleLine = false,
+                        )
+                        SettingsFooterText(
+                            text = "All Ops Portal services — including UPS (NUT) host and port — are managed centrally in Silo Web Admin → Settings → Plugins → Automation dashboards.",
+                        )
+                    } else {
+                        SettingsValueRow(
+                            label = "SABnzbd port",
+                            value = opsPortLabel(opsConfig.sabnzbdPort),
+                            onClick = {
+                                editError = null
+                                editingField = OpsSettingField.SabPort
+                            },
+                        )
+                        SettingsValueRow(
+                            label = "SABnzbd API key",
+                            value = maskOpsApiKey(opsConfig.sabnzbdApiKey),
+                            onClick = {
+                                editError = null
+                                editingField = OpsSettingField.SabKey
+                            },
+                        )
+                        SettingsValueRow(
+                            label = "Sonarr port",
+                            value = opsPortLabel(opsConfig.sonarrPort),
+                            onClick = {
+                                editError = null
+                                editingField = OpsSettingField.SonarrPort
+                            },
+                        )
+                        SettingsValueRow(
+                            label = "Sonarr API key",
+                            value = maskOpsApiKey(opsConfig.sonarrApiKey),
+                            onClick = {
+                                editError = null
+                                editingField = OpsSettingField.SonarrKey
+                            },
+                        )
+                        SettingsValueRow(
+                            label = "Radarr port",
+                            value = opsPortLabel(opsConfig.radarrPort),
+                            onClick = {
+                                editError = null
+                                editingField = OpsSettingField.RadarrPort
+                            },
+                        )
+                        SettingsValueRow(
+                            label = "Radarr API key",
+                            value = maskOpsApiKey(opsConfig.radarrApiKey),
+                            onClick = {
+                                editError = null
+                                editingField = OpsSettingField.RadarrKey
+                            },
+                        )
+                        SettingsValueRow(
+                            label = "UPS (NUT) port",
+                            value = opsPortLabel(opsConfig.upsPort),
+                            onClick = {
+                                editError = null
+                                editingField = OpsSettingField.UpsPort
+                            },
+                        )
+                        SettingsFooterText(
+                            text = "Install Silo's Automation dashboards plugin (community.automation) to manage SABnzbd, Sonarr, Radarr, and UPS (NUT) centrally on the server.",
+                        )
+                    }
                 }
             }
         }
